@@ -13,13 +13,16 @@ const MAX_PETALS := 4.0
 const RESOLVE_ON_BASIC_HIT := 25
 const RESOLVE_ON_SKILL_HIT := 125
 const RESOLVE_ON_HEAVY_R := 250.0
-const RESOLVE_ON_LIGHT_T := 1000.0
+const RESOLVE_ON_LIGHT_T := MAX_RESOLVE
 const RESOLVE_PER_HEAVY_E_SLASH := 250.0
 const RESOLVE_ON_DEFLECT := 500.0
 const PETALS_ON_DEFLECT := 2.0
 const PETALS_PER_HEAVY_E_SLASH := 0.5
 const HEAVY_OBSERVE_Q_FULL := 3.3
+const HEAVY_Q_RUSH_TIME := 0.30
 const HEAVY_Q_SLASH_TIME := 0.78
+const HEAVY_Q_SLASH_DEFLECT_TIME := 0.34
+const DAMAGE_REDUCTION := 0.5
 
 const CHARGE_HOLD := 0.22
 const LIGHT_Q_RECAST_WINDOW := 2.5
@@ -47,9 +50,14 @@ const LE_BLINK_MAX := 10.0
 const HEAVY_E_FIRST_HIT := 0.17
 const HEAVY_E_STEP_TIME := 0.13
 const HEAVY_E_SLASH_TIME := 0.80
-const HEAVY_E_SLASH_END :=  HEAVY_E_STEP_TIME + HEAVY_E_SLASH_TIME
-const HEAVY_E_CYCLE_TIME := HEAVY_E_SLASH_END + 0.05
+const HEAVY_E_RECOVERY := 0.05
+const HEAVY_E_SLASH_END := HEAVY_E_STEP_TIME + HEAVY_E_SLASH_TIME
+const HEAVY_E_CYCLE_TIME := HEAVY_E_SLASH_END + HEAVY_E_RECOVERY
 const HEAVY_E_STEP_DISTANCE := 0.75
+
+const LIGHT_COUNTER_TIME := 0.50
+const GUARDIAN_TIME := 1.24
+const GUARDIAN_IFRAME_TIME := 1.12
 
 const ID_L1 := &"light_1"
 const ID_L2 := &"light_2"
@@ -220,11 +228,11 @@ static func _build_defs() -> Dictionary:
 				"resolve_gain": RESOLVE_ON_BASIC_HIT, "shake": 0.14, "hit_stop": 0.012,
 			}),
 		_def(ID_LCOUNTER, "Swift Twin Slash", Form.LIGHT, &"light_counter", DamageType.FLOW, 36,
-			[0.10, 0.30], 2.6, 90.0, 0.50, {
+			[0.10, 0.30], 2.6, 90.0, LIGHT_COUNTER_TIME, {
 				"windup": 0.10, "roll_from": 0.38, "lunge_distance": 1.2, "lunge_time": 0.20,
 				"resolve_gain": RESOLVE_ON_SKILL_HIT, "shake": 0.20, "hit_stop": 0.025,
-				"iframe_from": 0.0, "iframe_to": 0.50,
-				"defense_from": 0.0, "defense_to": 0.50, "defense_kind": Hero.Defense.COUNTER,
+				"iframe_from": 0.0, "iframe_to": LIGHT_COUNTER_TIME,
+				"defense_from": 0.0, "defense_to": LIGHT_COUNTER_TIME, "defense_kind": Hero.Defense.COUNTER,
 			}),
 		_def(ID_LQ1, "Rending Air", Form.LIGHT, &"light_q_dash", DamageType.FLOW, 20,
 			[0.12, 0.22, 0.32], 2.0, 360.0, 0.50, {
@@ -287,16 +295,16 @@ static func _build_defs() -> Dictionary:
 				"vertical_impulse": 5.0, "shake": 0.32, "hit_stop": 0.040,
 			}),
 		_def(ID_HQ_RUSH, "Cangpo Advance", Form.HEAVY, &"heavy_q_rush", DamageType.FLOW, 0,
-			[], 0.0, 360.0, 0.30, {
+			[], 0.0, 360.0, HEAVY_Q_RUSH_TIME, {
 				"windup": 0.0, "roll_from": 0.12, "lunge_distance": 1.6, "lunge_time": 0.28,
-				"defense_from": 0.0, "defense_to": 0.30, "defense_kind": Hero.Defense.DEFLECT,
+				"defense_from": 0.0, "defense_to": HEAVY_Q_RUSH_TIME, "defense_kind": Hero.Defense.DEFLECT,
 			}),
 		_def(ID_HQ_SLASH, "Cangpo Slash", Form.HEAVY, &"heavy_q_slash", DamageType.FLOW, 55,
 			[0.16], 3.0, 100.0, HEAVY_Q_SLASH_TIME, {
 				"windup": 0.16, "roll_from": 0.24, "lunge_distance": 0.6, "lunge_time": 0.15,
 				"shake": 0.30, "hit_stop": 0.040,
-				"defense_from": 0.0, "defense_to": 0.34, "defense_kind": Hero.Defense.DEFLECT,
-				"reduction": 0.5, "reduction_from": 0.0, "reduction_to": HEAVY_Q_SLASH_TIME,
+				"defense_from": 0.0, "defense_to": HEAVY_Q_SLASH_DEFLECT_TIME, "defense_kind": Hero.Defense.DEFLECT,
+				"reduction": DAMAGE_REDUCTION, "reduction_from": 0.0, "reduction_to": HEAVY_Q_SLASH_TIME,
 			}),
 		_def(ID_HQ_PURSUIT, "Cangpo Assault", Form.HEAVY, &"heavy_pursuit", DamageType.ULTIMATE, 0,
 			[], 0.0, 360.0, 0.46, {
@@ -306,7 +314,7 @@ static func _build_defs() -> Dictionary:
 			[HEAVY_E_FIRST_HIT], 3.0, 360.0, HEAVY_E_CYCLE_TIME, {
 				"windup": HEAVY_E_FIRST_HIT, "roll_from": HEAVY_E_SLASH_END,
 				"petals_per_hit": PETALS_PER_HEAVY_E_SLASH,
-				"super_armor": true, "reduction": 0.5, "reduction_from": 0.0,
+				"super_armor": true, "reduction": DAMAGE_REDUCTION, "reduction_from": 0.0,
 				"reduction_to": HEAVY_E_CYCLE_TIME,
 				"shake": 0.22, "hit_stop": 0.025,
 			}),
@@ -317,12 +325,12 @@ static func _build_defs() -> Dictionary:
 				"defense_from": 0.0, "defense_to": 0.35, "defense_kind": Hero.Defense.DEFLECT,
 			}),
 		_def(ID_T_GUARDIAN, "Guardian Blade", Form.LIGHT, &"guardian_leap", DamageType.ULTIMATE, 46,
-			[0.28, 0.44, 0.60, 0.76, 0.94], 3.6, 360.0, 1.24, {
+			[0.28, 0.44, 0.60, 0.76, 0.94], 3.6, 360.0, GUARDIAN_TIME, {
 				"windup": 0.28, "roll_from": 0.36, "lunge_distance": 1.2, "lunge_time": 0.30,
 				"vertical_impulse": 5.8, "hover_from": 0.08, "hover_to": 0.58, "hover_min_vy": 0.9,
 				"shake": 0.35, "hit_stop": 0.035,
-				"iframe_from": 0.0, "iframe_to": 1.12,
-				"defense_from": 0.0, "defense_to": 1.12, "defense_kind": Hero.Defense.COUNTER,
+				"iframe_from": 0.0, "iframe_to": GUARDIAN_IFRAME_TIME,
+				"defense_from": 0.0, "defense_to": GUARDIAN_IFRAME_TIME, "defense_kind": Hero.Defense.COUNTER,
 			}),
 	]
 	var defs: Dictionary = {}

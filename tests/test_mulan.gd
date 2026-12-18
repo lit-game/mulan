@@ -153,10 +153,10 @@ func _test_mulan_form_and_heavy_moves() -> void:
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "heavy E starts Rapid Bloom")
 	_check(is_equal_approx(_mulan().get_resolve(), resolve_before), "Rapid Bloom does not consume Resolve on cast")
 	_check(_mulan().has_super_armor(), "Rapid Bloom grants super armor")
-	_check(is_equal_approx(_mulan().get_damage_reduction(), 0.5), "Rapid Bloom grants 50% damage reduction")
+	_check(is_equal_approx(_mulan().get_damage_reduction(), MulanMoves.DAMAGE_REDUCTION), "Rapid Bloom grants 50% damage reduction")
 	_player.health = _player.MAX_HEALTH
 	_check(not _player.resolve_enemy_attack(_player.global_position + Vector3(0.0, 0.0, 1.0)), "heavy E hit lands on Mulan")
-	_check(_player.health == _player.MAX_HEALTH - 13, "heavy E reduces enemy damage by 50%")
+	_check(_player.health == _player.MAX_HEALTH - _reduced_enemy_damage(), "heavy E reduces enemy damage by 50%")
 	for i in slashes:
 		_check(await _wait_health_at_most(before - (i + 1) * 28, 130), "Rapid Bloom slash %d lands one hit" % [i + 1])
 		_check(is_equal_approx(_mulan().get_resolve(), resolve_before - float(i + 1) * MulanMoves.RESOLVE_PER_HEAVY_E_SLASH), "Rapid Bloom consumes 250 Resolve only when slash %d begins" % [i + 1])
@@ -414,12 +414,12 @@ func _test_mulan_heavy_q_charge_release() -> void:
 	_player.release_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 40), "releasing heavy Q during the rush still starts Cangpo Slash after the rush")
 	_check(await _wait_until(func() -> bool:
-		return is_equal_approx(_mulan().get_damage_reduction(), 0.5) \
+		return is_equal_approx(_mulan().get_damage_reduction(), MulanMoves.DAMAGE_REDUCTION) \
 			and _mulan().defense_against(_player.global_position) == Hero.Defense.NONE, 60),
 		"heavy Q slash grants 50% damage reduction")
 	_player.health = _player.MAX_HEALTH
 	_check(not _player.resolve_enemy_attack(_player.global_position + Vector3(0.0, 0.0, 1.0)), "heavy Q slash hit lands on Mulan")
-	_check(_player.health == _player.MAX_HEALTH - 13, "heavy Q slash reduces enemy damage by 50%")
+	_check(_player.health == _player.MAX_HEALTH - _reduced_enemy_damage(), "heavy Q slash reduces enemy damage by 50%")
 	_check(await _wait_health_at_most(before - 55, 90), "short heavy Q release slash deals 55")
 	_check(await _wait_state(Player.State.FREE, 60), "short heavy Q slash returns to FREE")
 	_check(_monster.health == before - 55, "short heavy Q release deals only slash damage")
@@ -530,3 +530,7 @@ func _test_mulan_long_q_and_switch_persistence() -> void:
 	_check(is_equal_approx(mulan.get_petals(), petals_after), "switching preserves Mulan petals")
 	_check(mulan.get_form() == form_before, "switching preserves Mulan form")
 	_check(_player.get_node_or_null("Rig/HeroRig") is MulanRig, "switching back rebuilds the Mulan rig")
+
+
+func _reduced_enemy_damage() -> int:
+	return int(roundi(Player.ENEMY_HIT_DAMAGE * (1.0 - MulanMoves.DAMAGE_REDUCTION)))

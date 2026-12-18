@@ -249,7 +249,7 @@ func _test_player_health_and_death() -> void:
 	if DisplayServer.get_name() != "headless":
 		_check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "reborn captures the mouse again")
 
-	_player.health = 25
+	_player.health = Player.ENEMY_HIT_DAMAGE
 	_player.undead = false
 	_monster.attacks_enabled = true
 	_monster.start_attack_at(_player.global_position)
@@ -263,7 +263,7 @@ func _test_player_health_and_death() -> void:
 	_monster.respawn()
 	_player.reborn()
 
-	_player.health = 50
+	_player.health = Player.MAX_HEALTH / 2
 	_player.undead = true
 	_check(not _player.resolve_enemy_attack(_player.global_position + Vector3(0.0, 0.0, 1.0)), "undead hero still takes the hit reaction")
 	_check(_player.health == 50, "undead hero does not lose health")
