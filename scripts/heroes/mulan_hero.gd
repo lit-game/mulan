@@ -499,6 +499,9 @@ func _finish_action() -> void:
 		MulanMoves.ID_T_GUARDIAN:
 			_add_resolve(MulanMoves.RESOLVE_ON_LIGHT_T)
 			free_pursuit_ready = true
+			if form != MulanMoves.Form.HEAVY:
+				form = MulanMoves.Form.HEAVY
+				_on_form_changed()
 		MulanMoves.ID_HQ_SLASH:
 			pass
 

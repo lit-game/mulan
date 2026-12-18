@@ -299,6 +299,7 @@ func _test_mulan_guardian_and_pursuit() -> void:
 	_check(_mulan().get_cooldown(Hero.Slot.T) <= MulanMoves.T_COOLDOWN, "Guardian Blade casting does not extend its cooldown")
 	_check(await _wait_health_at_most(before - 230, 110), "Guardian Blade lands five ultimate hits for 230")
 	_check(await _wait_state(Player.State.FREE, 60), "Guardian Blade returns to FREE")
+	_check(_mulan().get_form() == MulanMoves.Form.HEAVY, "Guardian Blade leaves Mulan in heavy form")
 	_check(is_equal_approx(_mulan().get_resolve(), MulanMoves.MAX_RESOLVE), "Guardian Blade completion fills Resolve to 1000")
 	_check(_mulan().free_pursuit_ready, "Guardian Blade completion prepares a free Cangpo Assault")
 	_check(is_equal_approx(_mulan().get_petals(), petals_before), "Guardian Blade does not consume petals")
