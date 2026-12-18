@@ -1,0 +1,167 @@
+class_name Skills
+extends RefCounted
+## Great sword moveset design.
+##
+## Single source of truth for every move's timing, damage, hit shape and feel
+## values. Player logic, rig posing and UI feedback read from this module; no
+## other file should hardcode great sword numbers.
+
+enum Kind { ATTACK, TACKLE, ROLL }
+
+const ID_OVERHEAD := &"overhead_slash"
+const ID_CHARGED := &"charged_slash"
+const ID_STRONG := &"strong_charged_slash"
+const ID_TRUE := &"true_charged_slash"
+const ID_TACKLE := &"tackle"
+const ID_ROLL := &"roll"
+
+## Attack pressed and released within this window is a tap (Overhead Slash).
+const TAP_TIME := 0.16
+## Holding attack past these thresholds raises the charge level to 1, 2, 3.
+const CHARGE_TIMES: Array[float] = [0.70, 1.30, 1.95]
+const MAX_CHARGE_LEVEL := 3
+## Fraction of run speed kept while charging.
+const CHARGE_MOVE_SCALE := 0.35
+
+## Shared palette per charge level (0 = uncharged .. 3 = max).
+static var LEVEL_COLORS := PackedColorArray([
+	Color(0.16, 0.145, 0.13),
+	Color(0.80, 0.58, 0.14),
+	Color(0.92, 0.42, 0.10),
+	Color(0.80, 0.10, 0.08),
+])
+
+
+class Def:
+	var id: StringName
+	var display_name: String
+	var kind: Kind = Kind.ATTACK
+	var anim: StringName
+	var damage: Array[int] = []
+	var windup := 0.0
+	var duration := 0.0
+	var chain_from := -1.0
+	var chain_to := &""
+	var roll_from := -1.0
+	var lunge_distance := 0.0
+	var lunge_time := 0.0
+	var hit_range := 0.0
+	var hit_arc := 0.0
+	var shake := 0.0
+	var hit_stop := 0.0
+	var iframe_start := 0.0
+	var iframe_end := 0.0
+
+	func damage_at(level: int) -> int:
+		if damage.is_empty():
+			return 0
+		return damage[clampi(level, 0, damage.size() - 1)]
+
+	func can_chain() -> bool:
+		return chain_to != &"" and chain_from >= 0.0
+
+	func can_roll_from(t: float) -> bool:
+		return roll_from >= 0.0 and t >= roll_from
+
+	func invulnerable_at(t: float) -> bool:
+		return iframe_end > iframe_start and t >= iframe_start and t <= iframe_end
+
+	## Rig pose name. Charge skills reuse their windup pose while charging.
+	func pose(t: float) -> StringName:
+		if kind != Kind.ATTACK:
+			return anim
+		return StringName(String(anim) + ("_strike" if t >= windup else "_windup"))
+
+
+static var _defs: Dictionary = _build_defs()
+
+
+static func get_def(id: StringName) -> Def:
+	assert(_defs.has(id), "Unknown skill id: %s" % id)
+	return _defs[id]
+
+
+static func all_defs() -> Array:
+	return _defs.values()
+
+
+static func _build_defs() -> Dictionary:
+	var list: Array[Def] = [
+		_def(ID_OVERHEAD, "Overhead Slash", Kind.ATTACK, &"overhead", [26], 0.19, 0.70, {
+			"lunge_distance": 1.0, "lunge_time": 0.19,
+			"hit_range": 2.5, "hit_arc": 65.0,
+			"chain_from": 0.40, "chain_to": ID_STRONG, "roll_from": 0.44,
+			"shake": 0.12, "hit_stop": 0.025,
+		}),
+		_def(ID_CHARGED, "Charged Slash", Kind.ATTACK, &"charged", [45, 56, 74, 102], 0.24, 0.92, {
+			"lunge_distance": 1.2, "lunge_time": 0.24,
+			"hit_range": 2.7, "hit_arc": 75.0,
+			"chain_from": 0.50, "chain_to": ID_STRONG, "roll_from": 0.58,
+			"shake": 0.25, "hit_stop": 0.04,
+		}),
+		_def(ID_STRONG, "Strong Charged Slash", Kind.ATTACK, &"strong", [72, 88, 112, 150], 0.28, 1.02, {
+			"lunge_distance": 1.35, "lunge_time": 0.28,
+			"hit_range": 2.8, "hit_arc": 75.0,
+			"chain_from": 0.58, "chain_to": ID_TRUE, "roll_from": 0.66,
+			"shake": 0.35, "hit_stop": 0.055,
+		}),
+		_def(ID_TRUE, "True Charged Slash", Kind.ATTACK, &"true", [115, 145, 195, 270], 0.38, 1.25, {
+			"lunge_distance": 1.7, "lunge_time": 0.38,
+			"hit_range": 3.0, "hit_arc": 85.0,
+			"roll_from": 0.88,
+			"shake": 0.65, "hit_stop": 0.09,
+		}),
+		_def(ID_TACKLE, "Tackle", Kind.TACKLE, &"tackle", [18], 0.12, 0.46, {
+			"lunge_distance": 2.1, "lunge_time": 0.22,
+			"hit_range": 1.7, "hit_arc": 120.0,
+			"shake": 0.12, "hit_stop": 0.02,
+		}),
+		_def(ID_ROLL, "Roll", Kind.ROLL, &"roll", [], 0.0, 0.62, {
+			"lunge_distance": 3.3, "lunge_time": 0.48,
+			"iframe_start": 0.04, "iframe_end": 0.42,
+		}),
+	]
+	var defs: Dictionary = {}
+	for d in list:
+		defs[d.id] = d
+	return defs
+
+
+static func _def(
+	id: StringName, display_name: String, kind: Kind, anim: StringName,
+	damage: Array[int], windup: float, duration: float, tuning: Dictionary = {}
+) -> Def:
+	var d := Def.new()
+	d.id = id
+	d.display_name = display_name
+	d.kind = kind
+	d.anim = anim
+	d.damage = damage
+	d.windup = windup
+	d.duration = duration
+	for key in tuning:
+		d.set(key, tuning[key])
+	return d
+
+
+## Charge level reached after holding attack for [param elapsed] seconds.
+static func charge_level(elapsed: float) -> int:
+	var level := 0
+	for threshold in CHARGE_TIMES:
+		if elapsed >= threshold:
+			level += 1
+	return level
+
+
+## 0..1 progress over the full charge, for UI bars and glow.
+static func charge_progress(elapsed: float) -> float:
+	return clampf(elapsed / CHARGE_TIMES[CHARGE_TIMES.size() - 1], 0.0, 1.0)
+
+
+## Tackle guarantees at least the next charge level, never lowers progress.
+static func effective_level(raw_level: int, floor_level: int) -> int:
+	return clampi(maxi(raw_level, floor_level), 0, MAX_CHARGE_LEVEL)
+
+
+static func level_color(level: int) -> Color:
+	return LEVEL_COLORS[clampi(level, 0, LEVEL_COLORS.size() - 1)]
