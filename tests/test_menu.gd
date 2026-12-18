@@ -104,6 +104,11 @@ func _test_monster_control_center() -> void:
 	for i in 30:
 		await ctx._tree.physics_frame
 	_check(roaming.global_position.distance_to(moved_from) > 0.1, "roaming monster moves while monster attacks are on")
+	var to_player := _player.global_position - roaming.global_position
+	to_player.y = 0.0
+	to_player = to_player.normalized()
+	var monster_forward := roaming.global_basis.z.normalized()
+	_check(monster_forward.dot(to_player) > 0.9, "roaming monster faces its target while moving")
 
 	roaming.attacks_enabled = false
 	var frozen_from := roaming.global_position

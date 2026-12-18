@@ -6,6 +6,7 @@ extends TrainingMonster
 enum RoamAttack { LUNGE, SLAM }
 
 const ROAM_SPEED := 2.35
+const ROAM_TURN_SPEED := 12.0
 const ROAM_PREFERRED_RANGE := 1.35
 const LUNGE_WINDUP := 0.55
 const SLAM_WINDUP := 0.95
@@ -40,6 +41,8 @@ func _physics_process(delta: float) -> void:
 	to_target.y = 0.0
 	var dist := to_target.length()
 	var dir := to_target / dist if dist > 0.001 else Vector3.FORWARD
+	if _attack_phase != AttackPhase.RECOVER:
+		_face_direction(dir, delta)
 	match _attack_phase:
 		AttackPhase.IDLE:
 			_attack_clock -= delta
@@ -70,6 +73,11 @@ func _process(delta: float) -> void:
 		return
 	super._process(delta)
 	_apply_roam_anticipation()
+
+
+func _face_direction(dir: Vector3, delta: float) -> void:
+	var target_yaw := atan2(dir.x, dir.z)
+	rotation.y = lerp_angle(rotation.y, target_yaw, clampf(ROAM_TURN_SPEED * delta, 0.0, 1.0))
 
 
 func _begin_roam_attack(_dir: Vector3, dist: float) -> void:
