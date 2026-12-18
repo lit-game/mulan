@@ -315,9 +315,20 @@ func _test_mulan_counter_and_heavy_deflect() -> void:
 	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.R) <= 0.0, 120)
 	await _fresh_monster(350)
 	await _settle_at(2.0)
+	_mulan().resolve = 0.0
+	_mulan().petals = 0.0
 	_player.press_slot(Hero.Slot.R)
 	_check(_mulan().get_form() == MulanMoves.Form.LIGHT, "heavy R switches Mulan back to light form")
 	_check(await _wait_move(MulanMoves.ID_HR_SWITCH, 10), "heavy R starts Blooming Return")
+	_deflected_count = 0
+	var first_r_hits_before := _player.hits_taken
+	_check(_player.resolve_enemy_attack(_player.global_position), "heavy R Blooming Return deflects an enemy hit")
+	_check(_deflected_count == 1, "heavy R deflect emits the deflected signal")
+	_check(_player.hits_taken == first_r_hits_before, "heavy R deflect negates the enemy hit")
+	_check(_hud.get_callout() == "DEFLECT", "heavy R deflect shows the DEFLECT callout")
+	_check(is_equal_approx(_mulan().get_resolve(), 250.0 + MulanMoves.RESOLVE_ON_DEFLECT), "heavy R deflect grants Swift Blade Will immediately")
+	_check(is_equal_approx(_mulan().get_petals(), MulanMoves.PETALS_ON_DEFLECT), "heavy R deflect grants Cangpo petals immediately")
+	_check(_player.active_skill() != null and _player.active_skill().id == MulanMoves.ID_HR_SWITCH, "heavy R deflect keeps Blooming Return active")
 	_check(await _wait_state(Player.State.FREE, 50), "Blooming Return returns to FREE")
 
 	await _settle_at(2.0)
@@ -349,14 +360,25 @@ func _test_mulan_counter_and_heavy_deflect() -> void:
 
 	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.R) <= 0.0, 120)
 	await _settle_at(2.0)
+	_mulan().resolve = 100.0
 	_player.press_slot(Hero.Slot.R)
 	_check(_mulan().get_form() == MulanMoves.Form.HEAVY, "light R returns to heavy form for Cangpo Advance")
 	_check(await _wait_move(MulanMoves.ID_LR_SWITCH, 10), "light R starts Blooming Edge again")
+	_deflected_count = 0
+	var second_r_hits_before := _player.hits_taken
+	_check(_player.resolve_enemy_attack(_player.global_position), "light R Blooming Edge deflects an enemy hit")
+	_check(_deflected_count == 1, "light R deflect emits the deflected signal")
+	_check(_player.hits_taken == second_r_hits_before, "light R deflect negates the enemy hit")
+	_check(_hud.get_callout() == "DEFLECT", "light R deflect shows the DEFLECT callout")
+	_check(is_equal_approx(_mulan().get_resolve(), 100.0 + MulanMoves.RESOLVE_ON_DEFLECT), "light R deflect grants Swift Blade Will immediately")
+	_check(is_equal_approx(_mulan().get_petals(), minf(MulanMoves.MAX_PETALS, MulanMoves.PETALS_ON_DEFLECT + MulanMoves.PETALS_ON_DEFLECT)), "light R deflect grants Cangpo petals immediately")
+	_check(_player.active_skill() != null and _player.active_skill().id == MulanMoves.ID_LR_SWITCH, "light R deflect keeps Blooming Edge active")
 	_check(await _wait_state(Player.State.FREE, 50), "second Blooming Edge returns to FREE")
 
 	await _settle_at(2.0)
 	var before_deflect := _monster.health
 	var petals_before_deflect := _mulan().get_petals()
+	_mulan().resolve = 100.0
 	hits_before = _player.hits_taken
 	_deflected_count = 0
 	_player.press_slot(Hero.Slot.Q)
@@ -367,10 +389,12 @@ func _test_mulan_counter_and_heavy_deflect() -> void:
 	_check(_player.hits_taken == hits_before, "deflect negates the enemy hit")
 	_check(_hud.get_callout() == "DEFLECT", "HUD labels the deflect callout")
 	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.Q), 0.0), "rush deflect leaves heavy Q without a cooldown")
-	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 5), "successful rush deflect triggers Cangpo Assault immediately")
+	_check(is_equal_approx(_mulan().get_resolve(), 100.0 + MulanMoves.RESOLVE_ON_DEFLECT), "rush deflect grants Swift Blade Will immediately")
 	var after_deflect_petals := minf(MulanMoves.MAX_PETALS, petals_before_deflect + MulanMoves.PETALS_ON_DEFLECT)
+	_check(after_deflect_petals + 0.0001 >= MulanMoves.MAX_PETALS, "rush deflect reaches four Cangpo petals")
+	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 5), "rush deflect with four petals triggers Cangpo Assault immediately")
 	var deflect_swords := 1 + int(floor(after_deflect_petals + 0.0001))
-	_check(is_equal_approx(_mulan().get_petals(), after_deflect_petals - float(deflect_swords - 1)), "rush deflect gains two petals and spends them on pursuit swords")
+	_check(is_equal_approx(_mulan().get_petals(), after_deflect_petals - float(deflect_swords - 1)), "rush deflect spends petals on pursuit swords")
 	_check(await _wait_health_at_most(before_deflect - deflect_swords * 46, 100), "rush deflect pursuit lands its giant swords")
 	_check(await _wait_state(Player.State.FREE, 60), "rush deflect pursuit returns to FREE")
 	_check(_monster.health == before_deflect - deflect_swords * 46, "rush deflect pursuit deals exact damage")
@@ -415,6 +439,9 @@ func _test_mulan_heavy_q_charge_release() -> void:
 	await _settle_at(2.0)
 	before = _monster.health
 	var petals_before := _mulan().get_petals()
+	_mulan().petals = 2.0
+	_mulan().resolve = 100.0
+	petals_before = _mulan().get_petals()
 	var hits_before := _player.hits_taken
 	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 5), "deflect-ready heavy Q starts Cangpo Advance rush")
@@ -428,18 +455,45 @@ func _test_mulan_heavy_q_charge_release() -> void:
 	_check(_deflected_count == 1, "released heavy Q slash deflect emits the deflected signal")
 	_check(_player.hits_taken == hits_before, "released heavy Q slash deflect negates the enemy hit")
 	_check(_hud.get_callout() == "DEFLECT", "released heavy Q slash deflect shows the DEFLECT callout")
-	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 5), "released heavy Q slash deflect triggers Cangpo Assault immediately")
+	_check(is_equal_approx(_mulan().get_resolve(), 100.0 + MulanMoves.RESOLVE_ON_DEFLECT), "released heavy Q slash deflect grants Swift Blade Will immediately")
+	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 5), "released heavy Q slash deflect with four petals triggers Cangpo Assault immediately")
 	var expected_deflect_petals := minf(MulanMoves.MAX_PETALS, petals_before + MulanMoves.PETALS_ON_DEFLECT)
 	var deflect_swords := 1 + int(floor(expected_deflect_petals + 0.0001))
 	_check(is_equal_approx(_mulan().get_petals(), expected_deflect_petals - float(deflect_swords - 1)), "released heavy Q slash deflect grants and spends petals")
 	_check(await _wait_health_at_most(before - deflect_swords * 46, 100), "released heavy Q slash deflect pursues for giant sword damage")
 	_check(await _wait_state(Player.State.FREE, 60), "released heavy Q slash deflect pursuit returns to FREE")
 	_check(_monster.health == before - deflect_swords * 46, "released heavy Q slash deflect skips slash damage and lands only pursuit")
+
+	await _fresh_monster(500)
+	await _settle_at(2.0)
+	before = _monster.health
+	_mulan().petals = 1.0
+	_mulan().resolve = 100.0
+	_player.press_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 5), "low-petal heavy Q starts Cangpo Advance rush")
+	_check(await _wait_state(Player.State.FREE, 60), "low-petal heavy Q finishes rush into charging")
+	for i in 24:
+		await ctx._tree.physics_frame
+	_player.release_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 5), "low-petal released heavy Q starts Cangpo Slash")
+	_deflected_count = 0
+	hits_before = _player.hits_taken
+	_check(_player.resolve_enemy_attack(_player.global_position), "low-petal released heavy Q slash deflects enemy attacks")
+	_check(_deflected_count == 1, "low-petal heavy Q deflect emits the deflected signal")
+	_check(_player.hits_taken == hits_before, "low-petal heavy Q deflect negates the enemy hit")
+	_check(_hud.get_callout() == "DEFLECT", "low-petal heavy Q slash deflect shows the DEFLECT callout")
+	_check(is_equal_approx(_mulan().get_resolve(), 100.0 + MulanMoves.RESOLVE_ON_DEFLECT), "low-petal heavy Q deflect grants Swift Blade Will")
+	_check(is_equal_approx(_mulan().get_petals(), 3.0), "low-petal heavy Q deflect grants Cangpo petals")
+	_check(_player.active_skill() != null and _player.active_skill().id == MulanMoves.ID_HQ_SLASH, "low-petal heavy Q deflect does not trigger Cangpo Assault")
+	_check(await _wait_health_at_most(before - 55, 90), "low-petal Cangpo Slash continues after deflect")
+	_check(await _wait_state(Player.State.FREE, 60), "low-petal Cangpo Slash returns to FREE")
+	_check(_monster.health == before - 55, "low-petal heavy Q deflect deals only slash damage")
 	await _fresh_monster(600)
 
 func _test_mulan_long_q_and_switch_persistence() -> void:
 	await _fresh_monster(350)
 	await _settle_at(2.0)
+	_mulan().petals = 0.0
 	var before := _monster.health
 	var petals_before := _mulan().get_petals()
 	_player.press_slot(Hero.Slot.Q)

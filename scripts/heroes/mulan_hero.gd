@@ -211,13 +211,17 @@ func on_perfect_dodge(_center: Vector3) -> void:
 
 
 func on_deflect(_center: Vector3) -> void:
-	if _action != null and (_action.id == MulanMoves.ID_HQ_RUSH or _action.id == MulanMoves.ID_HQ_SLASH):
-		_add_petals(MulanMoves.PETALS_ON_DEFLECT)
-		_heavy_q_pressing = false
-		_heavy_q_hold = 0.0
-		_heavy_q_consumed = false
-		_queued_pursuit = false
-		_start_pursuit()
+	if _action == null:
+		return
+	_grant_deflect_reward()
+	match _action.id:
+		MulanMoves.ID_HQ_RUSH, MulanMoves.ID_HQ_SLASH:
+			if petals + 0.0001 >= MulanMoves.MAX_PETALS:
+				_heavy_q_pressing = false
+				_heavy_q_hold = 0.0
+				_heavy_q_consumed = false
+				_queued_pursuit = false
+				_start_pursuit()
 
 
 func on_counter(_center: Vector3) -> void:
@@ -281,6 +285,11 @@ func _add_resolve(amount: float) -> void:
 
 func _add_petals(amount: float) -> void:
 	petals = clampf(petals + amount, 0.0, MulanMoves.MAX_PETALS)
+
+
+func _grant_deflect_reward() -> void:
+	_add_resolve(MulanMoves.RESOLVE_ON_DEFLECT)
+	_add_petals(MulanMoves.PETALS_ON_DEFLECT)
 
 
 func _spend_petals_for_pursuit() -> int:
