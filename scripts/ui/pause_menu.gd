@@ -53,6 +53,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _on_backdrop_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		close()
+
+
 func is_open() -> bool:
 	return _open
 
@@ -153,9 +158,11 @@ func _build() -> void:
 	add_child(_root)
 
 	var dim := ColorRect.new()
+	dim.name = "Backdrop"
 	dim.color = DIM
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(_on_backdrop_input)
 	_root.add_child(dim)
 
 	var center := CenterContainer.new()
@@ -166,10 +173,13 @@ func _build() -> void:
 	_main_panel = _make_panel("PAUSED")
 	var main_box := _main_panel.get_child(0) as VBoxContainer
 	var settings_button := _make_button("Settings")
+	var main_back_button := _make_button("BACK")
 	var exit_button := _make_button("Exit")
 	main_box.add_child(settings_button)
+	main_box.add_child(main_back_button)
 	main_box.add_child(exit_button)
 	settings_button.pressed.connect(func() -> void: _set_page(Page.SETTINGS))
+	main_back_button.pressed.connect(func() -> void: close())
 	exit_button.pressed.connect(func() -> void: get_tree().quit())
 	center.add_child(_main_panel)
 
@@ -186,7 +196,7 @@ func _build() -> void:
 			_monster_center.respawn_active())
 	var monster_back := _make_button("Back")
 	monster_box.add_child(monster_back)
-	monster_back.pressed.connect(func() -> void: _set_page(Page.MAIN))
+	monster_back.pressed.connect(func() -> void: close())
 	center.add_child(_monster_panel)
 
 	_settings_panel = _make_panel("SETTINGS")
@@ -285,6 +295,18 @@ func _make_button(text: String) -> Button:
 	button.add_theme_color_override("font_pressed_color", INK)
 	button.add_theme_color_override("font_focus_color", INK)
 	return button
+
+
+func go_back() -> void:
+	if not _open:
+		return
+	match _page:
+		Page.MONSTERS:
+			close()
+		Page.MAIN:
+			close()
+		_:
+			_set_page(Page.MAIN)
 
 
 func _set_page(page: int) -> void:

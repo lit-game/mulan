@@ -110,6 +110,13 @@ func _test_monster_control_center() -> void:
 	_click(menu, "Respawn Monster")
 	_check(_monster.is_alive(), "control center respawns the active monster")
 	_check(_monster.health == _monster.max_health, "control center respawn restores full health")
+	menu.go_back()
+	_check(not menu.is_open(), "BACK from the monster control center returns to the game")
+	_check(not ctx._tree.paused, "BACK from the monster control center resumes the tree")
+	menu.open_monster_selection()
+	menu.go_back()
+	_check(not menu.is_open(), "device BACK from the monster control center returns to the game")
+	menu.open_monster_selection()
 	menu.close()
 
 	center.select_index(1)
@@ -172,6 +179,8 @@ func _click(root: Node, text: String) -> void:
 
 
 func _find_button(node: Node, text: String) -> Button:
+	if not node.visible:
+		return null
 	if node is Button and node.text == text:
 		return node as Button
 	for child in node.get_children():

@@ -71,9 +71,14 @@ func respawn_active() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"interact") and _player_inside and _menu != null:
-		_menu.open_monster_selection()
+	if event.is_action_pressed(&"interact"):
+		request_interact()
 		get_viewport().set_input_as_handled()
+
+
+func request_interact() -> void:
+	if _player_inside and _menu != null:
+		_menu.open_monster_selection()
 
 
 func _apply_active() -> void:
