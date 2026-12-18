@@ -31,6 +31,7 @@ func _test_input_map() -> void:
 	_check(_action_has_key(&"skill_t", KEY_T), "T is bound to skill_t")
 	_check(_action_has_key(&"hero_1", KEY_1), "1 is bound to hero_1")
 	_check(_action_has_key(&"hero_2", KEY_2), "2 is bound to hero_2")
+	_check(_action_has_key(&"interact", KEY_F), "F is bound to interact")
 
 func _test_skills() -> void:
 	_check(Skills.charge_level(0.0) == 0, "charge starts at level 0")

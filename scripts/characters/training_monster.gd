@@ -126,6 +126,24 @@ func is_alive() -> bool:
 	return _alive
 
 
+func display_name() -> String:
+	return DISPLAY_NAME
+
+
+func set_active(active: bool) -> void:
+	if active:
+		add_to_group(&"damageable")
+		visible = true
+		set_process(true)
+		set_physics_process(true)
+	else:
+		_cancel_attack()
+		remove_from_group(&"damageable")
+		visible = false
+		set_process(false)
+		set_physics_process(false)
+
+
 ## Starts a telegraphed seal burst centered at [param center]. Also used by
 ## tests to run deterministic attacks without enabling the automatic cycle.
 func start_attack_at(center: Vector3) -> bool:
@@ -151,16 +169,22 @@ func set_attack_frequency(value: float) -> void:
 		_attack_clock = ATTACK_COOLDOWN / attack_frequency
 
 
-func _revive() -> void:
+func respawn() -> void:
 	_alive = true
 	health = max_health
 	_flash = 0.6
+	_squash = 0.0
+	_revive_left = 0.0
 	_attack_phase = AttackPhase.IDLE
 	_attack_clock = ATTACK_COOLDOWN / attack_frequency
 	_attack_glow = 0.0
 	if _marker != null:
 		_marker.visible = false
 	health_changed.emit(health, max_health)
+
+
+func _revive() -> void:
+	respawn()
 
 
 func _resolve_attack() -> void:
@@ -176,7 +200,7 @@ func _resolve_attack() -> void:
 
 func _cancel_attack() -> void:
 	_attack_phase = AttackPhase.IDLE
-	_attack_clock = ATTACK_COOLDOWN
+	_attack_clock = ATTACK_COOLDOWN / attack_frequency
 	_attack_glow = 0.0
 	if _marker != null:
 		_marker.visible = false

@@ -12,6 +12,7 @@ const STAMINA_BLUE := Color(0.66, 0.86, 1.0)
 const STAMINA_TRACK := Color(0.20, 0.34, 0.48)
 
 var _player: Player
+var _monster: TrainingMonster
 var _snapshot: Dictionary = {}
 var _target_name := ""
 var _hp := 0
@@ -44,14 +45,27 @@ func bind(player: Player, monster: TrainingMonster) -> void:
 	player.attack_deflected.connect(_on_attack_deflected)
 	player.attack_countered.connect(_on_attack_countered)
 	player.hero_changed.connect(_on_hero_changed)
-	monster.health_changed.connect(_on_health_changed)
-	_target_name = TrainingMonster.DISPLAY_NAME
-	_hp = monster.health
-	_hp_max = monster.max_health
+	set_monster(monster)
 	_stamina = player.get_stamina()
 	_stamina_max = Skills.MAX_STAMINA
 	_snapshot = player.get_hero_snapshot()
 	queue_redraw()
+
+
+func set_monster(monster: TrainingMonster) -> void:
+	if _monster != null and _monster.health_changed.is_connected(_on_health_changed):
+		_monster.health_changed.disconnect(_on_health_changed)
+	_monster = monster
+	if _monster != null:
+		_monster.health_changed.connect(_on_health_changed)
+		_target_name = _monster.display_name()
+		_hp = _monster.health
+		_hp_max = _monster.max_health
+	queue_redraw()
+
+
+func get_target_name() -> String:
+	return _target_name
 
 
 func _process(delta: float) -> void:

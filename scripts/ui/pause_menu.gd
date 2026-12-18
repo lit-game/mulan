@@ -3,7 +3,7 @@ extends CanvasLayer
 ## ESC pause menu: main page with Settings/Exit, settings page with training
 ## monster attacks and hero selection.
 
-enum Page { MAIN, SETTINGS }
+enum Page { MAIN, SETTINGS, MONSTERS }
 
 const INK := Color(0.11, 0.10, 0.09)
 const PAPER := Color(0.96, 0.93, 0.86)
@@ -18,6 +18,9 @@ var _syncing_hero := false
 var _root: Control
 var _main_panel: Control
 var _settings_panel: Control
+var _monster_panel: Control
+var _monster_options: VBoxContainer
+var _monster_center: MonsterControlCenter
 var _attack_check: CheckButton
 var _frequency_slider: HSlider
 var _frequency_value: Label
@@ -51,7 +54,12 @@ func is_open() -> bool:
 
 
 func page_name() -> String:
-	return "main" if _page == Page.MAIN else "settings"
+	match _page:
+		Page.MAIN:
+			return "main"
+		Page.SETTINGS:
+			return "settings"
+	return "monsters"
 
 
 func is_monster_attack_checked() -> bool:
@@ -68,6 +76,26 @@ func frequency_text() -> String:
 
 func selected_hero_index() -> int:
 	return _hero_option.get_selected_index() if _hero_option != null else -1
+
+
+func bind_monster_center(center: MonsterControlCenter) -> void:
+	_monster_center = center
+	_sync_monster_options()
+
+
+func set_monster(monster: TrainingMonster) -> void:
+	_monster = monster
+	if _attack_check != null and _monster != null:
+		_attack_check.button_pressed = _monster.attacks_enabled
+	_sync_frequency()
+	_sync_monster_options()
+
+
+func open_monster_selection() -> void:
+	if not _open:
+		open()
+	_sync_monster_options()
+	_set_page(Page.MONSTERS)
 
 
 func toggle() -> void:
@@ -130,6 +158,22 @@ func _build() -> void:
 	settings_button.pressed.connect(func() -> void: _set_page(Page.SETTINGS))
 	exit_button.pressed.connect(func() -> void: get_tree().quit())
 	center.add_child(_main_panel)
+
+	_monster_panel = _make_panel("MONSTER CONTROL")
+	_monster_panel.visible = false
+	var monster_box := _monster_panel.get_child(0) as VBoxContainer
+	_monster_options = VBoxContainer.new()
+	_monster_options.add_theme_constant_override("separation", 10)
+	monster_box.add_child(_monster_options)
+	var respawn_button := _make_button("Respawn Monster")
+	monster_box.add_child(respawn_button)
+	respawn_button.pressed.connect(func() -> void:
+		if _monster_center != null:
+			_monster_center.respawn_active())
+	var monster_back := _make_button("Back")
+	monster_box.add_child(monster_back)
+	monster_back.pressed.connect(func() -> void: _set_page(Page.MAIN))
+	center.add_child(_monster_panel)
 
 	_settings_panel = _make_panel("SETTINGS")
 	_settings_panel.visible = false
@@ -217,6 +261,7 @@ func _set_page(page: int) -> void:
 	_page = page
 	_main_panel.visible = page == Page.MAIN
 	_settings_panel.visible = page == Page.SETTINGS
+	_monster_panel.visible = page == Page.MONSTERS
 
 
 func _on_attack_toggled(pressed: bool) -> void:
@@ -256,3 +301,16 @@ func _sync_hero_option() -> void:
 	_syncing_hero = true
 	_hero_option.select(maxi(0, HeroRegistry.index_of(_player.get_hero_id())))
 	_syncing_hero = false
+
+func _sync_monster_options() -> void:
+	if _monster_options == null or _monster_center == null:
+		return
+	for child in _monster_options.get_children():
+		_monster_options.remove_child(child)
+		child.queue_free()
+	for i in _monster_center.monsters.size():
+		var monster := _monster_center.monsters[i]
+		var button := _make_button(monster.display_name())
+		button.disabled = i == _monster_center.active_index
+		button.pressed.connect(_monster_center.select_index.bind(i))
+		_monster_options.add_child(button)

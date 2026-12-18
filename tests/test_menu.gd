@@ -1,9 +1,10 @@
 extends "res://tests/test_suite.gd"
-## Pause menu regression tests.
+## Pause menu and monster control center regression tests.
 
 
 func run() -> void:
 	await _test_pause_menu()
+	await _test_monster_control_center()
 
 
 func _test_pause_menu() -> void:
@@ -56,8 +57,87 @@ func _test_pause_menu() -> void:
 	_monster.attacks_enabled = false
 
 
+func _test_monster_control_center() -> void:
+	var menu := _menu()
+	var center := _center()
+	var roaming := _roaming()
+	_check(center.active_monster() == _monster, "control center starts with the training monster")
+	_check(not roaming.visible and not roaming.is_in_group(&"damageable"), "inactive roaming monster is disabled")
+
+	_player.global_position = Vector3(0.0, 0.02, -10.2)
+	_player.velocity = Vector3.ZERO
+	_check(await _wait_until(func() -> bool: return center._player_inside, 30), "control center detects the player")
+	var interact := InputEventKey.new()
+	interact.keycode = KEY_F
+	interact.physical_keycode = KEY_F
+	interact.pressed = true
+	center._unhandled_input(interact)
+	_check(menu.is_open(), "F opens the monster selection menu")
+	_check(menu.page_name() == "monsters", "monster selection opens its own page")
+
+	_click(menu, "INK STALKER")
+	_check(center.active_monster() == roaming, "monster selection switches to the roaming monster")
+	_check(_hud.get_target_name() == "INK STALKER", "HUD follows the active monster")
+	_check(roaming.visible and roaming.is_in_group(&"damageable"), "active roaming monster is enabled")
+	_check(not _monster.visible and not _monster.is_in_group(&"damageable"), "inactive training monster is disabled")
+	_click(menu, "MEDITATION CYLINDER")
+	_check(center.active_monster() == _monster, "monster selection switches back to the training monster")
+	menu.close()
+	_check(not ctx._tree.paused, "closing monster selection resumes the tree")
+
+	_monster.take_damage(_monster.health, Vector3(0.0, 1.1, 0.0), 3)
+	_check(not _monster.is_alive(), "active monster can be killed before control-center respawn")
+	menu.open_monster_selection()
+	_click(menu, "Respawn Monster")
+	_check(_monster.is_alive(), "control center respawns the active monster")
+	_check(_monster.health == _monster.max_health, "control center respawn restores full health")
+	menu.close()
+
+	center.select_index(1)
+	roaming.attacks_enabled = true
+	roaming.global_position = _player.global_position + Vector3(0.0, 0.0, 4.0)
+	roaming._attack_clock = 99.0
+	var moved_from := roaming.global_position
+	for i in 30:
+		await ctx._tree.physics_frame
+	_check(roaming.global_position.distance_to(moved_from) > 0.1, "roaming monster moves while monster attacks are on")
+
+	roaming.attacks_enabled = false
+	var frozen_from := roaming.global_position
+	for i in 30:
+		await ctx._tree.physics_frame
+	_check(roaming.global_position.is_equal_approx(frozen_from), "turning off monster attacks freezes the roaming monster")
+	_check(not roaming.is_attacking(), "turning off monster attacks stops roaming attack state")
+
+	roaming.attacks_enabled = true
+	roaming.global_position = _player.global_position + Vector3(0.0, 0.0, 1.4)
+	roaming._attack_clock = 0.0
+	roaming._attack_phase = TrainingMonster.AttackPhase.IDLE
+	_check(await _wait_until(func() -> bool: return roaming._attack_phase == TrainingMonster.AttackPhase.TELEGRAPH, 30), "roaming monster shows attack anticipation")
+	var first_attack: int = roaming._roam_attack
+	var first_windup: float = roaming._roam_windup
+	_check(await _wait_until(func() -> bool: return roaming._attack_phase == TrainingMonster.AttackPhase.RECOVER, 120), "roaming monster executes its telegraphed attack")
+	_check(await _wait_until(func() -> bool: return roaming._attack_phase == TrainingMonster.AttackPhase.IDLE, 120), "roaming monster recovers from its attack")
+	roaming._attack_clock = 0.0
+	_check(await _wait_until(func() -> bool: return roaming._attack_phase == TrainingMonster.AttackPhase.TELEGRAPH, 30), "roaming monster starts a second attack")
+	_check(roaming._roam_attack != first_attack, "roaming monster alternates between two attack types")
+	_check(not is_equal_approx(roaming._roam_windup, first_windup), "the two attacks have distinct anticipation times")
+
+	roaming.attacks_enabled = false
+	center.select_index(0)
+	await _settle_at(2.0)
+
+
 func _menu() -> PauseMenu:
 	return _player.get_parent().get_node("PauseMenu") as PauseMenu
+
+
+func _center() -> MonsterControlCenter:
+	return _player.get_parent().get_node("MonsterControlCenter") as MonsterControlCenter
+
+
+func _roaming() -> RoamingMonster:
+	return _player.get_parent().get_node("RoamingMonster") as RoamingMonster
 
 
 func _click(root: Node, text: String) -> void:
