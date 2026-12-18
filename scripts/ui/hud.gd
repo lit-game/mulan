@@ -10,9 +10,13 @@ const PERFECT_COLOR := Color(0.88, 0.62, 0.14)
 const CALLBACK_GOLD := Color(0.94, 0.72, 0.20)
 const STAMINA_BLUE := Color(0.66, 0.86, 1.0)
 const STAMINA_TRACK := Color(0.20, 0.34, 0.48)
+const HERO_HEALTH_FILL := Color(0.78, 0.14, 0.10)
 
 var _player: Player
 var _monster: TrainingMonster
+var _hero_health := 0
+var _hero_health_max := 1
+var _reborn_button: Button
 var _snapshot: Dictionary = {}
 var _target_name := ""
 var _hp := 0
@@ -32,6 +36,16 @@ var _callout_duration := 1.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_reborn_button = Button.new()
+	_reborn_button.name = "RebornButton"
+	_reborn_button.text = "Reborn"
+	_reborn_button.visible = false
+	_reborn_button.add_theme_font_size_override("font_size", 20)
+	_reborn_button.add_theme_color_override("font_color", INK)
+	_reborn_button.add_theme_color_override("font_hover_color", INK)
+	_reborn_button.add_theme_color_override("font_pressed_color", INK)
+	_reborn_button.pressed.connect(_on_reborn_pressed)
+	add_child(_reborn_button)
 
 
 ## Wires HUD to gameplay signals; call once after both nodes are ready.
@@ -45,7 +59,12 @@ func bind(player: Player, monster: TrainingMonster) -> void:
 	player.attack_deflected.connect(_on_attack_deflected)
 	player.attack_countered.connect(_on_attack_countered)
 	player.hero_changed.connect(_on_hero_changed)
+	player.health_changed.connect(_on_hero_health_changed)
+	player.player_died.connect(_on_player_died)
+	player.player_reborn.connect(_on_player_reborn)
 	set_monster(monster)
+	_hero_health = player.health
+	_hero_health_max = Player.MAX_HEALTH
 	_stamina = player.get_stamina()
 	_stamina_max = Skills.MAX_STAMINA
 	_snapshot = player.get_hero_snapshot()
@@ -75,12 +94,35 @@ func _process(delta: float) -> void:
 		_callout_time = maxf(0.0, _callout_time - delta)
 	if _player != null:
 		_snapshot = _player.get_hero_snapshot()
+	if _reborn_button != null:
+		_reborn_button.visible = _player != null and _player.is_dead()
+		_reborn_button.position = Vector2((size.x - _reborn_button.size.x) * 0.5, size.y - 72.0)
 	queue_redraw()
 
 
 func _on_health_changed(current: int, maximum: int) -> void:
 	_hp = current
 	_hp_max = maximum
+
+
+func _on_hero_health_changed(current: int, maximum: int) -> void:
+	_hero_health = current
+	_hero_health_max = maximum
+
+
+func _on_player_died() -> void:
+	if _reborn_button != null:
+		_reborn_button.visible = true
+
+
+func _on_player_reborn() -> void:
+	if _reborn_button != null:
+		_reborn_button.visible = false
+
+
+func _on_reborn_pressed() -> void:
+	if _player != null:
+		_player.reborn()
 
 
 func _on_charge_changed(active: bool, level: int, progress: float, title: String) -> void:
@@ -146,6 +188,7 @@ func _draw() -> void:
 	_draw_charge(font, w, h)
 	_draw_slots(font, w, h)
 	_draw_stamina(font, w, h)
+	_draw_hero_health(font, w, h)
 	_draw_hints(font, h)
 	if _callout_time > 0.0:
 		_draw_callout(font, w)
@@ -341,6 +384,17 @@ func _draw_stamina_ring(w: float, h: float) -> void:
 		draw_arc(center, radius + thickness * 0.42, start, end, segments, glow, 1.8, true)
 		var marker := center + Vector2(cos(end), sin(end)) * radius
 		draw_circle(marker, thickness * 0.30, Color(1.0, 0.97, 0.88, 0.92))
+
+
+func _draw_hero_health(font: Font, w: float, h: float) -> void:
+	var bar_w := 320.0
+	var bar_h := 10.0
+	var x := (w - bar_w) * 0.5
+	var y := h - 54.0
+	var ratio := clampf(float(_hero_health) / float(maxi(1, _hero_health_max)), 0.0, 1.0)
+	draw_string(font, Vector2(x, y - 13.0), "HERO HEALTH", HORIZONTAL_ALIGNMENT_CENTER, bar_w, 11, Color(INK, 0.70))
+	draw_string(font, Vector2(x, y + bar_h + 15.0), "%d / %d" % [_hero_health, _hero_health_max], HORIZONTAL_ALIGNMENT_CENTER, bar_w, 11, Color(INK, 0.62))
+	_draw_bar(Rect2(x, y, bar_w, bar_h), ratio, HERO_HEALTH_FILL, PackedFloat32Array())
 
 
 func _draw_hints(font: Font, h: float) -> void:

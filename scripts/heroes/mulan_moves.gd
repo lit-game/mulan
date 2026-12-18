@@ -19,6 +19,7 @@ const RESOLVE_ON_DEFLECT := 500.0
 const PETALS_ON_DEFLECT := 2.0
 const PETALS_PER_HEAVY_E_SLASH := 0.5
 const HEAVY_OBSERVE_Q_FULL := 3.3
+const HEAVY_Q_SLASH_TIME := 0.78
 
 const CHARGE_HOLD := 0.22
 const LIGHT_Q_RECAST_WINDOW := 2.5
@@ -291,11 +292,11 @@ static func _build_defs() -> Dictionary:
 				"defense_from": 0.0, "defense_to": 0.30, "defense_kind": Hero.Defense.DEFLECT,
 			}),
 		_def(ID_HQ_SLASH, "Cangpo Slash", Form.HEAVY, &"heavy_q_slash", DamageType.FLOW, 55,
-			[0.16], 3.0, 100.0, 0.78, {
+			[0.16], 3.0, 100.0, HEAVY_Q_SLASH_TIME, {
 				"windup": 0.16, "roll_from": 0.24, "lunge_distance": 0.6, "lunge_time": 0.15,
 				"shake": 0.30, "hit_stop": 0.040,
 				"defense_from": 0.0, "defense_to": 0.34, "defense_kind": Hero.Defense.DEFLECT,
-				"reduction": 0.5, "reduction_from": 0.0, "reduction_to": 0.34,
+				"reduction": 0.5, "reduction_from": 0.0, "reduction_to": HEAVY_Q_SLASH_TIME,
 			}),
 		_def(ID_HQ_PURSUIT, "Cangpo Assault", Form.HEAVY, &"heavy_pursuit", DamageType.ULTIMATE, 0,
 			[], 0.0, 360.0, 0.46, {

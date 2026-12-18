@@ -1006,6 +1006,12 @@ func update_rig() -> void:
 		var u := clampf(player.get_state_time() / roll.lunge_time, 0.0, 1.0)
 		_rig.set_roll_angle(-TAU * smoothstep(0.0, 1.0, u))
 		return
+	if state == Player.State.DEAD:
+		_apply_rig_form(form)
+		_rig.set_charge(-1, 0.0)
+		_rig.set_roll_angle(0.0)
+		_rig.set_pose(&"crouch_idle")
+		return
 	if state == Player.State.CHARGING and _pending_attack:
 		_apply_rig_form(form)
 		_rig.set_pose(&"idle_heavy" if form == MulanMoves.Form.HEAVY else &"idle_light")

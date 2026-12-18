@@ -11,8 +11,11 @@ signal hit_by_attack
 signal attack_deflected
 signal attack_countered
 signal hero_changed(id: StringName)
+signal health_changed(current: int, maximum: int)
+signal player_died
+signal player_reborn
 
-enum State { FREE, CHARGING, ATTACK, ROLL }
+enum State { FREE, CHARGING, ATTACK, ROLL, DEAD }
 
 const MOVE_SPEED := 5.2
 const CROUCH_SPEED_SCALE := 0.45
@@ -27,6 +30,8 @@ const CROUCH_HEIGHT := 1.2
 const STAND_HEIGHT := 1.8
 const RUN_ANIM_THRESHOLD := 0.6
 const ENEMY_KNOCKBACK := 8.0
+const MAX_HEALTH := 100
+const ENEMY_HIT_DAMAGE := 25
 
 @export var start_facing := Vector3(0.0, 0.0, -1.0)
 @export var hitstop_enabled := true
@@ -35,6 +40,8 @@ const ENEMY_KNOCKBACK := 8.0
 @onready var _collision: CollisionShape3D = get_node_or_null(^"CollisionShape3D") as CollisionShape3D
 
 var stamina := Skills.MAX_STAMINA
+var health := MAX_HEALTH
+var undead := false
 var perfect_dodges := 0
 var hits_taken := 0
 
@@ -189,26 +196,36 @@ func _cancel_combat_state() -> void:
 # --- Public input API (also driven directly by tests) ----------------------
 
 func press_attack() -> void:
+	if _state == State.DEAD:
+		return
 	if _hero != null:
 		_hero.on_attack_pressed()
 
 
 func release_attack() -> void:
+	if _state == State.DEAD:
+		return
 	if _hero != null:
 		_hero.on_attack_released()
 
 
 func press_slot(slot: int) -> void:
+	if _state == State.DEAD:
+		return
 	if _hero != null:
 		_hero.on_slot_pressed(slot)
 
 
 func release_slot(slot: int) -> void:
+	if _state == State.DEAD:
+		return
 	if _hero != null:
 		_hero.on_slot_released(slot)
 
 
 func press_dodge() -> void:
+	if _state == State.DEAD:
+		return
 	match _state:
 		State.FREE, State.CHARGING:
 			_try_start_roll(_roll_direction())
@@ -224,6 +241,8 @@ func press_dodge() -> void:
 
 ## Space jumps in FREE. Heroes may consume the press (e.g. Tackle).
 func press_jump() -> void:
+	if _state == State.DEAD:
+		return
 	if _hero != null and _hero.on_jump_pressed():
 		return
 	if _state == State.FREE:
@@ -231,6 +250,8 @@ func press_jump() -> void:
 
 
 func toggle_crouch() -> void:
+	if _state == State.DEAD:
+		return
 	if _state == State.FREE:
 		set_crouched(not _crouched)
 
@@ -277,6 +298,26 @@ func set_crouched(value: bool) -> void:
 
 func get_stamina() -> float:
 	return stamina
+
+
+func is_dead() -> bool:
+	return _state == State.DEAD
+
+
+func reborn() -> void:
+	if _state != State.DEAD:
+		return
+	health = MAX_HEALTH
+	health_changed.emit(health, MAX_HEALTH)
+	velocity = Vector3.ZERO
+	_jumps_used = 0
+	set_crouched(false)
+	if _rig != null:
+		_rig.rotation_degrees = Vector3.ZERO
+		_rig.position = Vector3.ZERO
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_set_state(State.FREE)
+	player_reborn.emit()
 
 
 func get_facing() -> Vector3:
@@ -373,6 +414,8 @@ func push_charge_feedback(active: bool, level: int, progress: float, title: Stri
 ## windows Deflect or Counter the hit; otherwise the player is knocked back
 ## unless the active hero has super armor.
 func resolve_enemy_attack(attack_center: Vector3) -> bool:
+	if _state == State.DEAD:
+		return true
 	if _state == State.ROLL and _roll != null and _roll.invulnerable_at(_roll_time):
 		perfect_dodges += 1
 		perfect_dodge.emit()
@@ -406,6 +449,11 @@ func resolve_enemy_attack(attack_center: Vector3) -> bool:
 	hits_taken += 1
 	if _hero != null:
 		_hero.on_hit_by_enemy(attack_center)
+	if not undead:
+		var reduction := _hero.get_damage_reduction() if _hero != null else 0.0
+		var damage := int(roundi(ENEMY_HIT_DAMAGE * (1.0 - clampf(reduction, 0.0, 1.0))))
+		health = maxi(0, health - damage)
+		health_changed.emit(health, MAX_HEALTH)
 	if _hero == null or not _hero.has_super_armor():
 		var away := global_position - attack_center
 		away.y = 0.0
@@ -416,7 +464,26 @@ func resolve_enemy_attack(attack_center: Vector3) -> bool:
 		velocity.z = away.z * ENEMY_KNOCKBACK
 	hit_by_attack.emit()
 	_shake_camera(0.35)
+	if health == 0:
+		_enter_dead_state()
 	return false
+
+
+func _enter_dead_state() -> void:
+	_hitstop_token += 1
+	Engine.time_scale = 1.0
+	_roll = null
+	_roll_time = 0.0
+	_buffered_roll = false
+	_emit_charge(false, 0, 0.0, "")
+	_set_horizontal(Vector3.ZERO)
+	set_crouched(false)
+	_set_state(State.DEAD)
+	if _rig != null:
+		_rig.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+		_rig.position = Vector3(0.0, 0.18, 0.0)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	player_died.emit()
 
 
 func _shake_camera(amount: float) -> void:
@@ -440,6 +507,8 @@ func _physics_process(delta: float) -> void:
 			pass
 		State.ROLL:
 			_tick_roll(delta)
+		State.DEAD:
+			_set_horizontal(Vector3.ZERO)
 
 	if _hero != null:
 		_hero.tick(delta)

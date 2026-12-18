@@ -36,6 +36,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var target := _find_target()
 	if target == null:
+		_cancel_attack()
 		return
 	var to_target := target.global_position - global_position
 	to_target.y = 0.0

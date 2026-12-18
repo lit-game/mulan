@@ -9,6 +9,8 @@ extends Camera3D
 @export var min_distance := 3.4
 @export var max_distance := 8.5
 @export var target_height := 1.3
+@export var dead_height_offset := 0.75
+@export var dead_distance_offset := 0.65
 @export var start_yaw_deg := 32.0
 @export var elevation_deg := 20.0
 @export var min_elevation_deg := -10.0
@@ -44,7 +46,7 @@ func _input(event: InputEvent) -> void:
 		)
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not (_target is Player and _target.is_dead()):
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 				get_viewport().set_input_as_handled()
 		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.pressed:
@@ -60,11 +62,17 @@ func _process(delta: float) -> void:
 	if _target == null or not is_instance_valid(_target):
 		return
 	# Track the target horizontally only so jumps read clearly against the ground.
-	var desired_focus := Vector3(_target.global_position.x, target_height, _target.global_position.z)
+	var dead := _target is Player and (_target as Player).is_dead()
+	var desired_focus := Vector3(
+		_target.global_position.x,
+		target_height + (dead_height_offset if dead else 0.0),
+		_target.global_position.z
+	)
 	_focus = _focus.lerp(desired_focus, 1.0 - exp(-follow_speed * delta))
+	var effective_distance := _distance + (dead_distance_offset if dead else 0.0)
 
 	var cos_e := cos(_elevation)
-	var offset := Vector3(sin(_yaw) * cos_e, sin(_elevation), cos(_yaw) * cos_e) * _distance
+	var offset := Vector3(sin(_yaw) * cos_e, sin(_elevation), cos(_yaw) * cos_e) * effective_distance
 	global_position = _focus + offset
 	look_at(_focus, Vector3.UP)
 

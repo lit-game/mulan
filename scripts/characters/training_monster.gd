@@ -75,7 +75,9 @@ func _physics_process(delta: float) -> void:
 					_attack_clock = 0.2
 		AttackPhase.TELEGRAPH:
 			_attack_clock -= delta
-			if _attack_clock <= 0.0:
+			if _find_target() == null:
+				_cancel_attack()
+			elif _attack_clock <= 0.0:
 				_resolve_attack()
 		AttackPhase.RECOVER:
 			_attack_clock -= delta
@@ -219,7 +221,7 @@ func _cancel_attack() -> void:
 
 func _find_target() -> Player:
 	var node := get_tree().get_first_node_in_group(&"player")
-	if node is Player:
+	if node is Player and not node.is_dead():
 		return node as Player
 	return null
 

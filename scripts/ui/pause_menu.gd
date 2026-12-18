@@ -23,6 +23,7 @@ var _monster_options: VBoxContainer
 var _monster_center: MonsterControlCenter
 var _attack_check: CheckButton
 var _auto_respawn_check: CheckButton
+var _undead_check: CheckButton
 var _frequency_slider: HSlider
 var _frequency_value: Label
 var _hero_option: OptionButton
@@ -40,6 +41,7 @@ func bind(player: Player, monster: TrainingMonster) -> void:
 	_monster = monster
 	if _attack_check != null and _monster != null:
 		_attack_check.button_pressed = _monster.attacks_enabled
+	_sync_undead()
 	_sync_auto_respawn()
 	_sync_frequency()
 	_sync_hero_option()
@@ -70,6 +72,10 @@ func is_monster_attack_checked() -> bool:
 
 func is_auto_respawn_checked() -> bool:
 	return _auto_respawn_check.button_pressed if _auto_respawn_check != null else false
+
+
+func is_undead_checked() -> bool:
+	return _undead_check.button_pressed if _undead_check != null else false
 
 
 func monster_attack_frequency() -> float:
@@ -222,6 +228,14 @@ func _build() -> void:
 	_auto_respawn_check.toggled.connect(_on_auto_respawn_toggled)
 	settings_box.add_child(_auto_respawn_check)
 
+	_undead_check = CheckButton.new()
+	_undead_check.text = "Player Undead"
+	_undead_check.add_theme_color_override("font_color", INK)
+	_undead_check.add_theme_color_override("font_hover_color", INK)
+	_undead_check.add_theme_color_override("font_pressed_color", INK)
+	_undead_check.toggled.connect(_on_undead_toggled)
+	settings_box.add_child(_undead_check)
+
 	var hero_label := Label.new()
 	hero_label.text = "Change Hero"
 	hero_label.add_theme_color_override("font_color", INK)
@@ -288,6 +302,16 @@ func _on_attack_toggled(pressed: bool) -> void:
 func _on_auto_respawn_toggled(pressed: bool) -> void:
 	if _monster != null:
 		_monster.auto_respawn = pressed
+
+
+func _on_undead_toggled(pressed: bool) -> void:
+	if _player != null:
+		_player.undead = pressed
+
+
+func _sync_undead() -> void:
+	if _undead_check != null and _player != null:
+		_undead_check.button_pressed = _player.undead
 
 
 func _sync_auto_respawn() -> void:

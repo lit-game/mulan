@@ -8,6 +8,7 @@ func run() -> void:
 	_test_arena_pillar_hitboxes()
 	_test_monster_hitboxes()
 	await _test_monster_dead_pose()
+	await _test_player_health_and_death()
 
 
 func _test_pause_menu() -> void:
@@ -46,6 +47,13 @@ func _test_pause_menu() -> void:
 	menu._auto_respawn_check.button_pressed = false
 	menu._auto_respawn_check.toggled.emit(false)
 	_check(not _monster.auto_respawn, "settings can disable monster auto respawn")
+	_check(not menu.is_undead_checked(), "player undead is off by default")
+	menu._undead_check.button_pressed = true
+	menu._undead_check.toggled.emit(true)
+	_check(_player.undead, "settings can enable player undead")
+	menu._undead_check.button_pressed = false
+	menu._undead_check.toggled.emit(false)
+	_check(not _player.undead, "settings can disable player undead")
 
 	menu._hero_option.select(1)
 	menu._hero_option.item_selected.emit(1)
@@ -217,3 +225,47 @@ func _test_monster_dead_pose() -> void:
 	roaming.respawn()
 	_check(roaming._death_anim == 0.0, "roaming monster respawn resets the death pose")
 	center.select_index(0)
+
+
+func _test_player_health_and_death() -> void:
+	await _settle_at(2.0)
+	_player.health = 24
+	_player.undead = false
+	_check(not _player.resolve_enemy_attack(_player.global_position + Vector3(0.0, 0.0, 1.0)), "enemy hit damages the hero")
+	_check(_player.health == 0, "hero health reaches zero")
+	_check(_player.is_dead(), "hero enters the dead state")
+	_check(_hud._reborn_button.visible, "HUD shows the reborn button when the hero dies")
+	_check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "death releases the mouse for the reborn button")
+	var camera := _player.get_parent().get_node("OrbitCamera") as OrbitCamera
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	camera._input(click)
+	_check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "left click does not recapture the mouse while dead")
+	_hud._reborn_button.pressed.emit()
+	_check(not _player.is_dead(), "reborn revives the hero")
+	_check(_player.health == _player.MAX_HEALTH, "reborn restores full health")
+	_check(not _hud._reborn_button.visible, "HUD hides the reborn button after rebirth")
+	if DisplayServer.get_name() != "headless":
+		_check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "reborn captures the mouse again")
+
+	_player.health = 25
+	_player.undead = false
+	_monster.attacks_enabled = true
+	_monster.start_attack_at(_player.global_position)
+	_monster._attack_clock = 0.0
+	_player.health = 0
+	_player._enter_dead_state()
+	for i in 30:
+		await ctx._tree.physics_frame
+	_check(_monster._attack_phase == TrainingMonster.AttackPhase.IDLE, "training monster cancels its attack when its target dies")
+	_monster.attacks_enabled = false
+	_monster.respawn()
+	_player.reborn()
+
+	_player.health = 50
+	_player.undead = true
+	_check(not _player.resolve_enemy_attack(_player.global_position + Vector3(0.0, 0.0, 1.0)), "undead hero still takes the hit reaction")
+	_check(_player.health == 50, "undead hero does not lose health")
+	_check(not _player.is_dead(), "undead hero does not die")
+	_player.undead = false

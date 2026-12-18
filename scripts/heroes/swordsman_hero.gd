@@ -118,6 +118,10 @@ func update_rig() -> void:
 	if _rig == null:
 		return
 	match player.get_state():
+		Player.State.DEAD:
+			_rig.set_charge(-1, 0.0)
+			_rig.set_roll_angle(0.0)
+			_rig.set_pose(&"crouch_idle")
 		Player.State.FREE:
 			_rig.set_charge(-1, 0.0)
 			_rig.set_roll_angle(0.0)
