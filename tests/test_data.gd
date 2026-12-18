@@ -1,0 +1,93 @@
+extends "res://tests/test_suite.gd"
+## Input-map and pure data checks.
+
+
+func run() -> void:
+	_test_input_map()
+	_test_skills()
+
+func _action_has_key(action: StringName, key: int, left := false) -> bool:
+	for e in InputMap.action_get_events(action):
+		if e is InputEventKey and e.physical_keycode == key:
+			if not left or e.location == 1:
+				return true
+	return false
+
+func _action_has_mouse(action: StringName, button: int) -> bool:
+	for e in InputMap.action_get_events(action):
+		if e is InputEventMouseButton and e.button_index == button:
+			return true
+	return false
+
+func _test_input_map() -> void:
+	_check(_action_has_key(&"jump", KEY_SPACE), "Space is bound to jump")
+	_check(not _action_has_key(&"dodge", KEY_SPACE), "Space is no longer bound to dodge")
+	_check(_action_has_key(&"dodge", KEY_CTRL, true), "LCTRL is bound to dodge")
+	_check(_action_has_mouse(&"dodge", MOUSE_BUTTON_RIGHT), "RMB is bound to dodge")
+	_check(_action_has_key(&"crouch", KEY_SHIFT, true), "LSHIFT is bound to crouch")
+	_check(_action_has_key(&"skill_q", KEY_Q), "Q is bound to skill_q")
+	_check(_action_has_key(&"skill_e", KEY_E), "E is bound to skill_e")
+	_check(_action_has_key(&"skill_r", KEY_R), "R is bound to skill_r")
+	_check(_action_has_key(&"skill_t", KEY_T), "T is bound to skill_t")
+	_check(_action_has_key(&"hero_1", KEY_1), "1 is bound to hero_1")
+	_check(_action_has_key(&"hero_2", KEY_2), "2 is bound to hero_2")
+
+func _test_skills() -> void:
+	_check(Skills.charge_level(0.0) == 0, "charge starts at level 0")
+	_check(Skills.charge_level(0.69) == 0, "charge below first threshold stays 0")
+	_check(Skills.charge_level(0.70) == 1, "first threshold gives level 1")
+	_check(Skills.charge_level(1.30) == 2, "second threshold gives level 2")
+	_check(Skills.charge_level(1.95) == 3, "third threshold gives level 3")
+	_check(Skills.charge_level(99.0) == 3, "charge caps at level 3")
+	_check(is_equal_approx(Skills.charge_progress(1.95), 1.0), "full charge progress is 1")
+
+	_check(Skills.effective_level(0, 1) == 1, "tackle floor raises level")
+	_check(Skills.effective_level(3, 1) == 3, "tackle floor never lowers level")
+
+	var overhead := Skills.get_def(Skills.ID_OVERHEAD)
+	var charged := Skills.get_def(Skills.ID_CHARGED)
+	var strong := Skills.get_def(Skills.ID_STRONG)
+	var true_slash := Skills.get_def(Skills.ID_TRUE)
+	var tackle := Skills.get_def(Skills.ID_TACKLE)
+	var roll := Skills.get_def(Skills.ID_ROLL)
+
+	_check(overhead.chain_to == Skills.ID_STRONG, "overhead chains into strong charge")
+	_check(charged.chain_to == Skills.ID_STRONG, "charged slash chains into strong charge")
+	_check(strong.chain_to == Skills.ID_TRUE, "strong charge chains into true charge")
+	_check(not true_slash.can_chain(), "true charged slash ends the combo")
+	_check(tackle.kind == Skills.Kind.TACKLE and roll.kind == Skills.Kind.ROLL, "special skill kinds")
+
+	_check(charged.damage_at(0) < charged.damage_at(1), "charged slash scales with level")
+	_check(charged.damage_at(3) < true_slash.damage_at(3), "true charge is the heaviest hit")
+	_check(charged.damage_at(9) == charged.damage_at(3), "damage clamps above max level")
+
+	for d in Skills.all_defs():
+		_check(d.duration > 0.0, "%s has positive duration" % d.id)
+		_check(d.windup <= d.duration, "%s windup fits inside duration" % d.id)
+		_check(d.lunge_time <= d.duration, "%s lunge fits inside duration" % d.id)
+		if d.can_chain():
+			_check(d.chain_from >= d.windup and d.chain_from < d.duration, "%s chain window is valid" % d.id)
+		if d.roll_from >= 0.0:
+			_check(d.roll_from >= d.windup and d.roll_from < d.duration, "%s roll cancel is valid" % d.id)
+
+	_check(overhead.pose(0.0) == &"overhead_windup", "windup pose naming")
+	_check(overhead.pose(overhead.windup) == &"overhead_strike", "strike pose naming")
+	_check(roll.pose(0.0) == &"roll", "roll keeps a single pose")
+	_check(roll.invulnerable_at(0.0) == true, "roll is invulnerable from its first frame")
+	_check(roll.invulnerable_at(0.2) == true, "roll mid is invulnerable")
+	_check(roll.invulnerable_at(roll.duration) == true, "roll is invulnerable through its full duration")
+	_check(roll.invulnerable_at(roll.iframe_end + 0.01) == false, "roll is vulnerable again after it ends")
+	_check(roll.stamina_cost > 0.0, "roll has a fixed stamina cost")
+
+	_check(roll.duration <= 0.50, "Roll recovery is shortened")
+	_check(roll.duration <= roll.lunge_time + 0.0001, "Roll has no dead tail after its lunge")
+	_check(roll.iframe_end <= roll.duration + 0.0001, "Roll i-frames end with the Roll")
+	_check(overhead.duration <= 0.46, "Overhead Slash recovery is shortened")
+	_check(charged.duration <= 0.60, "Charged Slash recovery is shortened")
+	_check(strong.duration <= 0.68, "Strong Charge recovery is shortened")
+	_check(true_slash.duration <= 0.80, "True Charge recovery is shortened")
+	_check(tackle.duration <= 0.32, "Tackle recovery is shortened")
+	for attack in [overhead, charged, strong, true_slash]:
+		_check(attack.roll_from - attack.windup <= 0.16, "%s can dodge-cancel shortly after the hit" % attack.id)
+	for chaining in [overhead, charged, strong]:
+		_check(chaining.chain_from - chaining.windup <= 0.14, "%s can chain shortly after the hit" % chaining.id)
