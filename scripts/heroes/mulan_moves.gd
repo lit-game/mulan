@@ -293,6 +293,7 @@ static func _build_defs() -> Dictionary:
 			[0.16], 3.0, 100.0, 0.78, {
 				"windup": 0.16, "roll_from": 0.24, "lunge_distance": 0.6, "lunge_time": 0.15,
 				"shake": 0.30, "hit_stop": 0.040,
+				"defense_from": 0.0, "defense_to": 0.34, "defense_kind": Hero.Defense.DEFLECT,
 				"reduction": 0.5, "reduction_from": 0.0, "reduction_to": 0.34,
 			}),
 		_def(ID_HQ_PURSUIT, "Cangpo Assault", Form.HEAVY, &"heavy_pursuit", DamageType.ULTIMATE, 0,

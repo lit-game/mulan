@@ -11,6 +11,7 @@ func run() -> void:
 	await _test_mulan_heavy_e_sequence_control()
 	await _test_mulan_guardian_and_pursuit()
 	await _test_mulan_counter_and_heavy_deflect()
+	await _test_mulan_heavy_q_charge_release()
 	await _test_mulan_long_q_and_switch_persistence()
 
 func _test_mulan_default_hero() -> void:
@@ -374,6 +375,68 @@ func _test_mulan_counter_and_heavy_deflect() -> void:
 	_check(await _wait_state(Player.State.FREE, 60), "rush deflect pursuit returns to FREE")
 	_check(_monster.health == before_deflect - deflect_swords * 46, "rush deflect pursuit deals exact damage")
 
+func _test_mulan_heavy_q_charge_release() -> void:
+	_check(_mulan().get_form() == MulanMoves.Form.HEAVY, "heavy Q release tests start in heavy form")
+
+	await _fresh_monster(500)
+	await _settle_at(2.0)
+	var before := _monster.health
+	var start_pos := _player.global_position
+	_player.press_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 5), "short heavy Q press starts Cangpo Advance rush")
+	_player.release_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 40), "releasing heavy Q during the rush still starts Cangpo Slash after the rush")
+	_check(await _wait_health_at_most(before - 55, 90), "short heavy Q release slash deals 55")
+	_check(await _wait_state(Player.State.FREE, 60), "short heavy Q slash returns to FREE")
+	_check(_monster.health == before - 55, "short heavy Q release deals only slash damage")
+	_check(_player.global_position.distance_to(start_pos) > 0.5, "short heavy Q release keeps the rush displacement")
+
+	await _fresh_monster(500)
+	await _settle_at(2.0)
+	before = _monster.health
+	_player.press_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 5), "held heavy Q starts Cangpo Advance rush")
+	_check(await _wait_state(Player.State.FREE, 60), "held heavy Q finishes rush into charging without slashing")
+	for i in 24:
+		await ctx._tree.physics_frame
+	_check(_mulan().active_move() == null, "holding heavy Q after the rush does not start Cangpo Slash")
+	_check(_monster.health == before, "holding heavy Q after the rush deals no slash damage")
+	var held_snapshot: Dictionary = _player.get_hero_snapshot()
+	_check(_slot_state(held_snapshot, "Q") == "charging", "holding heavy Q exposes the charging slot state")
+	var held_charge: Dictionary = held_snapshot.get("charge", {})
+	_check(bool(held_charge.get("active", false)) and String(held_charge.get("label", "")) == "CANGPO ASSAULT CHARGE", "holding heavy Q shows Cangpo Assault charge")
+	_player.release_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 5), "releasing heavy Q before full charge starts Cangpo Slash immediately")
+	_check(await _wait_health_at_most(before - 55, 90), "released heavy Q charge slash deals 55")
+	_check(await _wait_state(Player.State.FREE, 60), "released heavy Q slash returns to FREE")
+	_check(_monster.health == before - 55, "released heavy Q charge deals only slash damage")
+
+	await _fresh_monster(500)
+	await _settle_at(2.0)
+	before = _monster.health
+	var petals_before := _mulan().get_petals()
+	var hits_before := _player.hits_taken
+	_player.press_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 5), "deflect-ready heavy Q starts Cangpo Advance rush")
+	_check(await _wait_state(Player.State.FREE, 60), "deflect-ready heavy Q finishes rush into charging")
+	for i in 24:
+		await ctx._tree.physics_frame
+	_player.release_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 5), "released heavy Q starts Cangpo Slash before the deflect check")
+	_deflected_count = 0
+	_check(_player.resolve_enemy_attack(_player.global_position), "released heavy Q slash also deflects enemy attacks")
+	_check(_deflected_count == 1, "released heavy Q slash deflect emits the deflected signal")
+	_check(_player.hits_taken == hits_before, "released heavy Q slash deflect negates the enemy hit")
+	_check(_hud.get_callout() == "DEFLECT", "released heavy Q slash deflect shows the DEFLECT callout")
+	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 5), "released heavy Q slash deflect triggers Cangpo Assault immediately")
+	var expected_deflect_petals := minf(MulanMoves.MAX_PETALS, petals_before + MulanMoves.PETALS_ON_DEFLECT)
+	var deflect_swords := 1 + int(floor(expected_deflect_petals + 0.0001))
+	_check(is_equal_approx(_mulan().get_petals(), expected_deflect_petals - float(deflect_swords - 1)), "released heavy Q slash deflect grants and spends petals")
+	_check(await _wait_health_at_most(before - deflect_swords * 46, 100), "released heavy Q slash deflect pursues for giant sword damage")
+	_check(await _wait_state(Player.State.FREE, 60), "released heavy Q slash deflect pursuit returns to FREE")
+	_check(_monster.health == before - deflect_swords * 46, "released heavy Q slash deflect skips slash damage and lands only pursuit")
+	await _fresh_monster(600)
+
 func _test_mulan_long_q_and_switch_persistence() -> void:
 	await _fresh_monster(350)
 	await _settle_at(2.0)
@@ -384,10 +447,10 @@ func _test_mulan_long_q_and_switch_persistence() -> void:
 	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 240), "holding heavy Q for 3.3s triggers Cangpo Assault")
 	_player.release_slot(Hero.Slot.Q)
 	var expected_swords := 1 + int(floor(petals_before + 0.0001))
-	_check(await _wait_health_at_most(before - 55 - expected_swords * 46, 120), "held-Q Cangpo combo lands slash and pursuit damage")
+	_check(await _wait_health_at_most(before - expected_swords * 46, 120), "held-Q full charge lands only pursuit damage")
 	_check(await _wait_state(Player.State.FREE, 60), "held-Q Cangpo combo returns to FREE")
+	_check(_monster.health == before - expected_swords * 46, "held-Q full charge skips Cangpo Slash on release")
 	_check(is_equal_approx(_mulan().get_petals(), petals_before - float(expected_swords - 1)), "held-Q pursuit spends whole petals")
-
 	var mulan := _player.get_hero() as MulanHero
 	var resolve_before := mulan.get_resolve()
 	var form_before := mulan.get_form()

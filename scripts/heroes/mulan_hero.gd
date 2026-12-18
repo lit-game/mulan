@@ -145,10 +145,20 @@ func on_slot_pressed(slot: int) -> void:
 
 
 func on_slot_released(slot: int) -> void:
-	if slot == Slot.Q:
-		_heavy_q_pressing = false
-		_heavy_q_hold = 0.0
-		_heavy_q_consumed = false
+	if slot != Slot.Q:
+		return
+	var was_pressing := _heavy_q_pressing
+	var was_consumed := _heavy_q_consumed
+	_heavy_q_pressing = false
+	_heavy_q_hold = 0.0
+	_heavy_q_consumed = false
+	if form != MulanMoves.Form.HEAVY or not was_pressing or was_consumed:
+		return
+	if _action != null:
+		return
+	if player.get_state() == Player.State.ROLL:
+		return
+	_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_SLASH))
 
 
 func active_move() -> Object:
@@ -198,7 +208,7 @@ func on_perfect_dodge(_center: Vector3) -> void:
 
 
 func on_deflect(_center: Vector3) -> void:
-	if _action != null and _action.id == MulanMoves.ID_HQ_RUSH:
+	if _action != null and (_action.id == MulanMoves.ID_HQ_RUSH or _action.id == MulanMoves.ID_HQ_SLASH):
 		_add_petals(MulanMoves.PETALS_ON_DEFLECT)
 		_heavy_q_pressing = false
 		_heavy_q_hold = 0.0
@@ -289,12 +299,14 @@ func tick(delta: float) -> void:
 	_tick_sword(delta)
 	_tick_impacts()
 
-	# Heavy Cangpo hold charge continues while Q is held, even through the
-	# rush/slash animation and brief free frames between them.
+	# Heavy Cangpo hold charge continues while Q is held, even after the
+	# advance finishes. Holding never starts the slash on its own: releasing
+	# before full charge starts it, while reaching full charge triggers pursuit.
 	if _heavy_q_pressing and form == MulanMoves.Form.HEAVY:
 		_heavy_q_hold += delta
 		if not _heavy_q_consumed and _heavy_q_hold >= MulanMoves.HEAVY_OBSERVE_Q_FULL:
 			_heavy_q_consumed = true
+			_heavy_q_pressing = false
 			_heavy_q_hold = 0.0
 			_queued_pursuit = true
 
@@ -377,7 +389,13 @@ func _tick_action(delta: float) -> void:
 		_action_hit_index += 1
 
 	if def.id == MulanMoves.ID_HQ_RUSH and _action_time >= def.duration:
-		_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_SLASH))
+		if _heavy_q_pressing and not _heavy_q_consumed:
+			_finish_action()
+			return
+		if not _heavy_q_consumed:
+			_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_SLASH))
+			return
+		_finish_action()
 		return
 
 	if _buffered_attack and def.chain_to != &"":
