@@ -23,10 +23,8 @@ const CHARGE_HOLD := 0.22
 const LIGHT_Q_RECAST_WINDOW := 2.5
 const LIGHT_Q_COOLDOWN := 5.0
 const LIGHT_E_COOLDOWN := 7.0
-const LIGHT_R_COOLDOWN := 1.6
-const HEAVY_Q_COOLDOWN := 6.0
-const HEAVY_E_COOLDOWN := 4.5
-const HEAVY_R_COOLDOWN := 1.6
+const LIGHT_R_COOLDOWN := 1.0
+const HEAVY_R_COOLDOWN := 1.0
 const T_COOLDOWN := 40.0
 
 const LE_THROW_SPEED := 22.0
@@ -38,6 +36,18 @@ const LE_INITIAL_DAMAGE := 20
 const LE_TICK_DAMAGE := 12
 const LE_ORBIT_RADIUS := 0.95
 const LE_BLINK_MAX := 10.0
+
+## Heavy E Rapid Bloom repeats one step-slash cycle (up to four times).
+## FIRST_HIT: slash hit lands inside each cycle.
+## STEP_TIME: forward step ends; slash starts and spends 250 Resolve.
+## SLASH_END: slash phase ends HEAVY_E_SLASH_TIME after STEP_TIME; buffered input is processed or the next cycle follows.
+## CYCLE_TIME: one full step + HEAVY_E_SLASH_TIME + 0.05s recovery window before the next cycle begins.
+const HEAVY_E_FIRST_HIT := 0.17
+const HEAVY_E_STEP_TIME := 0.13
+const HEAVY_E_SLASH_TIME := 0.80
+const HEAVY_E_SLASH_END :=  HEAVY_E_STEP_TIME + HEAVY_E_SLASH_TIME
+const HEAVY_E_CYCLE_TIME := HEAVY_E_SLASH_END + 0.05
+const HEAVY_E_STEP_DISTANCE := 0.75
 
 const ID_L1 := &"light_1"
 const ID_L2 := &"light_2"
@@ -270,11 +280,11 @@ static func _build_defs() -> Dictionary:
 			}),
 		_def(ID_HQ_RUSH, "Cangpo Advance", Form.HEAVY, &"heavy_q_rush", DamageType.FLOW, 0,
 			[], 0.0, 360.0, 0.30, {
-				"windup": 0.0, "roll_from": 0.12, "lunge_distance": 3.0, "lunge_time": 0.28,
+				"windup": 0.0, "roll_from": 0.12, "lunge_distance": 1.6, "lunge_time": 0.28,
 				"defense_from": 0.0, "defense_to": 0.30, "defense_kind": Hero.Defense.DEFLECT,
 			}),
 		_def(ID_HQ_SLASH, "Cangpo Slash", Form.HEAVY, &"heavy_q_slash", DamageType.FLOW, 55,
-			[0.16], 3.0, 100.0, 0.52, {
+			[0.16], 3.0, 100.0, 0.78, {
 				"windup": 0.16, "roll_from": 0.24, "lunge_distance": 0.6, "lunge_time": 0.15,
 				"shake": 0.30, "hit_stop": 0.040,
 				"reduction": 0.5, "reduction_from": 0.0, "reduction_to": 0.34,
@@ -284,10 +294,11 @@ static func _build_defs() -> Dictionary:
 				"windup": 0.16, "roll_from": 0.16,
 			}),
 		_def(ID_HE_RAPID, "Rapid Bloom", Form.HEAVY, &"heavy_rapid", DamageType.FLOW, 28,
-			[0.14, 0.30], 3.0, 360.0, 0.62, {
-				"windup": 0.14, "roll_from": 0.52,
+			[HEAVY_E_FIRST_HIT], 3.0, 360.0, HEAVY_E_CYCLE_TIME, {
+				"windup": HEAVY_E_FIRST_HIT, "roll_from": HEAVY_E_SLASH_END,
 				"petals_per_hit": PETALS_PER_HEAVY_E_SLASH,
-				"super_armor": true, "reduction": 0.5, "reduction_from": 0.0, "reduction_to": 0.54,
+				"super_armor": true, "reduction": 0.5, "reduction_from": 0.0,
+				"reduction_to": HEAVY_E_CYCLE_TIME,
 				"shake": 0.22, "hit_stop": 0.025,
 			}),
 		_def(ID_HR_SWITCH, "Blooming Return", Form.HEAVY, &"heavy_switch", DamageType.FLOW, 38,

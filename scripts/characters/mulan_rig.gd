@@ -549,6 +549,15 @@ static func _build_mulan_poses() -> Dictionary:
 			&"leg_l": Vector3(34.0, 0.0, -8.0), &"knee_l": Vector3(-30.0, 0.0, 0.0),
 			&"leg_r": Vector3(-28.0, 0.0, 8.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
 		}),
+		_mp(&"heavy_rapid_b", {
+			&"hips_pos": Vector3(0.0, -0.16, -0.05),
+			&"chest": Vector3(-8.0, 32.0, 0.0), &"head": Vector3(4.0, -14.0, 0.0),
+			&"arm_r": Vector3(82.0, 0.0, 34.0), &"elbow_r": Vector3(12.0, 0.0, 0.0),
+			&"arm_l": Vector3(80.0, 0.0, -34.0), &"elbow_l": Vector3(12.0, 0.0, 0.0),
+			&"heavy_weapon": Vector3(88.0, -42.0, 0.0),
+			&"leg_l": Vector3(34.0, 0.0, -8.0), &"knee_l": Vector3(-30.0, 0.0, 0.0),
+			&"leg_r": Vector3(-28.0, 0.0, 8.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
+		}),
 		_mp(&"heavy_switch", {
 			&"hips_pos": Vector3(0.0, -0.12, -0.04),
 			&"chest": Vector3(-8.0, -40.0, 0.0), &"head": Vector3(4.0, 18.0, 0.0),

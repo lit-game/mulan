@@ -242,11 +242,12 @@ func set_state(state: State) -> void:
 
 
 func _set_state(state: State) -> void:
-	if _state == state:
+	var previous := _state
+	if previous == state:
 		return
 	_state = state
 	_state_time = 0.0
-	if state != State.ATTACK:
+	if state != State.ATTACK and not (previous == State.ATTACK and state == State.FREE):
 		_buffered_roll = false
 	if state != State.ROLL:
 		_roll = null
@@ -443,7 +444,7 @@ func _physics_process(delta: float) -> void:
 	if _hero != null:
 		_hero.tick(delta)
 
-	if _state == State.ATTACK and _buffered_roll and _hero != null and _hero.can_start_buffered_roll():
+	if _buffered_roll and _hero != null and _hero.can_start_buffered_roll():
 		_buffered_roll = false
 		_try_start_roll(_roll_direction())
 

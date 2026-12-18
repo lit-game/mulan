@@ -37,6 +37,8 @@ var _heavy_q_pressing := false
 var _heavy_q_hold := 0.0
 var _heavy_q_consumed := false
 var _queued_pursuit := false
+var _heavy_e_step_cycle := -1
+var _heavy_e_paid_cycle := -1
 var _pending_impacts: Array[Dictionary] = []
 
 var _sword_active := false
@@ -118,6 +120,8 @@ func on_attack_pressed() -> void:
 				_buffered_slot = Slot.Q
 			elif _action.id == MulanMoves.ID_LETHROW:
 				_buffered_slot = Slot.E
+			elif _action.id == MulanMoves.ID_HE_RAPID:
+				_buffered_attack = true
 
 
 func on_attack_released() -> void:
@@ -156,7 +160,11 @@ func can_start_buffered_roll() -> bool:
 		Player.State.FREE, Player.State.CHARGING:
 			return true
 		Player.State.ATTACK:
-			return _action != null and _action.can_roll_from(_action_time)
+			if _action == null:
+				return false
+			if _action.id == MulanMoves.ID_HE_RAPID:
+				return _heavy_e_roll_window_open()
+			return _action.can_roll_from(_action_time)
 	return false
 
 
@@ -165,7 +173,11 @@ func can_buffer_roll() -> bool:
 		Player.State.FREE, Player.State.CHARGING:
 			return true
 		Player.State.ATTACK:
-			return _action != null and _action.roll_from >= 0.0
+			if _action == null:
+				return false
+			if _action.id == MulanMoves.ID_HE_RAPID:
+				return true
+			return _action.roll_from >= 0.0
 	return false
 
 
@@ -188,7 +200,6 @@ func on_perfect_dodge(_center: Vector3) -> void:
 func on_deflect(_center: Vector3) -> void:
 	if _action != null and _action.id == MulanMoves.ID_HQ_RUSH:
 		_add_petals(MulanMoves.PETALS_ON_DEFLECT)
-		_cooldowns[Slot.Q] = 0.0
 		_heavy_q_pressing = false
 		_heavy_q_hold = 0.0
 		_heavy_q_consumed = false
@@ -233,6 +244,12 @@ func get_petals() -> float:
 
 
 func get_cooldown(slot: int) -> float:
+	return _slot_cooldown(slot)
+
+
+func _slot_cooldown(slot: int) -> float:
+	if form == MulanMoves.Form.HEAVY and (slot == Slot.Q or slot == Slot.E):
+		return 0.0
 	return _cooldowns[slot]
 
 
@@ -300,6 +317,44 @@ func tick(delta: float) -> void:
 		_tick_action(delta)
 
 
+func _tick_heavy_e_sequence(def: MulanMoves.Def, delta: float) -> bool:
+	var cycle_count := maxi(1, def.hit_times.size())
+	var cycle := clampi(int(floor((_action_time + 0.0001) / MulanMoves.HEAVY_E_CYCLE_TIME)), 0, cycle_count - 1)
+	var local := _action_time - float(cycle) * MulanMoves.HEAVY_E_CYCLE_TIME
+
+	if cycle != _heavy_e_step_cycle:
+		if _try_start_heavy_e_buffered_action():
+			return true
+		_heavy_e_step_cycle = cycle
+		if resolve + 0.0001 < MulanMoves.RESOLVE_PER_HEAVY_E_SLASH:
+			player.set_horizontal_velocity(Vector3.ZERO)
+			_finish_action()
+			return true
+		_action_dir = player.get_facing()
+
+	var input := player.move_input()
+	if local >= MulanMoves.HEAVY_E_STEP_TIME and input != Vector3.ZERO:
+		player.turn_toward(input, Player.TURN_SPEED * delta)
+
+	if local < MulanMoves.HEAVY_E_STEP_TIME:
+		var speed := MulanMoves.HEAVY_E_STEP_DISTANCE / MulanMoves.HEAVY_E_STEP_TIME
+		player.set_horizontal_velocity(_action_dir * speed)
+	else:
+		player.set_horizontal_velocity(Vector3.ZERO)
+
+	if local >= MulanMoves.HEAVY_E_STEP_TIME and _heavy_e_paid_cycle < cycle:
+		if resolve + 0.0001 < MulanMoves.RESOLVE_PER_HEAVY_E_SLASH:
+			_finish_action()
+			return true
+		resolve = maxf(0.0, resolve - MulanMoves.RESOLVE_PER_HEAVY_E_SLASH)
+		_heavy_e_paid_cycle = cycle
+
+	if local >= MulanMoves.HEAVY_E_SLASH_END:
+		if _try_start_heavy_e_buffered_action():
+			return true
+	return false
+
+
 func _tick_action(delta: float) -> void:
 	var def := _action
 	_action_time += delta
@@ -311,7 +366,10 @@ func _tick_action(delta: float) -> void:
 	if def.hover_from >= 0.0 and _action_time >= def.hover_from and _action_time <= def.hover_to:
 		player.velocity.y = maxf(player.velocity.y, def.hover_min_vy)
 
-	if def.lunge_distance > 0.0 and def.lunge_time > 0.0:
+	if def.id == MulanMoves.ID_HE_RAPID:
+		if _tick_heavy_e_sequence(def, delta):
+			return
+	elif def.lunge_distance > 0.0 and def.lunge_time > 0.0:
 		player.set_horizontal_velocity(player.lunge_velocity(def.lunge_distance, def.lunge_time, _action_time, _action_dir))
 
 	while _action_hit_index < def.hit_times.size() and _action_time >= float(def.hit_times[_action_hit_index]):
@@ -350,6 +408,10 @@ func _start_action(def: MulanMoves.Def) -> void:
 	_pending_hold = 0.0
 	_buffered_attack = false
 	_chain_buffer_hold = 0.0
+	if def.id == MulanMoves.ID_HE_RAPID:
+		_buffered_slot = -1
+		_heavy_e_step_cycle = -1
+		_heavy_e_paid_cycle = -1
 	player.set_crouched(false)
 	if def.lunge_distance <= 0.0:
 		player.set_horizontal_velocity(Vector3.ZERO)
@@ -427,6 +489,8 @@ func _cancel_action_for_roll() -> void:
 	_chain_buffer_hold = 0.0
 	_buffered_slot = -1
 	_light_q_recast_left = 0.0
+	_heavy_e_step_cycle = -1
+	_heavy_e_paid_cycle = -1
 	_heavy_q_pressing = false
 	_heavy_q_hold = 0.0
 	_heavy_q_consumed = false
@@ -436,6 +500,56 @@ func _cancel_action_for_roll() -> void:
 func _reset_transient() -> void:
 	_cancel_action_for_roll()
 	_attack_held = false
+
+
+# --- Heavy E: Rapid Bloom sequence helpers ----------------------------------
+
+func _is_heavy_e_active() -> bool:
+	return _action != null and _action.id == MulanMoves.ID_HE_RAPID and player.get_state() == Player.State.ATTACK
+
+
+func _heavy_e_roll_window_open() -> bool:
+	if _action == null or _action.id != MulanMoves.ID_HE_RAPID:
+		return false
+	var cycle_count := maxi(1, _action.hit_times.size())
+	var cycle := clampi(int(floor((_action_time + 0.0001) / MulanMoves.HEAVY_E_CYCLE_TIME)), 0, cycle_count - 1)
+	var local := _action_time - float(cycle) * MulanMoves.HEAVY_E_CYCLE_TIME
+	return local >= MulanMoves.HEAVY_E_SLASH_END
+
+
+func _try_start_heavy_e_buffered_action() -> bool:
+	if _buffered_slot != -1:
+		var slot := _buffered_slot
+		_buffered_slot = -1
+		match slot:
+			Slot.Q:
+				_start_heavy_q_cast()
+				return true
+			Slot.R:
+				if _start_form_switch():
+					return true
+			Slot.T:
+				if _cooldowns[Slot.T] <= 0.0:
+					_cooldowns[Slot.T] = MulanMoves.T_COOLDOWN
+					_start_action(MulanMoves.get_def(MulanMoves.ID_T_GUARDIAN))
+					return true
+	if _buffered_attack:
+		_buffered_attack = false
+		_start_basic_stage(0)
+		return true
+	return false
+
+
+func _start_heavy_q_cast() -> void:
+	_heavy_q_pressing = false
+	_heavy_q_hold = 0.0
+	_heavy_q_consumed = false
+	_queued_pursuit = false
+	if free_pursuit_ready:
+		free_pursuit_ready = false
+		_start_pursuit()
+	else:
+		_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_RUSH))
 
 
 # --- Input: Q / E / R / T ---------------------------------------------------
@@ -455,12 +569,13 @@ func _press_q() -> void:
 				if _action != null and _action.id == MulanMoves.ID_LQ1:
 					_buffered_slot = Slot.Q
 	else:
+		if _is_heavy_e_active():
+			_buffered_slot = Slot.Q
+			return
 		_heavy_q_pressing = false
 		_heavy_q_hold = 0.0
 		_heavy_q_consumed = false
 		if player.get_state() != Player.State.FREE:
-			return
-		if _cooldowns[Slot.Q] > 0.0:
 			return
 		_heavy_q_pressing = true
 		if free_pursuit_ready:
@@ -470,7 +585,6 @@ func _press_q() -> void:
 			_heavy_q_consumed = false
 			_start_pursuit()
 			return
-		_cooldowns[Slot.Q] = MulanMoves.HEAVY_Q_COOLDOWN
 		_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_RUSH))
 
 
@@ -488,29 +602,33 @@ func _press_e() -> void:
 	else:
 		if player.get_state() != Player.State.FREE:
 			return
-		if _cooldowns[Slot.E] > 0.0:
+		if resolve + 0.0001 < MulanMoves.RESOLVE_PER_HEAVY_E_SLASH:
 			return
-		var slashes := mini(4, int(floor((resolve + 0.0001) / MulanMoves.RESOLVE_PER_HEAVY_E_SLASH)))
-		if slashes <= 0:
-			return
-		resolve = maxf(0.0, resolve - float(slashes) * MulanMoves.RESOLVE_PER_HEAVY_E_SLASH)
 		var def := MulanMoves.get_def(MulanMoves.ID_HE_RAPID).copy()
 		var times: Array = []
-		for i in slashes:
-			times.append(0.14 + float(i) * 0.16)
+		for i in 4:
+			times.append(MulanMoves.HEAVY_E_FIRST_HIT + float(i) * MulanMoves.HEAVY_E_CYCLE_TIME)
 		def.hit_times = times
-		def.duration = 0.14 + float(slashes - 1) * 0.16 + 0.18
-		def.roll_from = float(times[times.size() - 1]) + 0.08
-		def.reduction_to = float(times[times.size() - 1]) + 0.08
-		_cooldowns[Slot.E] = MulanMoves.HEAVY_E_COOLDOWN
+		def.windup = MulanMoves.HEAVY_E_FIRST_HIT
+		def.duration = float(times.size()) * MulanMoves.HEAVY_E_CYCLE_TIME
+		def.roll_from = MulanMoves.HEAVY_E_SLASH_END
+		def.reduction_to = def.duration
 		_start_action(def)
 
 
 func _press_r() -> void:
+	if _is_heavy_e_active():
+		if _cooldowns[Slot.R] <= 0.0:
+			_buffered_slot = Slot.R
+		return
 	if player.get_state() != Player.State.FREE:
 		return
+	_start_form_switch()
+
+
+func _start_form_switch() -> bool:
 	if _cooldowns[Slot.R] > 0.0:
-		return
+		return false
 	if form == MulanMoves.Form.LIGHT:
 		form = MulanMoves.Form.HEAVY
 		_on_form_changed()
@@ -522,9 +640,14 @@ func _press_r() -> void:
 		_add_resolve(MulanMoves.RESOLVE_ON_HEAVY_R)
 		_cooldowns[Slot.R] = MulanMoves.HEAVY_R_COOLDOWN
 		_start_action(MulanMoves.get_def(MulanMoves.ID_HR_SWITCH))
+	return true
 
 
 func _press_t() -> void:
+	if _is_heavy_e_active():
+		if _cooldowns[Slot.T] <= 0.0:
+			_buffered_slot = Slot.T
+		return
 	if player.get_state() != Player.State.FREE:
 		return
 	if _cooldowns[Slot.T] > 0.0:
@@ -860,7 +983,11 @@ func update_rig() -> void:
 			_apply_rig_form(MulanMoves.Form.HEAVY)
 		else:
 			_apply_rig_form(form)
-		_rig.set_pose(_action.anim)
+		if _action.id == MulanMoves.ID_HE_RAPID:
+			var slash_cycle := mini(_action.hit_times.size() - 1, int(floor((_action_time + 0.0001) / MulanMoves.HEAVY_E_CYCLE_TIME)))
+			_rig.set_pose(&"heavy_rapid_b" if slash_cycle % 2 == 1 else &"heavy_rapid")
+		else:
+			_rig.set_pose(_action.anim)
 		return
 	_apply_rig_form(form)
 	if _heavy_q_pressing:
@@ -958,11 +1085,11 @@ func _slot_snapshots() -> Array:
 	if form == MulanMoves.Form.LIGHT:
 		slots.append(_slot_data("Q", "AIR SPLIT", _slot_state(Slot.Q), _cooldowns[Slot.Q], MulanMoves.LIGHT_Q_COOLDOWN))
 		slots.append(_slot_data("E", "FLOWER DANCE", _slot_state(Slot.E), _cooldowns[Slot.E], MulanMoves.LIGHT_E_COOLDOWN))
-		slots.append(_slot_data("R", "BLOOMING EDGE", _slot_state(Slot.R), _cooldowns[Slot.R], MulanMoves.LIGHT_R_COOLDOWN, "HEAVY"))
+		slots.append(_slot_data("R", "BLOOMING EDGE", _slot_state(Slot.R), _slot_cooldown(Slot.R), MulanMoves.LIGHT_R_COOLDOWN, "HEAVY"))
 	else:
-		slots.append(_slot_data("Q", "CANGPO SLASH", _slot_state(Slot.Q), _cooldowns[Slot.Q], MulanMoves.HEAVY_Q_COOLDOWN))
-		slots.append(_slot_data("E", "RAPID BLOOM", _slot_state(Slot.E), _cooldowns[Slot.E], MulanMoves.HEAVY_E_COOLDOWN))
-		slots.append(_slot_data("R", "BLOOMING EDGE", _slot_state(Slot.R), _cooldowns[Slot.R], MulanMoves.HEAVY_R_COOLDOWN, "LIGHT"))
+		slots.append(_slot_data("Q", "CANGPO SLASH", _slot_state(Slot.Q), 0.0, 0.0))
+		slots.append(_slot_data("E", "RAPID BLOOM", _slot_state(Slot.E), 0.0, 0.0))
+		slots.append(_slot_data("R", "BLOOMING EDGE", _slot_state(Slot.R), _slot_cooldown(Slot.R), MulanMoves.HEAVY_R_COOLDOWN, "LIGHT"))
 	slots.append(_slot_data("T", "GUARDIAN BLADE", _slot_state(Slot.T), _cooldowns[Slot.T], MulanMoves.T_COOLDOWN))
 	return slots
 
@@ -1000,7 +1127,7 @@ func _slot_state(slot: int) -> String:
 		Slot.T:
 			if action_id == MulanMoves.ID_T_GUARDIAN:
 				return "active"
-	if _cooldowns[slot] > 0.0:
+	if _slot_cooldown(slot) > 0.0:
 		return "cooldown"
 	return "ready"
 
