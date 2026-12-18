@@ -20,6 +20,9 @@ var _buffered_chain := false
 func hero_id() -> StringName:
 	return &"swordsman"
 
+func draw_resource_hud(_hud: Control, _width: float, _height: float) -> bool:
+	return false
+
 
 func display_name() -> String:
 	return "INK SWORDSMAN"

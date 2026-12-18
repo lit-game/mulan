@@ -1,3 +1,4 @@
+@abstract
 class_name Hero
 extends RefCounted
 ## Base class for playable hero kits.
@@ -127,6 +128,10 @@ func has_super_armor() -> bool:
 
 func hints() -> Array:
 	return []
+
+
+@abstract
+func draw_resource_hud(_hud: Control, _width: float, _height: float) -> bool
 
 
 ## Presentation snapshot consumed by the HUD. Heroes can override any field.

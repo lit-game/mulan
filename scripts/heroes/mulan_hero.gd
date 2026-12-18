@@ -8,8 +8,11 @@ extends Hero
 
 const GOLD := Color(0.88, 0.62, 0.14)
 const PETAL_RED := Color(0.80, 0.16, 0.12)
+const PETAL_PINK := Color(0.98, 0.40, 0.58)
 const STEEL := Color(0.78, 0.82, 0.86)
 const ULTIMATE_GOLD := Color(0.94, 0.72, 0.20)
+const HUD_INK := Color(0.11, 0.10, 0.09)
+const HUD_PAPER := Color(0.96, 0.93, 0.86)
 
 var form: int = MulanMoves.Form.LIGHT
 var resolve := 0.0
@@ -1100,6 +1103,99 @@ func snapshot() -> Dictionary:
 		"charge": charge,
 		"hints": hints(),
 	}
+
+
+func draw_resource_hud(hud: Control, width: float, height: float) -> bool:
+	var ring_radius := clampf(minf(width, height) * 0.024, 14.0, 22.0)
+	var arc_radius := clampf(minf(width, height) * 0.075, 34.0, 58.0)
+	var y := height * 0.46
+	var ring_center := Vector2(width * 0.64, y)
+	var arc_center := Vector2(ring_center.x + ring_radius + arc_radius * 0.15 + 4.0, y)
+	_draw_resolve_ring_hud(hud, ring_center, ring_radius)
+	_draw_petal_arc_hud(hud, arc_center, arc_radius)
+	return true
+
+
+func _draw_resolve_ring_hud(hud: Control, center: Vector2, radius: float) -> void:
+	var ratio := clampf(resolve / MulanMoves.MAX_RESOLVE, 0.0, 1.0)
+	var thickness := maxf(4.0, radius * 0.24)
+	var start := -PI * 0.5
+	var track := Color(0.06, 0.10, 0.16, 0.58)
+	hud.draw_circle(center, radius + thickness * 0.45, Color(0.03, 0.06, 0.10, 0.26))
+	hud.draw_arc(center, radius, 0.0, TAU, 56, Color(0.03, 0.05, 0.09, 0.72), thickness + 4.0, true)
+	hud.draw_arc(center, radius, 0.0, TAU, 56, track, thickness, true)
+	hud.draw_arc(center, radius - thickness * 0.72, 0.0, TAU, 48, Color(HUD_PAPER, 0.20), 1.2, true)
+	for i in 4:
+		var tick := start + TAU * float(i) * 0.25
+		var dir := Vector2(cos(tick), sin(tick))
+		hud.draw_line(center + dir * (radius - thickness * 0.45), center + dir * (radius + thickness * 0.45), Color(HUD_PAPER, 0.34), 1.2, true)
+	if ratio > 0.0:
+		var end := start + TAU * ratio
+		var segments := maxi(4, int(ceil(56.0 * ratio)))
+		hud.draw_arc(center, radius, start, end, segments, PETAL_PINK, thickness, true)
+		hud.draw_arc(center, radius + thickness * 0.38, start, end, segments, Color(1.0, 0.86, 0.92, 0.72), 1.6, true)
+		var marker := center + Vector2(cos(end), sin(end)) * radius
+		hud.draw_circle(marker, thickness * 0.34, Color(1.0, 0.92, 0.96, 0.96))
+	else:
+		hud.draw_circle(center, thickness * 0.22, Color(HUD_PAPER, 0.42))
+
+
+func _draw_petal_arc_hud(hud: Control, center: Vector2, radius: float) -> void:
+	var maximum := int(MulanMoves.MAX_PETALS)
+	var thickness := maxf(4.0, radius * 0.09)
+	var span := 2.10
+	var start := -span * 0.5
+	var end := span * 0.5
+	var filled_ratio := clampf(petals / float(maximum), 0.0, 1.0)
+
+	hud.draw_arc(center, radius, start, end, 48, Color(0.03, 0.05, 0.09, 0.72), thickness + 4.0, true)
+	hud.draw_arc(center, radius, start, end, 48, Color(0.08, 0.10, 0.15, 0.66), thickness, true)
+	hud.draw_arc(center, radius - thickness * 0.78, start, end, 48, Color(HUD_PAPER, 0.18), 1.2, true)
+	if filled_ratio > 0.0:
+		var lit_end := start + span * filled_ratio
+		hud.draw_arc(center, radius, start, lit_end, 32, Color(PETAL_PINK.r, PETAL_PINK.g, PETAL_PINK.b, 0.78), thickness * 0.70, true)
+
+	var petal_radius := radius - thickness * 1.35
+	var petal_len := clampf(radius * 0.46, 18.0, 30.0)
+	var petal_width := petal_len * 0.54
+	for i in maximum:
+		var t := (float(i) + 0.5) / float(maximum)
+		var angle := start + span * t
+		var pos := center + Vector2(cos(angle), sin(angle)) * petal_radius
+		var rotation := angle + PI * 0.5
+		var amount := clampf(petals - float(i), 0.0, 1.0)
+		_draw_petal_hud(hud, pos, rotation, petal_len, petal_width, amount)
+
+
+func _draw_petal_hud(hud: Control, center: Vector2, rotation: float, length: float, width: float, amount: float) -> void:
+	var points := PackedVector2Array()
+	var steps := 12
+	var half := length * 0.5
+	for i in steps + 1:
+		var t := float(i) / float(steps)
+		var local := Vector2(lerpf(-half, half, t), -width * sin(PI * t))
+		points.append(center + local.rotated(rotation))
+	for i in range(steps - 1, 0, -1):
+		var t := float(i) / float(steps)
+		var local := Vector2(lerpf(-half, half, t), width * sin(PI * t))
+		points.append(center + local.rotated(rotation))
+	if amount <= 0.0:
+		hud.draw_colored_polygon(points, Color(0.05, 0.07, 0.11, 0.58))
+		var outline := points.duplicate()
+		outline.append(points[0])
+		hud.draw_polyline(outline, Color(HUD_PAPER, 0.24), 1.3, true)
+		return
+	hud.draw_circle(center, length * 0.42, Color(PETAL_PINK.r, PETAL_PINK.g, PETAL_PINK.b, 0.10 * amount))
+	hud.draw_colored_polygon(points, Color(PETAL_PINK.r, PETAL_PINK.g, PETAL_PINK.b, 0.94))
+	var highlight := PackedVector2Array()
+	for i in steps + 1:
+		var t := float(i) / float(steps)
+		var local := Vector2(lerpf(-half * 0.55, half * 0.55, t), -width * 0.36 * sin(PI * t))
+		highlight.append(center + local.rotated(rotation))
+	hud.draw_colored_polygon(highlight, Color(1.0, 0.88, 0.94, 0.62 * amount))
+	var outline := points.duplicate()
+	outline.append(points[0])
+	hud.draw_polyline(outline, Color(HUD_INK, 0.88), 1.7, true)
 
 
 func _slot_snapshots() -> Array:

@@ -123,7 +123,12 @@ func _draw() -> void:
 	var w := size.x
 	var h := size.y
 	_draw_target(font, w)
-	_draw_hero_panel(font)
+	var custom_resources := false
+	if _player != null:
+		var hero := _player.get_hero()
+		if hero != null:
+			custom_resources = hero.draw_resource_hud(self, w, h)
+	_draw_hero_panel(font, custom_resources)
 	_draw_charge(font, w, h)
 	_draw_slots(font, w, h)
 	_draw_stamina(font, w, h)
@@ -145,7 +150,7 @@ func _draw_target(font: Font, w: float) -> void:
 	)
 
 
-func _draw_hero_panel(font: Font) -> void:
+func _draw_hero_panel(font: Font, skip_resources: bool) -> void:
 	if _snapshot.is_empty():
 		return
 	var x := 26.0
@@ -168,7 +173,7 @@ func _draw_hero_panel(font: Font) -> void:
 		y += 4.0
 
 	var bar_w := 252.0
-	var bars: Array = _snapshot.get("bars", [])
+	var bars: Array = [] if skip_resources else _snapshot.get("bars", [])
 	if bars.is_empty():
 		y += 4.0
 	for bar_variant in bars:
@@ -184,7 +189,7 @@ func _draw_hero_panel(font: Font) -> void:
 		y += 40.0
 
 	var pips_variant: Variant = _snapshot.get("pips", {})
-	if pips_variant is Dictionary and not (pips_variant as Dictionary).is_empty():
+	if not skip_resources and pips_variant is Dictionary and not (pips_variant as Dictionary).is_empty():
 		var pips: Dictionary = pips_variant
 		var color: Color = pips.get("color", accent)
 		var filled := float(pips.get("filled", 0.0))
@@ -198,6 +203,7 @@ func _draw_hero_panel(font: Font) -> void:
 				draw_circle(center, 7.4 * sqrt(amount), color)
 				draw_circle(center - Vector2(2.0, 2.0), 2.2 * sqrt(amount), Color(PAPER, 0.35))
 			draw_arc(center, 10.5, 0.0, TAU, 28, Color(INK, 0.72), 1.5, true)
+
 
 
 func _draw_charge(font: Font, w: float, h: float) -> void:
