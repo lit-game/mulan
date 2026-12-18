@@ -67,6 +67,7 @@ const ID_H2 := &"heavy_2"
 const ID_H3 := &"heavy_3"
 const ID_H4 := &"heavy_4"
 const ID_HCHARGED := &"heavy_charged"
+const ID_HCHARGED_FOLLOW := &"heavy_charged_follow"
 const ID_HCOUNTER := &"heavy_counter"
 const ID_HQ_RUSH := &"heavy_q_rush"
 const ID_HQ_SLASH := &"heavy_q_slash"
@@ -272,6 +273,11 @@ static func _build_defs() -> Dictionary:
 			[0.18], 2.9, 90.0, 0.64, {
 				"windup": 0.18, "roll_from": 0.27, "lunge_distance": 2.6, "lunge_time": 0.28,
 				"shake": 0.35, "hit_stop": 0.045,
+			}),
+		_def(ID_HCHARGED_FOLLOW, "Charging Bull Follow-up", Form.HEAVY, &"heavy_slash_b", DamageType.NORMAL, 48,
+			[0.15], 2.8, 90.0, 0.46, {
+				"windup": 0.15, "roll_from": 0.24, "lunge_distance": 6.2, "lunge_time": 0.22,
+				"shake": 0.28, "hit_stop": 0.032,
 			}),
 		_def(ID_HCOUNTER, "Falling Mountain", Form.HEAVY, &"heavy_leap", DamageType.FLOW, 62,
 			[0.24], 2.9, 110.0, 0.58, {

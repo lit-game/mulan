@@ -444,6 +444,10 @@ func _finish_action() -> void:
 	_action_spawned = false
 
 	match finished.id:
+		MulanMoves.ID_HCHARGED:
+			if _attack_held:
+				_start_action(MulanMoves.get_def(MulanMoves.ID_HCHARGED_FOLLOW))
+				return
 		MulanMoves.ID_LQ1:
 			if _buffered_slot == Slot.Q:
 				_buffered_slot = -1

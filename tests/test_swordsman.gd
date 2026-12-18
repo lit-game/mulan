@@ -18,7 +18,7 @@ func _test_tap_overhead() -> void:
 	await _settle_at(2.0)
 	var before := _monster.health
 	_player.press_attack()
-	await physics_frame
+	await ctx._tree.physics_frame
 	_player.release_attack()
 	_check(await _wait_state(Player.State.ATTACK, 10), "tap starts an attack")
 	_check(_player.active_skill().id == Skills.ID_OVERHEAD, "short press is Overhead Slash")
@@ -44,16 +44,16 @@ func _test_chain_combo() -> void:
 	await _settle_at(2.0)
 	var before := _monster.health
 	_player.press_attack()
-	await physics_frame
+	await ctx._tree.physics_frame
 	_player.release_attack()
 	_check(await _wait_health_at_most(before - 26), "combo starts with Overhead Slash")
 
 	_player.press_attack()
-	await physics_frame
+	await ctx._tree.physics_frame
 	_player.release_attack()
 	_check(await _wait_health_at_most(before - 26 - 72), "buffered tap chains into uncharged Strong Charge")
 	_player.press_attack()
-	await physics_frame
+	await ctx._tree.physics_frame
 	_player.release_attack()
 	_check(await _wait_health_at_most(before - 26 - 72 - 115), "second buffered tap chains into uncharged True Charge")
 	_check(await _wait_state(Player.State.FREE, 30), "combo ends in FREE quickly")
@@ -150,7 +150,7 @@ func _test_roll_cancel_and_distance() -> void:
 	_check(await _wait_state(Player.State.ROLL, 20), "buffered dodge cancels recovery into Roll quickly")
 	_check(_player.is_invulnerable(), "Roll is invulnerable from its first frame")
 	for i in 20:
-		await physics_frame
+		await ctx._tree.physics_frame
 	_check(_player.get_state() == Player.State.ROLL and _player.is_invulnerable(), "Roll stays invulnerable mid-roll")
 	_check(await _wait_state(Player.State.FREE, 90), "Roll recovers to FREE")
 	_check(not _player.is_invulnerable(), "invulnerability ends when Roll ends")
@@ -158,7 +158,7 @@ func _test_roll_cancel_and_distance() -> void:
 
 	_player.global_position = Vector3(0.0, 0.02, 12.0)
 	_player.velocity = Vector3.ZERO
-	await physics_frame
+	await ctx._tree.physics_frame
 	var start := _player.global_position
 	_check(not _player.is_invulnerable(), "FREE is not invulnerable")
 	_player.press_dodge()
@@ -171,11 +171,11 @@ func _test_double_jump() -> void:
 	await _settle_at(12.0)
 	var ground_y := _player.global_position.y
 	_player.press_jump()
-	await physics_frame
+	await ctx._tree.physics_frame
 	_check(_player.velocity.y > 0.0, "jump gives upward velocity")
 	_check(_player.global_position.y > ground_y, "jump leaves the ground")
 	for i in 8:
-		await physics_frame
+		await ctx._tree.physics_frame
 	_check(not _player.is_on_floor(), "player is airborne before the second jump")
 	var vy_before := _player.velocity.y
 	_player.press_jump()
@@ -185,7 +185,7 @@ func _test_double_jump() -> void:
 	_check(is_equal_approx(_player.velocity.y, vy_after_second), "third jump is ignored (max two jumps)")
 	_check(await _wait_until(func() -> bool: return _player.is_on_floor(), 240), "player lands after the double jump")
 	_player.press_jump()
-	await physics_frame
+	await ctx._tree.physics_frame
 	_check(_player.velocity.y > 0.0, "jump count resets after landing")
 	_check(await _wait_until(func() -> bool: return _player.is_on_floor(), 240), "player lands again")
 
@@ -194,22 +194,22 @@ func _test_crouch_toggle() -> void:
 	_check(not _player.is_crouched(), "player starts standing")
 	_player.toggle_crouch()
 	_check(_player.is_crouched(), "crouch toggles on")
-	await physics_frame
+	await ctx._tree.physics_frame
 	var shape := (_player.get_node("CollisionShape3D") as CollisionShape3D).shape as CapsuleShape3D
 	_check(is_equal_approx(shape.height, Player.CROUCH_HEIGHT), "crouch lowers the collision capsule")
 
 	Input.action_press(&"move_right")
 	for i in 30:
-		await physics_frame
+		await ctx._tree.physics_frame
 	var speed := Vector2(_player.velocity.x, _player.velocity.z).length()
 	_check(speed > 0.5 and speed <= Player.MOVE_SPEED * Player.CROUCH_SPEED_SCALE + 0.05, "crouch move speed is reduced (got %.2f)" % speed)
 	Input.action_release(&"move_right")
 	for i in 20:
-		await physics_frame
+		await ctx._tree.physics_frame
 
 	_player.toggle_crouch()
 	_check(not _player.is_crouched(), "crouch toggles off")
-	await physics_frame
+	await ctx._tree.physics_frame
 	_check(is_equal_approx(shape.height, Player.STAND_HEIGHT), "standing restores the collision capsule")
 
 	_player.toggle_crouch()
@@ -232,7 +232,7 @@ func _test_perfect_dodge() -> void:
 	_check(_monster.start_attack_at(center), "monster can start a telegraphed attack")
 	_check(_monster.is_attacking(), "monster reports an active attack")
 	for i in 48:
-		await physics_frame
+		await ctx._tree.physics_frame
 	_player.press_dodge()
 	_check(await _wait_until(func() -> bool: return _perfect_dodge_count == 1, 60), "rolling through the enemy hit triggers Perfect Dodge")
 	_check(_player.get_state() == Player.State.ROLL and _player.is_invulnerable(), "Perfect Dodge resolves during Roll i-frames")

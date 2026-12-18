@@ -98,14 +98,14 @@ func _settle_at(z: float) -> void:
 	_player.velocity = Vector3.ZERO
 	_player.global_position = Vector3(0.0, 0.02, z)
 	_player.set_facing(Vector3.FORWARD)
-	await physics_frame
-	await physics_frame
+	await _tree.physics_frame
+	await _tree.physics_frame
 
 func _wait_until(condition: Callable, max_frames := 300) -> bool:
 	for i in max_frames:
 		if condition.call():
 			return true
-		await physics_frame
+		await _tree.physics_frame
 	return false
 
 func _wait_state(state: Player.State, max_frames := 300) -> bool:
