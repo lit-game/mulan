@@ -63,7 +63,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if not attacks_enabled or not _alive:
+	if not _alive:
+		super._process(delta)
+		return
+	if not attacks_enabled:
 		return
 	super._process(delta)
 	_apply_roam_anticipation()

@@ -7,6 +7,7 @@ func run() -> void:
 	await _test_monster_control_center()
 	_test_arena_pillar_hitboxes()
 	_test_monster_hitboxes()
+	await _test_monster_dead_pose()
 
 
 func _test_pause_menu() -> void:
@@ -176,3 +177,29 @@ func _test_monster_hitboxes() -> void:
 		var shape := monster.get_child(0) as CollisionShape3D
 		_check(shape != null and shape.shape is CylinderShape3D, "%s has a cylinder hitbox" % monster.name)
 		_check(monster.collision_layer == 2 and monster.collision_mask == 0, "%s uses the monster collision layer" % monster.name)
+
+
+func _test_monster_dead_pose() -> void:
+	_monster.take_damage(_monster.health, Vector3(0.0, 1.1, 0.0), 3)
+	for i in 30:
+		await ctx._tree.physics_frame
+	_check(not _monster.is_alive(), "training monster can be killed")
+	_check(_monster._death_anim > 0.99, "training monster death animation completes")
+	_check(_monster._visual.rotation_degrees.x < -85.0, "dead training monster lies face-up on the ground")
+	_check(_monster._visual.position.y > 0.65, "dead training monster body rests at ground height")
+	_monster.respawn()
+	_check(_monster._death_anim == 0.0 and _monster._visual.rotation_degrees.is_zero_approx(), "training monster respawn resets the death pose")
+
+	var center := _center()
+	var roaming := _roaming()
+	center.select_index(1)
+	roaming.global_position = Vector3(4.0, 0.0, 4.0)
+	roaming.take_damage(roaming.health, Vector3(0.0, 1.1, 0.0), 3)
+	for i in 30:
+		await ctx._tree.physics_frame
+	_check(not roaming.is_alive(), "roaming monster can be killed")
+	_check(roaming._death_anim > 0.99, "roaming monster death animation completes")
+	_check(roaming._visual.rotation_degrees.x < -85.0, "dead roaming monster lies face-up on the ground")
+	roaming.respawn()
+	_check(roaming._death_anim == 0.0, "roaming monster respawn resets the death pose")
+	center.select_index(0)

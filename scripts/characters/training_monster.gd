@@ -34,6 +34,7 @@ var hit_radius := HIT_RADIUS
 var _alive := true
 var _flash := 0.0
 var _squash := 0.0
+var _death_anim := 0.0
 var _revive_left := 0.0
 var _time := 0.0
 var _visual: Node3D
@@ -89,13 +90,17 @@ func _process(delta: float) -> void:
 	_attack_glow = move_toward(_attack_glow, 1.0 if _attack_phase == AttackPhase.TELEGRAPH else 0.0, delta * 5.0)
 
 	if not _alive:
+		_death_anim = minf(1.0, _death_anim + delta * 2.5)
 		_revive_left -= delta
 		if _revive_left <= 0.0:
 			_revive()
 
-	var scale_factor := (1.0 if _alive else 0.62) * (1.0 + 0.03 * _attack_glow)
+	var death := _death_anim * _death_anim * (3.0 - 2.0 * _death_anim)
+	_visual.rotation_degrees.x = -90.0 * death
+	_visual.position.y = 0.70 * death
+	var scale_factor := lerpf(1.0, 0.82, death) * (1.0 + 0.03 * _attack_glow)
 	_visual.scale = Vector3(1.0 + 0.07 * _squash, 1.0 - 0.11 * _squash, 1.0 + 0.07 * _squash) * scale_factor
-	var base := BODY_COLOR if _alive else BODY_COLOR.lerp(PAPER_COLOR, 0.55)
+	var base := BODY_COLOR.lerp(PAPER_COLOR, 0.55 * death)
 	_body_mat.albedo_color = base.lerp(PAPER_COLOR, _flash)
 	var seal_glow := SEAL_COLOR.lerp(Color(1.0, 0.36, 0.18), _attack_glow * 0.85)
 	_ink_mat.albedo_color = seal_glow.lerp(PAPER_COLOR, _flash * 0.7)
@@ -174,10 +179,14 @@ func respawn() -> void:
 	health = max_health
 	_flash = 0.6
 	_squash = 0.0
+	_death_anim = 0.0
 	_revive_left = 0.0
 	_attack_phase = AttackPhase.IDLE
 	_attack_clock = ATTACK_COOLDOWN / attack_frequency
 	_attack_glow = 0.0
+	if _visual != null:
+		_visual.rotation_degrees = Vector3.ZERO
+		_visual.position = Vector3.ZERO
 	if _marker != null:
 		_marker.visible = false
 	health_changed.emit(health, max_health)
