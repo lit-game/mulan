@@ -71,6 +71,7 @@ func _mulan() -> MulanHero:
 	return _player.get_hero() as MulanHero
 
 func _fresh_monster(min_health := 360) -> void:
+	_monster.auto_respawn = true
 	if _monster.is_alive() and _monster.health >= min_health:
 		return
 	if _monster.is_alive():

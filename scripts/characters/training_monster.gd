@@ -25,6 +25,7 @@ const PAPER_COLOR := Color(0.95, 0.92, 0.85)
 const SEAL_COLOR := Color(0.78, 0.14, 0.10)
 
 @export var attacks_enabled := true
+@export var auto_respawn := false
 @export var attack_frequency := 1.0
 
 var max_health := MAX_HEALTH
@@ -91,9 +92,10 @@ func _process(delta: float) -> void:
 
 	if not _alive:
 		_death_anim = minf(1.0, _death_anim + delta * 2.5)
-		_revive_left -= delta
-		if _revive_left <= 0.0:
-			_revive()
+		if auto_respawn:
+			_revive_left -= delta
+			if _revive_left <= 0.0:
+				_revive()
 
 	var death := _death_anim * _death_anim * (3.0 - 2.0 * _death_anim)
 	_visual.rotation_degrees.x = -90.0 * death
@@ -123,7 +125,7 @@ func take_damage(amount: int, hit_position: Vector3, emphasis: int = 0) -> void:
 	CombatFx.damage_number(get_parent(), hit_position, amount, emphasis)
 	if health == 0:
 		_alive = false
-		_revive_left = REVIVE_DELAY
+		_revive_left = REVIVE_DELAY if auto_respawn else 0.0
 		_cancel_attack()
 
 

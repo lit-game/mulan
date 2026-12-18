@@ -14,6 +14,7 @@ func _test_pause_menu() -> void:
 	var menu := _menu()
 	_check(menu != null, "main scene contains the pause menu")
 	_monster.attacks_enabled = true
+	_monster.auto_respawn = false
 	_check(not menu.is_open(), "pause menu starts closed")
 	menu.toggle()
 	_check(menu.is_open(), "ESC opens the pause menu")
@@ -21,6 +22,7 @@ func _test_pause_menu() -> void:
 	_check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "opening the pause menu releases the mouse")
 	_check(menu.page_name() == "main", "pause menu opens on the main page")
 	_check(menu.is_monster_attack_checked(), "training monster attacks are enabled by default")
+	_check(not menu.is_auto_respawn_checked(), "monster auto respawn is off by default")
 
 	_click(menu, "Settings")
 	_check(menu.page_name() == "settings", "Settings opens the settings page")
@@ -38,6 +40,12 @@ func _test_pause_menu() -> void:
 	_check(menu.frequency_text() == "2.00x", "frequency setting shows 2.00x")
 	menu._frequency_slider.value = 1.0
 	menu._frequency_slider.value_changed.emit(1.0)
+	menu._auto_respawn_check.button_pressed = true
+	menu._auto_respawn_check.toggled.emit(true)
+	_check(_monster.auto_respawn, "settings can enable monster auto respawn")
+	menu._auto_respawn_check.button_pressed = false
+	menu._auto_respawn_check.toggled.emit(false)
+	_check(not _monster.auto_respawn, "settings can disable monster auto respawn")
 
 	menu._hero_option.select(1)
 	menu._hero_option.item_selected.emit(1)
@@ -189,6 +197,7 @@ func _test_monster_dead_pose() -> void:
 	for i in 30:
 		await ctx._tree.physics_frame
 	_check(not _monster.is_alive(), "training monster can be killed")
+	_check(not _monster.is_alive(), "monster stays dead when auto respawn is off")
 	_check(_monster._death_anim > 0.99, "training monster death animation completes")
 	_check(_monster._visual.rotation_degrees.x < -85.0, "dead training monster lies face-up on the ground")
 	_check(_monster._visual.position.y > 0.65, "dead training monster body rests at ground height")

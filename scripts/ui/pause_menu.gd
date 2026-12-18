@@ -22,6 +22,7 @@ var _monster_panel: Control
 var _monster_options: VBoxContainer
 var _monster_center: MonsterControlCenter
 var _attack_check: CheckButton
+var _auto_respawn_check: CheckButton
 var _frequency_slider: HSlider
 var _frequency_value: Label
 var _hero_option: OptionButton
@@ -39,6 +40,7 @@ func bind(player: Player, monster: TrainingMonster) -> void:
 	_monster = monster
 	if _attack_check != null and _monster != null:
 		_attack_check.button_pressed = _monster.attacks_enabled
+	_sync_auto_respawn()
 	_sync_frequency()
 	_sync_hero_option()
 
@@ -66,6 +68,10 @@ func is_monster_attack_checked() -> bool:
 	return _attack_check.button_pressed if _attack_check != null else false
 
 
+func is_auto_respawn_checked() -> bool:
+	return _auto_respawn_check.button_pressed if _auto_respawn_check != null else false
+
+
 func monster_attack_frequency() -> float:
 	return _monster.attack_frequency if _monster != null else 1.0
 
@@ -87,6 +93,7 @@ func set_monster(monster: TrainingMonster) -> void:
 	_monster = monster
 	if _attack_check != null and _monster != null:
 		_attack_check.button_pressed = _monster.attacks_enabled
+	_sync_auto_respawn()
 	_sync_frequency()
 	_sync_monster_options()
 
@@ -111,6 +118,7 @@ func open() -> void:
 	_open = true
 	if _monster != null and _attack_check != null:
 		_attack_check.button_pressed = _monster.attacks_enabled
+	_sync_auto_respawn()
 	_sync_frequency()
 	_sync_hero_option()
 	_set_page(Page.MAIN)
@@ -206,6 +214,14 @@ func _build() -> void:
 	frequency_row.add_child(_frequency_value)
 	settings_box.add_child(frequency_row)
 
+	_auto_respawn_check = CheckButton.new()
+	_auto_respawn_check.text = "Monster Auto Respawn"
+	_auto_respawn_check.add_theme_color_override("font_color", INK)
+	_auto_respawn_check.add_theme_color_override("font_hover_color", INK)
+	_auto_respawn_check.add_theme_color_override("font_pressed_color", INK)
+	_auto_respawn_check.toggled.connect(_on_auto_respawn_toggled)
+	settings_box.add_child(_auto_respawn_check)
+
 	var hero_label := Label.new()
 	hero_label.text = "Change Hero"
 	hero_label.add_theme_color_override("font_color", INK)
@@ -267,6 +283,16 @@ func _set_page(page: int) -> void:
 func _on_attack_toggled(pressed: bool) -> void:
 	if _monster != null:
 		_monster.attacks_enabled = pressed
+
+
+func _on_auto_respawn_toggled(pressed: bool) -> void:
+	if _monster != null:
+		_monster.auto_respawn = pressed
+
+
+func _sync_auto_respawn() -> void:
+	if _auto_respawn_check != null and _monster != null:
+		_auto_respawn_check.button_pressed = _monster.auto_respawn
 
 
 func _on_frequency_changed(value: float) -> void:

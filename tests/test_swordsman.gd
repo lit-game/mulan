@@ -283,6 +283,7 @@ func _test_perfect_dodge() -> void:
 
 func _test_monster_revive() -> void:
 	await _settle_at(12.0)
+	_monster.auto_respawn = true
 	_monster.take_damage(_monster.health, Vector3(0.0, 1.1, 0.0), 3)
 	_check(not _monster.is_alive() and _monster.health == 0, "monster enters defeated state at zero health")
 	_check(await _wait_until(func() -> bool: return _monster.is_alive(), 180), "monster revives after delay")
