@@ -62,7 +62,8 @@ func _process(delta: float) -> void:
 	_trauma = maxf(0.0, _trauma - delta * 2.4)
 	if _target == null or not is_instance_valid(_target):
 		return
-	var desired_focus := _target.global_position + Vector3(0.0, target_height, 0.0)
+	# Track the target horizontally only so jumps read clearly against the ground.
+	var desired_focus := Vector3(_target.global_position.x, target_height, _target.global_position.z)
 	_focus = _focus.lerp(desired_focus, 1.0 - exp(-follow_speed * delta))
 
 	var cos_e := cos(_elevation)
@@ -86,7 +87,7 @@ func add_shake(amount: float) -> void:
 func _snap() -> void:
 	if _target == null or not is_instance_valid(_target):
 		return
-	_focus = _target.global_position + Vector3(0.0, target_height, 0.0)
+	_focus = Vector3(_target.global_position.x, target_height, _target.global_position.z)
 	var cos_e := cos(_elevation)
 	global_position = _focus + Vector3(sin(_yaw) * cos_e, sin(_elevation), cos(_yaw) * cos_e) * _distance
 	look_at(_focus, Vector3.UP)

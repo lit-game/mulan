@@ -23,6 +23,11 @@ const MAX_CHARGE_LEVEL := 3
 ## Fraction of run speed kept while charging.
 const CHARGE_MOVE_SCALE := 0.35
 
+## Dodge stamina budget and recovery. Each dodge spends Def.stamina_cost.
+const MAX_STAMINA := 100.0
+const STAMINA_REGEN_DELAY := 0.65
+const STAMINA_REGEN_RATE := 22.0
+
 ## Shared palette per charge level (0 = uncharged .. 3 = max).
 static var LEVEL_COLORS := PackedColorArray([
 	Color(0.16, 0.145, 0.13),
@@ -45,6 +50,7 @@ class Def:
 	var roll_from := -1.0
 	var lunge_distance := 0.0
 	var lunge_time := 0.0
+	var stamina_cost := 0.0
 	var hit_range := 0.0
 	var hit_arc := 0.0
 	var shake := 0.0
@@ -118,7 +124,8 @@ static func _build_defs() -> Dictionary:
 		}),
 		_def(ID_ROLL, "Roll", Kind.ROLL, &"roll", [], 0.0, 0.62, {
 			"lunge_distance": 3.3, "lunge_time": 0.48,
-			"iframe_start": 0.04, "iframe_end": 0.42,
+			"stamina_cost": 25.0,
+			"iframe_start": 0.0, "iframe_end": 0.62,
 		}),
 	]
 	var defs: Dictionary = {}

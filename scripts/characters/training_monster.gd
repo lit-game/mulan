@@ -1,18 +1,30 @@
 class_name TrainingMonster
 extends StaticBody3D
-## Stationary meditation cylinder used as a training target.
+## Stationary meditation cylinder used as a training target. It telegraphs a
+## seal burst at the player's feet; dodging through it grants a Perfect Dodge.
 ## Regenerates after a short pause so the demo loops without a reset key.
 
 signal health_changed(current: int, maximum: int)
+
+enum AttackPhase { IDLE, TELEGRAPH, RECOVER }
 
 const DISPLAY_NAME := "MEDITATION CYLINDER"
 const MAX_HEALTH := 1200
 const HIT_RADIUS := 0.66
 const REVIVE_DELAY := 2.0
 
+const ATTACK_RADIUS := 2.1
+const ATTACK_WINDUP := 0.95
+const ATTACK_RECOVER := 0.45
+const ATTACK_COOLDOWN := 2.2
+const ATTACK_FIRST_DELAY := 1.5
+const ATTACK_TRIGGER_RANGE := 5.5
+
 const BODY_COLOR := Color(0.17, 0.16, 0.15)
 const PAPER_COLOR := Color(0.95, 0.92, 0.85)
 const SEAL_COLOR := Color(0.78, 0.14, 0.10)
+
+@export var attacks_enabled := true
 
 var max_health := MAX_HEALTH
 var health := MAX_HEALTH
@@ -28,32 +40,69 @@ var _halo: MeshInstance3D
 var _body_mat: StandardMaterial3D
 var _ink_mat: StandardMaterial3D
 
+var _attack_phase := AttackPhase.IDLE
+var _attack_clock := ATTACK_FIRST_DELAY
+var _attack_center := Vector3.ZERO
+var _attack_glow := 0.0
+var _marker: Node3D
+var _marker_fill: MeshInstance3D
+var _marker_ring: MeshInstance3D
+var _marker_fill_mat: StandardMaterial3D
+var _marker_ring_mat: StandardMaterial3D
+
 
 func _ready() -> void:
 	add_to_group(&"damageable")
 	_build_visuals()
+	_build_attack_marker()
+
+
+func _physics_process(delta: float) -> void:
+	match _attack_phase:
+		AttackPhase.IDLE:
+			if not attacks_enabled or not _alive:
+				return
+			_attack_clock -= delta
+			if _attack_clock <= 0.0:
+				var target := _find_target()
+				if target != null and _flat_distance(target.global_position, global_position) <= ATTACK_TRIGGER_RANGE:
+					start_attack_at(target.global_position)
+				else:
+					_attack_clock = 0.2
+		AttackPhase.TELEGRAPH:
+			_attack_clock -= delta
+			if _attack_clock <= 0.0:
+				_resolve_attack()
+		AttackPhase.RECOVER:
+			_attack_clock -= delta
+			if _attack_clock <= 0.0:
+				_attack_phase = AttackPhase.IDLE
+				_attack_clock = ATTACK_COOLDOWN
 
 
 func _process(delta: float) -> void:
 	_time += delta
 	_flash = maxf(0.0, _flash - delta * 6.5)
 	_squash = maxf(0.0, _squash - delta * 7.0)
+	_attack_glow = move_toward(_attack_glow, 1.0 if _attack_phase == AttackPhase.TELEGRAPH else 0.0, delta * 5.0)
 
 	if not _alive:
 		_revive_left -= delta
 		if _revive_left <= 0.0:
 			_revive()
 
-	var scale_factor := 1.0 if _alive else 0.62
+	var scale_factor := (1.0 if _alive else 0.62) * (1.0 + 0.03 * _attack_glow)
 	_visual.scale = Vector3(1.0 + 0.07 * _squash, 1.0 - 0.11 * _squash, 1.0 + 0.07 * _squash) * scale_factor
 	var base := BODY_COLOR if _alive else BODY_COLOR.lerp(PAPER_COLOR, 0.55)
 	_body_mat.albedo_color = base.lerp(PAPER_COLOR, _flash)
-	_ink_mat.albedo_color = SEAL_COLOR.lerp(PAPER_COLOR, _flash * 0.7)
+	var seal_glow := SEAL_COLOR.lerp(Color(1.0, 0.36, 0.18), _attack_glow * 0.85)
+	_ink_mat.albedo_color = seal_glow.lerp(PAPER_COLOR, _flash * 0.7)
 
 	_halo.visible = _alive
 	if _halo.visible:
-		_halo.rotation.y += delta * 0.7
+		_halo.rotation.y += delta * (0.7 + 5.5 * _attack_glow)
 		_halo.position.y = 2.62 + sin(_time * 1.4) * 0.06
+	_update_attack_marker()
 
 
 ## Called by attacks. [param emphasis] is the charge level (0..3).
@@ -68,17 +117,74 @@ func take_damage(amount: int, hit_position: Vector3, emphasis: int = 0) -> void:
 	if health == 0:
 		_alive = false
 		_revive_left = REVIVE_DELAY
+		_cancel_attack()
 
 
 func is_alive() -> bool:
 	return _alive
 
 
+## Starts a telegraphed seal burst centered at [param center]. Also used by
+## tests to run deterministic attacks without enabling the automatic cycle.
+func start_attack_at(center: Vector3) -> bool:
+	if not _alive:
+		return false
+	_attack_center = Vector3(center.x, 0.0, center.z)
+	_attack_clock = ATTACK_WINDUP
+	_attack_phase = AttackPhase.TELEGRAPH
+	_marker.visible = true
+	_marker.global_position = _attack_center
+	_update_attack_marker()
+	return true
+
+
+## True while a telegraph or post-attack recovery is running.
+func is_attacking() -> bool:
+	return _attack_phase != AttackPhase.IDLE
+
+
 func _revive() -> void:
 	_alive = true
 	health = max_health
 	_flash = 0.6
+	_attack_phase = AttackPhase.IDLE
+	_attack_clock = ATTACK_COOLDOWN
+	_attack_glow = 0.0
+	if _marker != null:
+		_marker.visible = false
 	health_changed.emit(health, max_health)
+
+
+func _resolve_attack() -> void:
+	_marker.visible = false
+	_attack_glow = 0.0
+	CombatFx.enemy_burst(get_parent(), _attack_center, ATTACK_RADIUS, SEAL_COLOR)
+	var target := _find_target()
+	if target != null and _flat_distance(target.global_position, _attack_center) <= ATTACK_RADIUS:
+		target.resolve_enemy_attack(_attack_center)
+	_attack_phase = AttackPhase.RECOVER
+	_attack_clock = ATTACK_RECOVER
+
+
+func _cancel_attack() -> void:
+	_attack_phase = AttackPhase.IDLE
+	_attack_clock = ATTACK_COOLDOWN
+	_attack_glow = 0.0
+	if _marker != null:
+		_marker.visible = false
+
+
+func _find_target() -> Player:
+	var node := get_tree().get_first_node_in_group(&"player")
+	if node is Player:
+		return node as Player
+	return null
+
+
+func _flat_distance(a: Vector3, b: Vector3) -> float:
+	var dx := a.x - b.x
+	var dz := a.z - b.z
+	return sqrt(dx * dx + dz * dz)
 
 
 func _build_visuals() -> void:
@@ -109,6 +215,46 @@ func _build_visuals() -> void:
 	_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func _build_attack_marker() -> void:
+	_marker = Node3D.new()
+	_marker.name = "AttackMarker"
+	_marker.top_level = true
+	add_child(_marker)
+	_marker.visible = false
+
+	var disc_mesh := CylinderMesh.new()
+	disc_mesh.top_radius = 1.0
+	disc_mesh.bottom_radius = 1.0
+	disc_mesh.height = 0.012
+	disc_mesh.radial_segments = 48
+	disc_mesh.rings = 1
+	_marker_fill_mat = _glow_material(SEAL_COLOR, 0.16)
+	_marker_fill = _add_mesh(_marker, disc_mesh, _marker_fill_mat, Vector3(0.0, 0.045, 0.0))
+	_marker_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.955
+	ring_mesh.outer_radius = 1.0
+	ring_mesh.rings = 64
+	ring_mesh.ring_segments = 6
+	_marker_ring_mat = _glow_material(SEAL_COLOR, 0.50)
+	_marker_ring = _add_mesh(_marker, ring_mesh, _marker_ring_mat, Vector3(0.0, 0.08, 0.0))
+	_marker_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _update_attack_marker() -> void:
+	if _marker == null or not _marker.visible:
+		return
+	var progress := 1.0 - clampf(_attack_clock / ATTACK_WINDUP, 0.0, 1.0)
+	var pulse := 0.5 + 0.5 * sin(_time * (11.0 + 12.0 * progress))
+	var fill_radius := ATTACK_RADIUS * lerpf(0.18, 1.0, progress)
+	_marker_fill.scale = Vector3(fill_radius, 1.0, fill_radius)
+	_marker_fill_mat.albedo_color = Color(SEAL_COLOR.r, SEAL_COLOR.g, SEAL_COLOR.b, 0.10 + 0.18 * progress + 0.05 * pulse)
+	_marker_ring_mat.albedo_color = Color(SEAL_COLOR.r, SEAL_COLOR.g, SEAL_COLOR.b, 0.42 + 0.28 * pulse)
+	var ring_radius := (ATTACK_RADIUS + 0.04) * (1.0 + 0.015 * pulse)
+	_marker_ring.scale = Vector3(ring_radius, 1.0, ring_radius)
+
+
 func _add_band(y: float, radius: float, height: float, material: Material) -> void:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
@@ -132,6 +278,12 @@ func _material(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m
+
+
+func _glow_material(color: Color, alpha: float) -> StandardMaterial3D:
+	var m := _material(Color(color.r, color.g, color.b, alpha))
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return m
 
 

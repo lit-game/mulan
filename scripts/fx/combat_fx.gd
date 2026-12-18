@@ -5,6 +5,7 @@ extends RefCounted
 
 const INK := Color(0.11, 0.10, 0.09)
 const PAPER := Color(0.96, 0.93, 0.86)
+const DODGE_GOLD := Color(0.88, 0.62, 0.14)
 const ARC_SEGMENTS := 26
 
 
@@ -57,6 +58,33 @@ static func hit_ring(parent: Node, world_pos: Vector3, color: Color, strength: i
 	var life := 0.20 + 0.03 * strength
 	var tween := ring.create_tween().set_parallel(true)
 	tween.tween_property(ring, "scale", Vector3.ONE * end_scale, life) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(mat, "albedo_color:a", 0.0, life) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(ring.queue_free)
+
+
+static func perfect_dodge(parent: Node, world_pos: Vector3) -> void:
+	hit_ring(parent, world_pos + Vector3(0.0, 1.10, 0.0), DODGE_GOLD, 2)
+
+
+static func enemy_burst(parent: Node, world_pos: Vector3, radius: float, color: Color) -> void:
+	var ring := MeshInstance3D.new()
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.94
+	mesh.outer_radius = 1.0
+	mesh.rings = 64
+	mesh.ring_segments = 6
+	ring.mesh = mesh
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := _fade_material(color, 0.9)
+	ring.material_override = mat
+	parent.add_child(ring)
+	ring.global_position = Vector3(world_pos.x, 0.075, world_pos.z)
+	ring.scale = Vector3(radius * 0.80, 1.0, radius * 0.80)
+	var life := 0.28
+	var tween := ring.create_tween().set_parallel(true)
+	tween.tween_property(ring, "scale", Vector3(radius * 1.12, 1.0, radius * 1.12), life) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(mat, "albedo_color:a", 0.0, life) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

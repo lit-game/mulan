@@ -55,6 +55,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _active_pose == &"run":
 		_run_phase += delta * 13.0
+	elif _active_pose == &"crouch_run":
+		_run_phase += delta * 9.0
 	var k := 1.0 - exp(-16.0 * delta)
 	for joint in JOINTS:
 		_current[joint] = (_current[joint] as Vector3).lerp(_target[joint], k)
@@ -73,7 +75,7 @@ func set_pose(pose_name: StringName) -> void:
 	for joint in JOINTS:
 		_target[joint] = _deg_vec(pose[joint] as Vector3)
 	_target_pos = pose[&"hips_pos"] as Vector3
-	if pose_name == &"run":
+	if pose_name == &"run" or pose_name == &"crouch_run":
 		_run_phase = 0.0
 
 
@@ -190,6 +192,25 @@ func _procedural_offsets() -> Dictionary:
 				&"hips_pos": Vector3(0.0, 0.045 * absf(c), 0.0),
 				&"chest": Vector3(0.0, c * 0.06, 0.0),
 				&"arm_l": Vector3(0.0, 0.0, 0.0) + Vector3(c * 0.14, 0.0, 0.0),
+			}
+		&"crouch_idle":
+			var breath := sin(_time * 2.1)
+			return {
+				&"chest": Vector3(breath * 0.02, 0.0, 0.0),
+				&"hips_pos": Vector3(0.0, breath * 0.008, 0.0),
+				&"weapon": Vector3(breath * 0.025, 0.0, 0.0),
+			}
+		&"crouch_run":
+			var s := sin(_run_phase)
+			var c := cos(_run_phase)
+			return {
+				&"leg_l": Vector3(s * 0.42, 0.0, 0.0),
+				&"leg_r": Vector3(-s * 0.42, 0.0, 0.0),
+				&"knee_l": Vector3(-0.12 - 0.36 * maxf(0.0, -s), 0.0, 0.0),
+				&"knee_r": Vector3(-0.12 - 0.36 * maxf(0.0, s), 0.0, 0.0),
+				&"hips_pos": Vector3(0.0, 0.02 * absf(c), 0.0),
+				&"chest": Vector3(0.0, c * 0.045, 0.0),
+				&"arm_l": Vector3(c * 0.10, 0.0, 0.0),
 			}
 	if _charge_level >= 0:
 		var amp := 0.004 + 0.005 * float(_charge_level)
@@ -437,6 +458,46 @@ static func _build_poses() -> Dictionary:
 			&"arm_l": Vector3(48.0, 0.0, -24.0), &"elbow_l": Vector3(112.0, 0.0, 0.0),
 			&"leg_l": Vector3(98.0, 0.0, -6.0), &"knee_l": Vector3(-118.0, 0.0, 0.0),
 			&"leg_r": Vector3(88.0, 0.0, 6.0), &"knee_r": Vector3(-118.0, 0.0, 0.0),
+		}),
+		_pose(&"crouch_idle", {
+			&"hips_pos": Vector3(0.0, -0.36, 0.0),
+			&"chest": Vector3(-24.0, 0.0, 0.0),
+			&"head": Vector3(14.0, 0.0, 0.0),
+			&"arm_r": Vector3(32.0, 0.0, 20.0), &"elbow_r": Vector3(105.0, 0.0, 0.0),
+			&"weapon": Vector3(50.0, 0.0, 0.0),
+			&"arm_l": Vector3(-18.0, 0.0, -18.0), &"elbow_l": Vector3(30.0, 0.0, 0.0),
+			&"leg_l": Vector3(62.0, 0.0, -8.0), &"knee_l": Vector3(-108.0, 0.0, 0.0),
+			&"leg_r": Vector3(50.0, 0.0, 8.0), &"knee_r": Vector3(-98.0, 0.0, 0.0),
+		}),
+		_pose(&"crouch_run", {
+			&"hips_pos": Vector3(0.0, -0.34, 0.0),
+			&"chest": Vector3(-30.0, 0.0, 0.0),
+			&"head": Vector3(18.0, 0.0, 0.0),
+			&"arm_r": Vector3(5.0, 0.0, 26.0), &"elbow_r": Vector3(70.0, 0.0, 0.0),
+			&"weapon": Vector3(25.0, 0.0, 0.0),
+			&"arm_l": Vector3(35.0, 0.0, -20.0), &"elbow_l": Vector3(70.0, 0.0, 0.0),
+			&"leg_l": Vector3(58.0, 0.0, -7.0), &"knee_l": Vector3(-104.0, 0.0, 0.0),
+			&"leg_r": Vector3(48.0, 0.0, 7.0), &"knee_r": Vector3(-96.0, 0.0, 0.0),
+		}),
+		_pose(&"jump_rise", {
+			&"hips_pos": Vector3(0.0, -0.02, 0.0),
+			&"chest": Vector3(-10.0, 0.0, 0.0),
+			&"head": Vector3(6.0, 0.0, 0.0),
+			&"arm_r": Vector3(-25.0, 0.0, 30.0), &"elbow_r": Vector3(65.0, 0.0, 0.0),
+			&"weapon": Vector3(-15.0, 0.0, 0.0),
+			&"arm_l": Vector3(-45.0, 0.0, -25.0), &"elbow_l": Vector3(45.0, 0.0, 0.0),
+			&"leg_l": Vector3(55.0, 0.0, -8.0), &"knee_l": Vector3(-105.0, 0.0, 0.0),
+			&"leg_r": Vector3(30.0, 0.0, 8.0), &"knee_r": Vector3(-75.0, 0.0, 0.0),
+		}),
+		_pose(&"jump_fall", {
+			&"hips_pos": Vector3(0.0, 0.0, 0.0),
+			&"chest": Vector3(-4.0, 0.0, 0.0),
+			&"head": Vector3(4.0, 0.0, 0.0),
+			&"arm_r": Vector3(55.0, 0.0, 25.0), &"elbow_r": Vector3(20.0, 0.0, 0.0),
+			&"weapon": Vector3(35.0, 0.0, 0.0),
+			&"arm_l": Vector3(40.0, 0.0, -28.0), &"elbow_l": Vector3(20.0, 0.0, 0.0),
+			&"leg_l": Vector3(16.0, 0.0, -5.0), &"knee_l": Vector3(-28.0, 0.0, 0.0),
+			&"leg_r": Vector3(-10.0, 0.0, 5.0), &"knee_r": Vector3(-18.0, 0.0, 0.0),
 		}),
 	]
 	var poses: Dictionary = {}
