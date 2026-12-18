@@ -1,0 +1,92 @@
+class_name OrbitCamera
+extends Camera3D
+## Third-person orbit camera following a target. Mouse orbits, wheel zooms,
+## Esc releases the cursor and a click captures it again. add_shake() drives
+## a decaying trauma shake for heavy hits.
+
+@export var target_path: NodePath
+@export var distance := 6.0
+@export var min_distance := 3.4
+@export var max_distance := 8.5
+@export var target_height := 1.3
+@export var start_yaw_deg := 32.0
+@export var elevation_deg := 20.0
+@export var min_elevation_deg := -10.0
+@export var max_elevation_deg := 62.0
+@export var mouse_sensitivity := 0.0026
+@export var zoom_step := 0.55
+@export var follow_speed := 13.0
+
+var _target: Node3D
+var _yaw := 0.0
+var _elevation := 0.0
+var _distance := 0.0
+var _focus := Vector3.ZERO
+var _trauma := 0.0
+var _time := 0.0
+
+
+func _ready() -> void:
+	_yaw = deg_to_rad(start_yaw_deg)
+	_elevation = deg_to_rad(elevation_deg)
+	_distance = distance
+	_target = get_node_or_null(target_path) as Node3D
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_snap()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_yaw -= event.relative.x * mouse_sensitivity
+		_elevation = clampf(
+			_elevation + event.relative.y * mouse_sensitivity,
+			deg_to_rad(min_elevation_deg), deg_to_rad(max_elevation_deg)
+		)
+	elif event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				get_viewport().set_input_as_handled()
+		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.pressed:
+			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+				_distance = maxf(min_distance, _distance - zoom_step)
+			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				_distance = minf(max_distance, _distance + zoom_step)
+	elif event.is_action_pressed(&"ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	_trauma = maxf(0.0, _trauma - delta * 2.4)
+	if _target == null or not is_instance_valid(_target):
+		return
+	var desired_focus := _target.global_position + Vector3(0.0, target_height, 0.0)
+	_focus = _focus.lerp(desired_focus, 1.0 - exp(-follow_speed * delta))
+
+	var cos_e := cos(_elevation)
+	var offset := Vector3(sin(_yaw) * cos_e, sin(_elevation), cos(_yaw) * cos_e) * _distance
+	global_position = _focus + offset
+	look_at(_focus, Vector3.UP)
+
+	var shake := _trauma * _trauma
+	if shake > 0.0001:
+		var t := _time * 42.0
+		global_position += global_basis.x * (sin(t * 1.13) * 0.14 * shake)
+		global_position += global_basis.y * (sin(t * 1.71 + 0.7) * 0.11 * shake)
+		rotate_object_local(Vector3.FORWARD, sin(t * 0.83 + 1.1) * 0.05 * shake)
+		rotate_object_local(Vector3.RIGHT, sin(t * 1.37 + 0.3) * 0.025 * shake)
+
+
+func add_shake(amount: float) -> void:
+	_trauma = clampf(_trauma + amount, 0.0, 1.2)
+
+
+func _snap() -> void:
+	if _target == null or not is_instance_valid(_target):
+		return
+	_focus = _target.global_position + Vector3(0.0, target_height, 0.0)
+	var cos_e := cos(_elevation)
+	global_position = _focus + Vector3(sin(_yaw) * cos_e, sin(_elevation), cos(_yaw) * cos_e) * _distance
+	look_at(_focus, Vector3.UP)

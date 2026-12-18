@@ -1,0 +1,61 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/characters/training_monster.tscn" id="3_monster"]
+[ext_resource type="Script" path="res://scripts/world/arena.gd" id="4_arena"]
+[ext_resource type="Script" path="res://scripts/world/orbit_camera.gd" id="5_camera"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="6_hud"]
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 1
+background_color = Color(0.925, 0.895, 0.825, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 0.965, 0.91, 1)
+ambient_light_energy = 0.8
+tonemap_mode = 0
+fog_enabled = true
+fog_light_color = Color(0.925, 0.895, 0.825, 1)
+fog_density = 0.009
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 1.15
+shadow_enabled = true
+shadow_bias = 0.04
+directional_shadow_max_distance = 45.0
+
+[node name="Arena" type="Node3D" parent="."]
+script = ExtResource("4_arena")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+
+[node name="TrainingMonster" parent="." instance=ExtResource("3_monster")]
+
+[node name="OrbitCamera" type="Camera3D" parent="."]
+current = true
+fov = 52.0
+near = 0.1
+far = 200.0
+script = ExtResource("5_camera")
+target_path = NodePath("../Player")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="Root" type="Control" parent="Hud"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("6_hud")
