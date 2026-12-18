@@ -4,6 +4,7 @@ extends Node3D
 ## platform and press F to open the monster selection menu.
 
 signal monster_changed(monster: TrainingMonster)
+signal interaction_changed(can_interact: bool)
 
 const INK := Color(0.11, 0.10, 0.09)
 const PAPER := Color(0.96, 0.93, 0.86)
@@ -19,6 +20,7 @@ var _prompt: Label3D
 
 
 func _ready() -> void:
+	add_to_group(&"interactable")
 	_build_visuals()
 	_area = Area3D.new()
 	_area.name = "InteractionArea"
@@ -81,6 +83,10 @@ func request_interact() -> void:
 		_menu.open_monster_selection()
 
 
+func can_interact() -> bool:
+	return _player_inside and _menu != null
+
+
 func _apply_active() -> void:
 	for i in monsters.size():
 		monsters[i].set_active(i == active_index)
@@ -99,12 +105,14 @@ func _on_body_entered(body: Node) -> void:
 	if body is Player:
 		_player_inside = true
 		_sync_prompt()
+		interaction_changed.emit(can_interact())
 
 
 func _on_body_exited(body: Node) -> void:
 	if body is Player:
 		_player_inside = false
 		_sync_prompt()
+		interaction_changed.emit(can_interact())
 
 
 func _build_visuals() -> void:

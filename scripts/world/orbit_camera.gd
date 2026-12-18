@@ -16,6 +16,7 @@ extends Camera3D
 @export var min_elevation_deg := -10.0
 @export var max_elevation_deg := 62.0
 @export var mouse_sensitivity := 0.0026
+@export var touch_sensitivity := 0.0042
 @export var zoom_step := 0.55
 @export var follow_speed := 13.0
 
@@ -42,6 +43,16 @@ func _input(event: InputEvent) -> void:
 		_yaw -= event.relative.x * mouse_sensitivity
 		_elevation = clampf(
 			_elevation + event.relative.y * mouse_sensitivity,
+			deg_to_rad(min_elevation_deg), deg_to_rad(max_elevation_deg)
+		)
+	elif event is InputEventScreenDrag:
+		var controls := get_tree().get_first_node_in_group(&"mobile_controls")
+		if controls != null and controls.has_method(&"contains_joystick_point") \
+				and controls.contains_joystick_point(event.position):
+			return
+		_yaw -= event.relative.x * touch_sensitivity
+		_elevation = clampf(
+			_elevation + event.relative.y * touch_sensitivity,
 			deg_to_rad(min_elevation_deg), deg_to_rad(max_elevation_deg)
 		)
 	elif event is InputEventMouseButton:

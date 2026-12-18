@@ -9,6 +9,7 @@ func run() -> void:
 	_test_monster_hitboxes()
 	await _test_monster_dead_pose()
 	await _test_player_health_and_death()
+	await _test_mobile_controls()
 
 
 func _test_pause_menu() -> void:
@@ -73,6 +74,14 @@ func _test_pause_menu() -> void:
 	_check(not ctx._tree.paused, "closing the pause menu resumes the tree")
 	if DisplayServer.get_name() != "headless":
 		_check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "closing the pause menu captures the mouse")
+
+	menu.open()
+	var backdrop := menu._root.get_child(0) as ColorRect
+	var backdrop_click := InputEventMouseButton.new()
+	backdrop_click.button_index = MOUSE_BUTTON_LEFT
+	backdrop_click.pressed = true
+	backdrop.gui_input.emit(backdrop_click)
+	_check(not menu.is_open(), "clicking outside the pause menu panel closes it")
 	_monster.attacks_enabled = false
 
 
@@ -293,3 +302,86 @@ func _test_player_health_and_death() -> void:
 	_check(_player.health == 50, "undead hero does not lose health")
 	_check(not _player.is_dead(), "undead hero does not die")
 	_player.undead = false
+
+
+func _test_mobile_controls() -> void:
+	var controls := _player.get_parent().get_node("MobileControls/Root") as MobileControls
+	_check(controls != null, "main scene contains mobile controls")
+	if _player.is_dead():
+		_player.reborn()
+	_mulan().perfect_counter_ready = false
+	if _mulan().get_form() != MulanMoves.Form.LIGHT:
+		_mulan().form = MulanMoves.Form.LIGHT
+		_mulan()._on_form_changed()
+	_player.release_attack()
+	await _wait_state(Player.State.FREE, 30)
+	controls.visible = true
+	controls.size = Vector2(1280.0, 720.0)
+	controls._rebuild()
+	var attack_button := controls.get_node_or_null(^"Mobileattack") as TouchScreenButton
+	_check(attack_button != null, "mobile controls have an attack button")
+	_check(attack_button.texture_normal != null and attack_button.texture_pressed != null, "mobile buttons have circular textures")
+
+	_player._unhandled_input(_action_event(&"attack", true))
+	_check(_player.get_state() == Player.State.CHARGING, "attack button presses attack")
+	_player._unhandled_input(_action_event(&"attack", false))
+	_check(await _wait_move(MulanMoves.ID_L1, 10), "attack button releases attack")
+	_check(await _wait_state(Player.State.FREE, 30), "attack returns to FREE")
+
+	var joystick := controls.get_node_or_null(^"Joystick") as Control
+	var center := joystick.global_position + joystick.size * 0.5
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.pressed = true
+	touch.position = center + Vector2(0.0, -joystick.size.y * 0.35)
+	controls._unhandled_input(touch)
+	_check(Input.is_action_pressed(&"move_forward"), "joystick up presses move_forward")
+	touch.pressed = false
+	touch.position = center
+	controls._unhandled_input(touch)
+	_check(not Input.is_action_pressed(&"move_forward"), "joystick release stops move_forward")
+
+	var use_button := controls.get_node_or_null(^"Mobileinteract") as TouchScreenButton
+	_player.global_position = _center().global_position + Vector3(0.0, 0.02, 0.0)
+	_check(await _wait_until(func() -> bool: return _center().can_interact(), 30), "control center detects the mobile player")
+	await ctx._tree.process_frame
+	await ctx._tree.process_frame
+	_check(use_button.visible, "USE appears while the player can interact")
+	_player.global_position = Vector3(0.0, 0.02, 8.0)
+	_check(await _wait_until(func() -> bool: return not _center().can_interact(), 30), "control center loses the mobile player")
+	await ctx._tree.process_frame
+	await ctx._tree.process_frame
+	_check(not use_button.visible, "USE hides when there is nothing to interact with")
+
+	_menu()._unhandled_input(_action_event(&"ui_cancel", true))
+	_check(_menu().is_open(), "mobile pause button opens the pause menu")
+	controls._process(0.0)
+	_check((controls._overlay_buttons["attack"] as CanvasItem).visible == false, "mobile gameplay buttons hide while the pause menu is open")
+	_click(_menu(), "Settings")
+	_click(_menu(), "Back")
+	_check(_menu().page_name() == "main", "pause BACK returns from settings to the main page")
+	_click(_menu(), "BACK")
+	_check(not _menu().is_open(), "pause BACK closes the pause menu from the main page")
+
+	var camera := _player.get_parent().get_node("OrbitCamera") as OrbitCamera
+	var joystick_center := joystick.global_position + joystick.size * 0.5
+	var joystick_drag := InputEventScreenDrag.new()
+	joystick_drag.index = 0
+	joystick_drag.position = joystick_center
+	joystick_drag.relative = Vector2(40.0, 0.0)
+	var yaw_before := camera._yaw
+	camera._input(joystick_drag)
+	_check(is_equal_approx(camera._yaw, yaw_before), "joystick drag does not orbit the camera")
+	var world_drag := InputEventScreenDrag.new()
+	world_drag.index = 1
+	world_drag.position = _player.get_viewport().get_visible_rect().size * 0.5
+	world_drag.relative = Vector2(40.0, 0.0)
+	camera._input(world_drag)
+	_check(not is_equal_approx(camera._yaw, yaw_before), "touch drag outside the joystick orbits the camera")
+
+
+func _action_event(action: StringName, pressed: bool) -> InputEventAction:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = pressed
+	return event

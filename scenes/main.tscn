@@ -1,18 +1,15 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene format=3 uid="uid://b16vi4hv1cxv8"]
 
-[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" uid="uid://g0icdtrlqtpx" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/characters/training_monster.tscn" id="3_monster"]
-[ext_resource type="Script" path="res://scripts/world/arena.gd" id="4_arena"]
-[ext_resource type="Script" path="res://scripts/world/orbit_camera.gd" id="5_camera"]
-[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="6_hud"]
-[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="7_menu"]
-[ext_resource type="Script" path="res://scripts/characters/roaming_monster.gd" id="8_roam"]
-[ext_resource type="Script" path="res://scripts/world/monster_control_center.gd" id="9_center"]
-
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_roam"]
-height = 2.2
-radius = 0.66
+[ext_resource type="Script" uid="uid://c2pvmxcvswv5u" path="res://scripts/world/arena.gd" id="4_arena"]
+[ext_resource type="Script" uid="uid://c8sv14awe7mgo" path="res://scripts/world/orbit_camera.gd" id="5_camera"]
+[ext_resource type="Script" uid="uid://mrq5lr4x6sdg" path="res://scripts/ui/hud.gd" id="6_hud"]
+[ext_resource type="Script" uid="uid://dc88ahxqtj066" path="res://scripts/ui/pause_menu.gd" id="7_menu"]
+[ext_resource type="Script" uid="uid://bqpqnhu5tjefj" path="res://scripts/characters/roaming_monster.gd" id="8_roam"]
+[ext_resource type="Script" uid="uid://bd2uh12efrqt" path="res://scripts/world/monster_control_center.gd" id="9_center"]
+[ext_resource type="Script" uid="uid://cx6dxf2dpiq3g" path="res://scripts/ui/mobile_controls.gd" id="10_mobile"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -20,47 +17,50 @@ background_color = Color(0.925, 0.895, 0.825, 1)
 ambient_light_source = 2
 ambient_light_color = Color(1, 0.965, 0.91, 1)
 ambient_light_energy = 0.8
-tonemap_mode = 0
 fog_enabled = true
 fog_light_color = Color(0.925, 0.895, 0.825, 1)
 fog_density = 0.009
 
-[node name="Main" type="Node3D"]
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_roam"]
+height = 2.2
+radius = 0.66
+
+[node name="Main" type="Node3D" unique_id=1109724890]
 script = ExtResource("1_main")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1636638186]
 environment = SubResource("Environment_main")
 
-[node name="SunLight" type="DirectionalLight3D" parent="."]
+[node name="SunLight" type="DirectionalLight3D" parent="." unique_id=1585263373]
 light_color = Color(1, 0.95, 0.86, 1)
 light_energy = 1.15
 shadow_enabled = true
 shadow_bias = 0.04
 directional_shadow_max_distance = 45.0
 
-[node name="Arena" type="Node3D" parent="."]
+[node name="Arena" type="Node3D" parent="." unique_id=131076197]
 script = ExtResource("4_arena")
 
-[node name="Player" parent="." instance=ExtResource("2_player")]
+[node name="Player" parent="." unique_id=1595533310 instance=ExtResource("2_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
 
-[node name="TrainingMonster" parent="." instance=ExtResource("3_monster")]
+[node name="TrainingMonster" parent="." unique_id=1120695146 instance=ExtResource("3_monster")]
 
-[node name="RoamingMonster" type="StaticBody3D" parent="."]
+[node name="RoamingMonster" type="StaticBody3D" parent="." unique_id=1381200187]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 4)
 collision_layer = 2
 collision_mask = 0
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 4)
 script = ExtResource("8_roam")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="RoamingMonster"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RoamingMonster" unique_id=1825413666]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
 shape = SubResource("CylinderShape3D_roam")
 
-[node name="MonsterControlCenter" type="Node3D" parent="."]
+[node name="MonsterControlCenter" type="Node3D" parent="." unique_id=541414066]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -10.2)
 script = ExtResource("9_center")
 
-[node name="OrbitCamera" type="Camera3D" parent="."]
+[node name="OrbitCamera" type="Camera3D" parent="." unique_id=323319221]
 current = true
 fov = 52.0
 near = 0.1
@@ -68,14 +68,26 @@ far = 200.0
 script = ExtResource("5_camera")
 target_path = NodePath("../Player")
 
-[node name="PauseMenu" type="CanvasLayer" parent="."]
+[node name="PauseMenu" type="CanvasLayer" parent="." unique_id=1740427946]
 layer = 20
 script = ExtResource("7_menu")
 
-[node name="Hud" type="CanvasLayer" parent="."]
+[node name="MobileControls" type="CanvasLayer" parent="." unique_id=1047396209]
+layer = 25
+
+[node name="Root" type="Control" parent="MobileControls" unique_id=1540704500]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("10_mobile")
+
+[node name="Hud" type="CanvasLayer" parent="." unique_id=898741857]
 layer = 10
 
-[node name="Root" type="Control" parent="Hud"]
+[node name="Root" type="Control" parent="Hud" unique_id=1125413469]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
