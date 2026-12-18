@@ -5,6 +5,8 @@ extends "res://tests/test_suite.gd"
 func run() -> void:
 	await _test_pause_menu()
 	await _test_monster_control_center()
+	_test_arena_pillar_hitboxes()
+	_test_monster_hitboxes()
 
 
 func _test_pause_menu() -> void:
@@ -155,3 +157,22 @@ func _find_button(node: Node, text: String) -> Button:
 		if found != null:
 			return found
 	return null
+
+func _test_arena_pillar_hitboxes() -> void:
+	var arena := _player.get_parent().get_node("Arena") as Arena
+	var bodies: Array[StaticBody3D] = []
+	for child in arena.get_children():
+		if child is StaticBody3D and child.name.begins_with("Pillar"):
+			bodies.append(child as StaticBody3D)
+	_check(bodies.size() == 7, "every black square column has a collision body")
+	for body in bodies:
+		var shape := body.get_child(0) as CollisionShape3D
+		_check(shape != null and shape.shape is BoxShape3D, "%s has a box hitbox" % body.name)
+		_check(body.collision_layer == 4 and body.collision_mask == 0, "%s uses the world collision layer" % body.name)
+
+
+func _test_monster_hitboxes() -> void:
+	for monster in [_monster, _roaming()]:
+		var shape := monster.get_child(0) as CollisionShape3D
+		_check(shape != null and shape.shape is CylinderShape3D, "%s has a cylinder hitbox" % monster.name)
+		_check(monster.collision_layer == 2 and monster.collision_mask == 0, "%s uses the monster collision layer" % monster.name)

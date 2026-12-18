@@ -1,7 +1,7 @@
 class_name Arena
 extends Node3D
 ## Builds the minimal ink-wash training ground: paper floor, painted rings,
-## distant ink pillars and a red sun disc. Purely visual except the floor body.
+## distant ink pillars and a red sun disc. The floor and pillars have collision.
 
 const INK := Color(0.12, 0.11, 0.10)
 const FLOOR_COLOR := Color(0.855, 0.815, 0.725)
@@ -96,16 +96,32 @@ func _build_pillars() -> void:
 		[Vector3(16.5, 0.0, -4.0), Vector3(1.10, 3.8, 1.10), 2.0],
 		[Vector3(-16.0, 0.0, -2.0), Vector3(0.85, 3.4, 0.85), -2.6],
 	]
-	for entry in pillars:
+	for index in pillars.size():
+		var entry: Array = pillars[index]
+		var pillar_position := (entry[0] as Vector3) + Vector3(0.0, (entry[1] as Vector3).y * 0.5 - 0.05, 0.0)
+		var pillar_rotation := deg_to_rad(entry[2])
 		var pillar := MeshInstance3D.new()
 		var box := BoxMesh.new()
 		box.size = entry[1]
 		pillar.mesh = box
 		pillar.material_override = _material(INK)
 		pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pillar.position = (entry[0] as Vector3) + Vector3(0.0, (entry[1] as Vector3).y * 0.5 - 0.05, 0.0)
-		pillar.rotation.z = deg_to_rad(entry[2])
+		pillar.position = pillar_position
+		pillar.rotation.z = pillar_rotation
 		add_child(pillar)
+
+		var body := StaticBody3D.new()
+		body.name = "Pillar%d" % index
+		body.collision_layer = WORLD_LAYER
+		body.collision_mask = 0
+		body.position = pillar_position
+		body.rotation.z = pillar_rotation
+		var shape := CollisionShape3D.new()
+		var shape_box := BoxShape3D.new()
+		shape_box.size = entry[1]
+		shape.shape = shape_box
+		body.add_child(shape)
+		add_child(body)
 
 
 func _torus(inner: float, outer: float) -> MeshInstance3D:

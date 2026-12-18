@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="2_player"]
@@ -9,6 +9,10 @@
 [ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="7_menu"]
 [ext_resource type="Script" path="res://scripts/characters/roaming_monster.gd" id="8_roam"]
 [ext_resource type="Script" path="res://scripts/world/monster_control_center.gd" id="9_center"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_roam"]
+height = 2.2
+radius = 0.66
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -43,8 +47,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
 [node name="TrainingMonster" parent="." instance=ExtResource("3_monster")]
 
 [node name="RoamingMonster" type="StaticBody3D" parent="."]
+collision_layer = 2
+collision_mask = 0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 4)
 script = ExtResource("8_roam")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RoamingMonster"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+shape = SubResource("CylinderShape3D_roam")
 
 [node name="MonsterControlCenter" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -10.2)
