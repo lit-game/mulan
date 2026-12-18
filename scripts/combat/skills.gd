@@ -93,39 +93,39 @@ static func all_defs() -> Array:
 
 static func _build_defs() -> Dictionary:
 	var list: Array[Def] = [
-		_def(ID_OVERHEAD, "Overhead Slash", Kind.ATTACK, &"overhead", [26], 0.19, 0.70, {
+		_def(ID_OVERHEAD, "Overhead Slash", Kind.ATTACK, &"overhead", [26], 0.19, 0.44, {
 			"lunge_distance": 1.0, "lunge_time": 0.19,
 			"hit_range": 2.5, "hit_arc": 65.0,
-			"chain_from": 0.40, "chain_to": ID_STRONG, "roll_from": 0.44,
+			"chain_from": 0.30, "chain_to": ID_STRONG, "roll_from": 0.32,
 			"shake": 0.12, "hit_stop": 0.025,
 		}),
-		_def(ID_CHARGED, "Charged Slash", Kind.ATTACK, &"charged", [45, 56, 74, 102], 0.24, 0.92, {
+		_def(ID_CHARGED, "Charged Slash", Kind.ATTACK, &"charged", [45, 56, 74, 102], 0.24, 0.58, {
 			"lunge_distance": 1.2, "lunge_time": 0.24,
 			"hit_range": 2.7, "hit_arc": 75.0,
-			"chain_from": 0.50, "chain_to": ID_STRONG, "roll_from": 0.58,
+			"chain_from": 0.36, "chain_to": ID_STRONG, "roll_from": 0.38,
 			"shake": 0.25, "hit_stop": 0.04,
 		}),
-		_def(ID_STRONG, "Strong Charged Slash", Kind.ATTACK, &"strong", [72, 88, 112, 150], 0.28, 1.02, {
+		_def(ID_STRONG, "Strong Charged Slash", Kind.ATTACK, &"strong", [72, 88, 112, 150], 0.28, 0.66, {
 			"lunge_distance": 1.35, "lunge_time": 0.28,
 			"hit_range": 2.8, "hit_arc": 75.0,
-			"chain_from": 0.58, "chain_to": ID_TRUE, "roll_from": 0.66,
+			"chain_from": 0.40, "chain_to": ID_TRUE, "roll_from": 0.42,
 			"shake": 0.35, "hit_stop": 0.055,
 		}),
-		_def(ID_TRUE, "True Charged Slash", Kind.ATTACK, &"true", [115, 145, 195, 270], 0.38, 1.25, {
+		_def(ID_TRUE, "True Charged Slash", Kind.ATTACK, &"true", [115, 145, 195, 270], 0.38, 0.78, {
 			"lunge_distance": 1.7, "lunge_time": 0.38,
 			"hit_range": 3.0, "hit_arc": 85.0,
-			"roll_from": 0.88,
+			"roll_from": 0.50,
 			"shake": 0.65, "hit_stop": 0.09,
 		}),
-		_def(ID_TACKLE, "Tackle", Kind.TACKLE, &"tackle", [18], 0.12, 0.46, {
+		_def(ID_TACKLE, "Tackle", Kind.TACKLE, &"tackle", [18], 0.12, 0.30, {
 			"lunge_distance": 2.1, "lunge_time": 0.22,
 			"hit_range": 1.7, "hit_arc": 120.0,
 			"shake": 0.12, "hit_stop": 0.02,
 		}),
-		_def(ID_ROLL, "Roll", Kind.ROLL, &"roll", [], 0.0, 0.62, {
+		_def(ID_ROLL, "Roll", Kind.ROLL, &"roll", [], 0.0, 0.48, {
 			"lunge_distance": 3.3, "lunge_time": 0.48,
 			"stamina_cost": 25.0,
-			"iframe_start": 0.0, "iframe_end": 0.62,
+			"iframe_start": 0.0, "iframe_end": 0.48,
 		}),
 	]
 	var defs: Dictionary = {}

@@ -114,6 +114,19 @@ func _test_skills() -> void:
 	_check(roll.invulnerable_at(roll.iframe_end + 0.01) == false, "roll is vulnerable again after it ends")
 	_check(roll.stamina_cost > 0.0, "roll has a fixed stamina cost")
 
+	_check(roll.duration <= 0.50, "Roll recovery is shortened")
+	_check(roll.duration <= roll.lunge_time + 0.0001, "Roll has no dead tail after its lunge")
+	_check(roll.iframe_end <= roll.duration + 0.0001, "Roll i-frames end with the Roll")
+	_check(overhead.duration <= 0.46, "Overhead Slash recovery is shortened")
+	_check(charged.duration <= 0.60, "Charged Slash recovery is shortened")
+	_check(strong.duration <= 0.68, "Strong Charge recovery is shortened")
+	_check(true_slash.duration <= 0.80, "True Charge recovery is shortened")
+	_check(tackle.duration <= 0.32, "Tackle recovery is shortened")
+	for attack in [overhead, charged, strong, true_slash]:
+		_check(attack.roll_from - attack.windup <= 0.16, "%s can dodge-cancel shortly after the hit" % attack.id)
+	for chaining in [overhead, charged, strong]:
+		_check(chaining.chain_from - chaining.windup <= 0.14, "%s can chain shortly after the hit" % chaining.id)
+
 
 func _test_gameplay() -> void:
 	var scene: PackedScene = load("res://scenes/main.tscn")
@@ -192,7 +205,7 @@ func _test_tap_overhead() -> void:
 	_check(await _wait_state(Player.State.ATTACK, 10), "tap starts an attack")
 	_check(_player.active_skill().id == Skills.ID_OVERHEAD, "short press is Overhead Slash")
 	_check(await _wait_health_at_most(before - 26), "Overhead Slash deals 26")
-	_check(await _wait_state(Player.State.FREE), "Overhead Slash recovers to FREE")
+	_check(await _wait_state(Player.State.FREE, 20), "Overhead Slash recovers to FREE quickly")
 	_check(_monster.health == before - 26, "no extra hits after Overhead Slash")
 
 
@@ -206,7 +219,7 @@ func _test_full_charge() -> void:
 	_check(last[0] == true and last[2] == "Charged Slash", "charge signal reports Charged Slash")
 	_player.release_attack()
 	_check(await _wait_health_at_most(before - 102), "level 3 Charged Slash deals 102")
-	_check(await _wait_state(Player.State.FREE), "Charged Slash recovers to FREE")
+	_check(await _wait_state(Player.State.FREE, 26), "Charged Slash recovers to FREE quickly")
 	_check(_charge_log[_charge_log.size() - 1][0] == false, "charge signal clears after release")
 	_check(_charge_log.size() > log_start, "charge signal was emitted")
 
@@ -227,7 +240,7 @@ func _test_chain_combo() -> void:
 	await physics_frame
 	_player.release_attack()
 	_check(await _wait_health_at_most(before - 26 - 72 - 115), "second buffered tap chains into uncharged True Charge")
-	_check(await _wait_state(Player.State.FREE), "combo ends in FREE")
+	_check(await _wait_state(Player.State.FREE, 30), "combo ends in FREE quickly")
 	_check(_monster.health == before - 26 - 72 - 115, "combo damage totals exactly")
 
 
@@ -242,11 +255,11 @@ func _test_tackle_keeps_charge() -> void:
 		var skill := _player.active_skill()
 		return skill != null and skill.id == Skills.ID_TACKLE, 20), "jump while charging starts Tackle")
 	_check(await _wait_health_at_most(before - 18), "Tackle deals 18")
-	_check(await _wait_state(Player.State.CHARGING, 120), "Tackle resumes charging while attack is held")
+	_check(await _wait_state(Player.State.CHARGING, 18), "Tackle resumes charging quickly while attack is held")
 	_check(await _wait_until(func() -> bool: return _charge_reached(2, log_start), 20), "Tackle boosts the held charge to level 2")
 	_player.release_attack()
 	_check(await _wait_health_at_most(before - 18 - 74), "boosted release deals level 2 Charged Slash (74)")
-	_check(await _wait_state(Player.State.FREE), "boosted slash recovers to FREE")
+	_check(await _wait_state(Player.State.FREE, 26), "boosted slash recovers to FREE quickly")
 	_check(_monster.health == before - 92, "Tackle combo deals exactly 92")
 
 
@@ -259,7 +272,7 @@ func _test_roll_cancel_and_distance() -> void:
 	_check(await _wait_health_at_most(before - 56), "level 1 Charged Slash deals 56")
 	_check(await _wait_state(Player.State.ATTACK, 10), "still recovering after charged hit")
 	_player.press_dodge()
-	_check(await _wait_state(Player.State.ROLL, 90), "buffered dodge cancels recovery into Roll")
+	_check(await _wait_state(Player.State.ROLL, 20), "buffered dodge cancels recovery into Roll quickly")
 	_check(_player.is_invulnerable(), "Roll is invulnerable from its first frame")
 	for i in 20:
 		await physics_frame
@@ -275,7 +288,7 @@ func _test_roll_cancel_and_distance() -> void:
 	_check(not _player.is_invulnerable(), "FREE is not invulnerable")
 	_player.press_dodge()
 	_check(await _wait_state(Player.State.ROLL, 10), "dodge from FREE starts Roll")
-	_check(await _wait_state(Player.State.FREE, 120), "free Roll recovers to FREE")
+	_check(await _wait_state(Player.State.FREE, 36), "free Roll recovers to FREE without a tail")
 	var travelled := Vector2(_player.global_position.x - start.x, _player.global_position.z - start.z).length()
 	_check(absf(travelled - 3.3) < 0.25, "Roll travels its designed 3.3m (got %.2f)" % travelled)
 
