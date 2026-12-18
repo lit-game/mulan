@@ -229,7 +229,7 @@ func _test_monster_dead_pose() -> void:
 
 func _test_player_health_and_death() -> void:
 	await _settle_at(2.0)
-	_player.health = 24
+	_player.health = Player.ENEMY_HIT_DAMAGE
 	_player.undead = false
 	_check(not _player.resolve_enemy_attack(_player.global_position + Vector3(0.0, 0.0, 1.0)), "enemy hit damages the hero")
 	_check(_player.health == 0, "hero health reaches zero")
@@ -248,6 +248,21 @@ func _test_player_health_and_death() -> void:
 	_check(not _hud._reborn_button.visible, "HUD hides the reborn button after rebirth")
 	if DisplayServer.get_name() != "headless":
 		_check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "reborn captures the mouse again")
+
+	_player.health = Player.ENEMY_HIT_DAMAGE
+	_player.press_attack()
+	_player.release_attack()
+	_check(await _wait_state(Player.State.ATTACK, 10), "hero can start an attack before dying")
+	_check(not _player.resolve_enemy_attack(_player.global_position + Vector3(0.0, 0.0, 1.0)), "enemy hit kills the hero during an attack")
+	_player.press_attack()
+	_player.press_slot(Hero.Slot.T)
+	_player.press_dodge()
+	_player.press_jump()
+	for i in 30:
+		await ctx._tree.physics_frame
+	_check(_player.is_dead(), "hero stays dead after being hit during an attack")
+	_check(_player.get_hero().active_move() == null, "death cancels the active hero move")
+	_player.reborn()
 
 	_player.health = Player.ENEMY_HIT_DAMAGE
 	_player.undead = false

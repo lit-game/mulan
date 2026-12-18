@@ -472,6 +472,8 @@ func resolve_enemy_attack(attack_center: Vector3) -> bool:
 func _enter_dead_state() -> void:
 	_hitstop_token += 1
 	Engine.time_scale = 1.0
+	if _hero != null:
+		_hero.on_player_died()
 	_roll = null
 	_roll_time = 0.0
 	_buffered_roll = false
@@ -510,7 +512,7 @@ func _physics_process(delta: float) -> void:
 		State.DEAD:
 			_set_horizontal(Vector3.ZERO)
 
-	if _hero != null:
+	if _state != State.DEAD and _hero != null:
 		_hero.tick(delta)
 
 	if _buffered_roll and _hero != null and _hero.can_start_buffered_roll():

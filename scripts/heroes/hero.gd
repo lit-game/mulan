@@ -80,6 +80,10 @@ func on_roll_finished() -> void:
 	pass
 
 
+func on_player_died() -> void:
+	pass
+
+
 ## Move definition shown by Player.active_skill() while in State.ATTACK.
 func active_move() -> Object:
 	return null

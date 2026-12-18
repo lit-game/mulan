@@ -100,6 +100,11 @@ func on_roll_finished() -> void:
 	pass
 
 
+func on_player_died() -> void:
+	_cancel_action_for_roll()
+	_attack_held = false
+
+
 func on_attack_pressed() -> void:
 	_attack_held = true
 	match player.get_state():

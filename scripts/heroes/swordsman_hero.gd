@@ -84,6 +84,11 @@ func on_roll_started() -> void:
 	player.push_charge_feedback(false, 0, 0.0, "")
 
 
+func on_player_died() -> void:
+	_reset_combat()
+	player.push_charge_feedback(false, 0, 0.0, "")
+
+
 func can_start_buffered_roll() -> bool:
 	match player.get_state():
 		Player.State.FREE, Player.State.CHARGING:
