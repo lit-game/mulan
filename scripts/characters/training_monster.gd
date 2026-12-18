@@ -25,6 +25,7 @@ const PAPER_COLOR := Color(0.95, 0.92, 0.85)
 const SEAL_COLOR := Color(0.78, 0.14, 0.10)
 
 @export var attacks_enabled := true
+@export var attack_frequency := 1.0
 
 var max_health := MAX_HEALTH
 var health := MAX_HEALTH
@@ -53,6 +54,7 @@ var _marker_ring_mat: StandardMaterial3D
 
 func _ready() -> void:
 	add_to_group(&"damageable")
+	_attack_clock = ATTACK_FIRST_DELAY / attack_frequency
 	_build_visuals()
 	_build_attack_marker()
 
@@ -77,7 +79,7 @@ func _physics_process(delta: float) -> void:
 			_attack_clock -= delta
 			if _attack_clock <= 0.0:
 				_attack_phase = AttackPhase.IDLE
-				_attack_clock = ATTACK_COOLDOWN
+				_attack_clock = ATTACK_COOLDOWN / attack_frequency
 
 
 func _process(delta: float) -> void:
@@ -143,12 +145,18 @@ func is_attacking() -> bool:
 	return _attack_phase != AttackPhase.IDLE
 
 
+func set_attack_frequency(value: float) -> void:
+	attack_frequency = clampf(value, 0.25, 4.0)
+	if _attack_phase == AttackPhase.IDLE and _alive:
+		_attack_clock = ATTACK_COOLDOWN / attack_frequency
+
+
 func _revive() -> void:
 	_alive = true
 	health = max_health
 	_flash = 0.6
 	_attack_phase = AttackPhase.IDLE
-	_attack_clock = ATTACK_COOLDOWN
+	_attack_clock = ATTACK_COOLDOWN / attack_frequency
 	_attack_glow = 0.0
 	if _marker != null:
 		_marker.visible = false

@@ -1,8 +1,8 @@
 class_name OrbitCamera
 extends Camera3D
 ## Third-person orbit camera following a target. Mouse orbits, wheel zooms,
-## Esc releases the cursor and a click captures it again. add_shake() drives
-## a decaying trauma shake for heavy hits.
+## and a click captures the cursor. Esc is handled by the pause menu.
+## add_shake() drives a decaying trauma shake for heavy hits.
 
 @export var target_path: NodePath
 @export var distance := 6.0
@@ -52,9 +52,6 @@ func _input(event: InputEvent) -> void:
 				_distance = maxf(min_distance, _distance - zoom_step)
 			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				_distance = minf(max_distance, _distance + zoom_step)
-	elif event.is_action_pressed(&"ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
-		get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:

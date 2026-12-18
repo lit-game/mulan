@@ -4,6 +4,7 @@ extends SceneTree
 const TestContext = preload("res://tests/test_context.gd")
 const DataTests = preload("res://tests/test_data.gd")
 const MulanTests = preload("res://tests/test_mulan.gd")
+const MenuTests = preload("res://tests/test_menu.gd")
 const SwordsmanTests = preload("res://tests/test_swordsman.gd")
 
 
@@ -17,6 +18,7 @@ func _run() -> void:
 
 	var main = await ctx._setup_main_scene()
 	await MulanTests.new(ctx).run()
+	await MenuTests.new(ctx).run()
 
 	ctx._check(ctx._player.switch_hero(&"swordsman"), "legacy gameplay tests switch to the swordsman hero")
 	ctx._connect_legacy_signals()
