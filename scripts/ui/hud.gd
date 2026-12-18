@@ -1,7 +1,7 @@
 class_name Hud
 extends Control
-## Minimal in-game HUD: target health, charge meter while charging, and the
-## control legend. Everything is drawn directly to keep the ink style crisp.
+## Minimal ink-style HUD: target health, hero identity and resources, skill
+## slots, stamina, charge meter, control hints and combat callouts.
 
 const INK := Color(0.11, 0.10, 0.09)
 const PAPER := Color(0.96, 0.93, 0.86)
@@ -11,17 +11,18 @@ const CALLBACK_GOLD := Color(0.94, 0.72, 0.20)
 const STAMINA_BLUE := Color(0.66, 0.86, 1.0)
 const STAMINA_TRACK := Color(0.20, 0.34, 0.48)
 
-var _hint_lines: Array[String] = []
+var _player: Player
+var _snapshot: Dictionary = {}
 var _target_name := ""
 var _hp := 0
 var _hp_max := 1
-var _charge_active := false
-var _charge_level := 0
-var _charge_progress := 0.0
-var _charge_title := ""
 var _stamina := 0.0
 var _stamina_max := 1.0
 var _stamina_flash := 0.0
+var _legacy_charge_active := false
+var _legacy_charge_level := 0
+var _legacy_charge_progress := 0.0
+var _legacy_charge_title := ""
 var _callout_text := ""
 var _callout_color := Color.WHITE
 var _callout_time := 0.0
@@ -30,74 +31,80 @@ var _callout_duration := 1.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var dodge_cost := int(Skills.get_def(Skills.ID_ROLL).stamina_cost)
-	_hint_lines = [
-		"WASD move  |  Mouse orbit  |  Wheel zoom  |  Esc free cursor",
-		"LMB: tap Overhead  |  hold Charged  |  recovery: Strong -> True",
-		"Space: Jump (double)  |  charging: Tackle  |  LSHIFT: Crouch",
-		"LCTRL / RMB: Dodge (%d stamina)  |  Roll through a hit: PERFECT DODGE" % dodge_cost,
-	]
 
 
 ## Wires HUD to gameplay signals; call once after both nodes are ready.
 func bind(player: Player, monster: TrainingMonster) -> void:
+	_player = player
 	player.charge_changed.connect(_on_charge_changed)
 	player.stamina_changed.connect(_on_stamina_changed)
 	player.dodge_denied.connect(_on_dodge_denied)
 	player.perfect_dodge.connect(_on_perfect_dodge)
 	player.hit_by_attack.connect(_on_hit_by_attack)
+	player.attack_deflected.connect(_on_attack_deflected)
+	player.attack_countered.connect(_on_attack_countered)
+	player.hero_changed.connect(_on_hero_changed)
 	monster.health_changed.connect(_on_health_changed)
 	_target_name = TrainingMonster.DISPLAY_NAME
 	_hp = monster.health
 	_hp_max = monster.max_health
 	_stamina = player.get_stamina()
 	_stamina_max = Skills.MAX_STAMINA
+	_snapshot = player.get_hero_snapshot()
 	queue_redraw()
 
 
 func _process(delta: float) -> void:
-	var needs_redraw := false
 	if _stamina_flash > 0.0:
 		_stamina_flash = maxf(0.0, _stamina_flash - delta)
-		needs_redraw = true
 	if _callout_time > 0.0:
 		_callout_time = maxf(0.0, _callout_time - delta)
-		needs_redraw = true
-	if needs_redraw:
-		queue_redraw()
+	if _player != null:
+		_snapshot = _player.get_hero_snapshot()
+	queue_redraw()
 
 
 func _on_health_changed(current: int, maximum: int) -> void:
 	_hp = current
 	_hp_max = maximum
-	queue_redraw()
 
 
 func _on_charge_changed(active: bool, level: int, progress: float, title: String) -> void:
-	_charge_active = active
-	_charge_level = level
-	_charge_progress = progress
-	_charge_title = title
-	queue_redraw()
+	_legacy_charge_active = active
+	_legacy_charge_level = level
+	_legacy_charge_progress = progress
+	_legacy_charge_title = title
 
 
 func _on_stamina_changed(current: float, maximum: float) -> void:
 	_stamina = current
 	_stamina_max = maximum
-	queue_redraw()
 
 
 func _on_dodge_denied() -> void:
 	_stamina_flash = 0.35
-	queue_redraw()
 
 
 func _on_perfect_dodge() -> void:
 	_show_callout("PERFECT DODGE", PERFECT_COLOR, 1.05)
 
 
+func _on_attack_deflected() -> void:
+	_show_callout("DEFLECT", CALLBACK_GOLD, 0.95)
+
+
+func _on_attack_countered() -> void:
+	_show_callout("COUNTER", CALLBACK_GOLD, 1.0)
+
+
 func _on_hit_by_attack() -> void:
 	_show_callout("HIT", TARGET_FILL, 0.75)
+
+
+func _on_hero_changed(_id: StringName) -> void:
+	if _player != null:
+		_snapshot = _player.get_hero_snapshot()
+		_legacy_charge_active = false
 
 
 func _show_callout(text: String, color: Color, duration: float) -> void:
@@ -105,7 +112,6 @@ func _show_callout(text: String, color: Color, duration: float) -> void:
 	_callout_color = color
 	_callout_time = duration
 	_callout_duration = duration
-	queue_redraw()
 
 
 func get_callout() -> String:
@@ -117,9 +123,10 @@ func _draw() -> void:
 	var w := size.x
 	var h := size.y
 	_draw_target(font, w)
+	_draw_hero_panel(font)
+	_draw_charge(font, w, h)
+	_draw_slots(font, w, h)
 	_draw_stamina(font, w, h)
-	if _charge_active:
-		_draw_charge(font, w, h)
 	_draw_hints(font, h)
 	if _callout_time > 0.0:
 		_draw_callout(font, w)
@@ -138,16 +145,155 @@ func _draw_target(font: Font, w: float) -> void:
 	)
 
 
+func _draw_hero_panel(font: Font) -> void:
+	if _snapshot.is_empty():
+		return
+	var x := 26.0
+	var y := 38.0
+	var accent: Color = _snapshot.get("accent", PERFECT_COLOR)
+	var hero_name := String(_snapshot.get("name", ""))
+	var form := String(_snapshot.get("form", ""))
+	var status := String(_snapshot.get("status", ""))
+
+	draw_rect(Rect2(x - 10.0, y - 25.0, 3.0, 24.0), accent, true)
+	draw_string(font, Vector2(x, y), hero_name, HORIZONTAL_ALIGNMENT_LEFT, 360.0, 21, accent)
+	y += 20.0
+	if not form.is_empty():
+		draw_string(font, Vector2(x, y), form, HORIZONTAL_ALIGNMENT_LEFT, 360.0, 11, Color(INK, 0.68))
+		y += 17.0
+	if not status.is_empty():
+		draw_string(font, Vector2(x, y), status, HORIZONTAL_ALIGNMENT_LEFT, 420.0, 11, Color(accent.r, accent.g, accent.b, 0.95))
+		y += 18.0
+	else:
+		y += 4.0
+
+	var bar_w := 252.0
+	var bars: Array = _snapshot.get("bars", [])
+	if bars.is_empty():
+		y += 4.0
+	for bar_variant in bars:
+		if not (bar_variant is Dictionary):
+			continue
+		var bar: Dictionary = bar_variant
+		var color: Color = bar.get("color", accent)
+		draw_string(font, Vector2(x, y + 8.0), String(bar.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, bar_w, 10, Color(INK, 0.62))
+		draw_string(font, Vector2(x, y + 8.0), String(bar.get("text", "")), HORIZONTAL_ALIGNMENT_RIGHT, bar_w, 10, Color(INK, 0.62))
+		var value := float(bar.get("value", 0.0))
+		var maximum := maxf(1.0, float(bar.get("max", 1.0)))
+		_draw_bar(Rect2(x, y + 15.0, bar_w, 8.0), value / maximum, color, PackedFloat32Array())
+		y += 40.0
+
+	var pips_variant: Variant = _snapshot.get("pips", {})
+	if pips_variant is Dictionary and not (pips_variant as Dictionary).is_empty():
+		var pips: Dictionary = pips_variant
+		var color: Color = pips.get("color", accent)
+		var filled := float(pips.get("filled", 0.0))
+		var maximum := int(pips.get("max", 0))
+		draw_string(font, Vector2(x, y + 8.0), String(pips.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, 260.0, 10, Color(INK, 0.62))
+		for i in maximum:
+			var center := Vector2(x + 13.0 + float(i) * 30.0, y + 26.0)
+			draw_circle(center, 11.0, Color(PAPER, 0.75))
+			var amount := clampf(filled - float(i), 0.0, 1.0)
+			if amount > 0.0:
+				draw_circle(center, 7.4 * sqrt(amount), color)
+				draw_circle(center - Vector2(2.0, 2.0), 2.2 * sqrt(amount), Color(PAPER, 0.35))
+			draw_arc(center, 10.5, 0.0, TAU, 28, Color(INK, 0.72), 1.5, true)
+
+
 func _draw_charge(font: Font, w: float, h: float) -> void:
-	var bar_w := 300.0
-	var bar_h := 9.0
+	var charge := _current_charge()
+	if charge.is_empty():
+		return
+	var bar_w := 320.0
+	var bar_h := 10.0
 	var x := (w - bar_w) * 0.5
-	var y := h - 116.0
-	var color := Skills.level_color(_charge_level)
-	var suffix := "MAX" if _charge_level >= Skills.MAX_CHARGE_LEVEL else "Lv %d" % _charge_level
-	var label := "%s   %s" % [_charge_title.to_upper(), suffix]
-	draw_string(font, Vector2(x, y - 12.0), label, HORIZONTAL_ALIGNMENT_CENTER, bar_w, 17, color)
-	_draw_bar(Rect2(x, y, bar_w, bar_h), _charge_progress, color, _charge_ticks())
+	var y := h - 176.0
+	var color: Color = charge.get("color", PERFECT_COLOR)
+	var label := String(charge.get("label", ""))
+	var level := int(charge.get("level", -1))
+	if level >= 0:
+		var suffix := "MAX" if level >= Skills.MAX_CHARGE_LEVEL else "Lv %d" % level
+		label = "%s   %s" % [label.to_upper(), suffix]
+	else:
+		label = label.to_upper()
+	draw_string(font, Vector2(x, y - 12.0), label, HORIZONTAL_ALIGNMENT_CENTER, bar_w, 16, color)
+	var ticks := PackedFloat32Array()
+	var tick_values: Variant = charge.get("ticks", [])
+	if tick_values is Array:
+		for tick in tick_values:
+			ticks.append(float(tick))
+	elif tick_values is PackedFloat32Array:
+		ticks = tick_values
+	_draw_bar(Rect2(x, y, bar_w, bar_h), float(charge.get("progress", 0.0)), color, ticks)
+
+
+func _current_charge() -> Dictionary:
+	var from_snapshot: Variant = _snapshot.get("charge", {})
+	if from_snapshot is Dictionary and bool((from_snapshot as Dictionary).get("active", false)):
+		return from_snapshot as Dictionary
+	if _legacy_charge_active:
+		return {
+			"active": true,
+			"label": _legacy_charge_title,
+			"progress": _legacy_charge_progress,
+			"color": Skills.level_color(_legacy_charge_level),
+			"level": _legacy_charge_level,
+			"ticks": _charge_ticks(),
+		}
+	return {}
+
+
+func _draw_slots(font: Font, w: float, h: float) -> void:
+	var slots_variant: Variant = _snapshot.get("slots", [])
+	if not (slots_variant is Array):
+		return
+	var slots: Array = slots_variant
+	if slots.is_empty():
+		return
+	var slot_w := 104.0
+	var slot_h := 54.0
+	var gap := 8.0
+	var total := float(slots.size()) * slot_w + float(slots.size() - 1) * gap
+	var x0 := (w - total) * 0.5
+	var y := h - 130.0
+	var accent: Color = _snapshot.get("accent", PERFECT_COLOR)
+	for i in slots.size():
+		if not (slots[i] is Dictionary):
+			continue
+		var slot: Dictionary = slots[i]
+		var x := x0 + float(i) * (slot_w + gap)
+		var state := String(slot.get("state", "ready"))
+		var state_color := accent
+		var border_color := Color(INK, 0.78)
+		match state:
+			"cooldown", "disabled":
+				state_color = Color(INK, 0.45)
+				border_color = Color(INK, 0.40)
+			"recast", "active", "charging":
+				state_color = accent
+				border_color = Color(accent.r, accent.g, accent.b, 0.95)
+		draw_rect(Rect2(x, y, slot_w, slot_h), Color(PAPER, 0.78 if state != "disabled" else 0.42), true)
+		draw_rect(Rect2(x, y, slot_w, slot_h), border_color, false, 2.0 if state in ["recast", "active", "charging"] else 1.2)
+
+		var key := String(slot.get("key", ""))
+		draw_string(font, Vector2(x + 8.0, y + 19.0), key, HORIZONTAL_ALIGNMENT_LEFT, 28.0, 16, state_color)
+		var detail := String(slot.get("detail", ""))
+		if not detail.is_empty():
+			draw_string(font, Vector2(x + 8.0, y + 19.0), detail, HORIZONTAL_ALIGNMENT_RIGHT, slot_w - 15.0, 8, Color(INK, 0.48))
+		var title := String(slot.get("name", ""))
+		draw_string(font, Vector2(x + 8.0, y + 35.0), title, HORIZONTAL_ALIGNMENT_LEFT, slot_w - 14.0, 10, Color(INK, 0.78 if state != "disabled" else 0.38))
+
+		var cooldown := float(slot.get("cooldown", 0.0))
+		var total_time := maxf(0.001, float(slot.get("total", 1.0)))
+		var state_text := state.to_upper()
+		if state == "disabled":
+			state_text = "NO RESOLVE"
+		elif cooldown > 0.01 and state != "recast" and state != "active" and state != "charging":
+			state_text = "%.1fs" % cooldown
+		draw_string(font, Vector2(x + 8.0, y + 48.0), state_text, HORIZONTAL_ALIGNMENT_LEFT, slot_w - 14.0, 8, state_color)
+		if cooldown > 0.01:
+			var ratio := clampf(cooldown / total_time, 0.0, 1.0)
+			draw_rect(Rect2(x + 1.0, y + slot_h - 4.0, (slot_w - 2.0) * ratio, 3.0), Color(INK, 0.58), true)
 
 
 func _draw_stamina(_font: Font, w: float, h: float) -> void:
@@ -175,6 +321,17 @@ func _draw_stamina_ring(w: float, h: float) -> void:
 		draw_arc(center, radius + thickness * 0.42, start, end, segments, glow, 1.8, true)
 		var marker := center + Vector2(cos(end), sin(end)) * radius
 		draw_circle(marker, thickness * 0.30, Color(1.0, 0.97, 0.88, 0.92))
+
+
+func _draw_hints(font: Font, h: float) -> void:
+	var hints: Variant = _snapshot.get("hints", [])
+	if not (hints is Array) or (hints as Array).is_empty():
+		return
+	var lines: Array = hints
+	var y := h - 108.0
+	for line_variant in lines:
+		draw_string(font, Vector2(24.0, y), String(line_variant), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13, Color(INK, 0.68))
+		y += 18.0
 
 
 func _charge_ticks() -> PackedFloat32Array:
@@ -216,10 +373,3 @@ func _draw_callout(font: Font, w: float) -> void:
 	for offset in offsets:
 		draw_string(font, Vector2(x, baseline) + offset, _callout_text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, outline)
 	draw_string(font, Vector2(x, baseline), _callout_text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, fill)
-
-
-func _draw_hints(font: Font, h: float) -> void:
-	var y := h - 92.0
-	for line in _hint_lines:
-		draw_string(font, Vector2(24.0, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, Color(INK, 0.68))
-		y += 20.0

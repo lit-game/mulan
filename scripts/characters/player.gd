@@ -1,16 +1,16 @@
 class_name Player
 extends CharacterBody3D
-## Great sword controller.
-##
-## Reads input, runs the charge / release / chain / tackle / roll state machine
-## and asks [Skills] for every move's numbers. Movement is camera-relative and
-## the character always faces its travel direction.
+## Playable host controller: movement, jumping, crouching, stamina, generic
+## buffered dodge roll and hero switching. Character combat lives in Hero kits.
 
 signal charge_changed(active: bool, level: int, progress: float, title: String)
 signal stamina_changed(current: float, maximum: float)
 signal dodge_denied
 signal perfect_dodge
 signal hit_by_attack
+signal attack_deflected
+signal attack_countered
+signal hero_changed(id: StringName)
 
 enum State { FREE, CHARGING, ATTACK, ROLL }
 
@@ -31,36 +31,27 @@ const ENEMY_KNOCKBACK := 8.0
 @export var start_facing := Vector3(0.0, 0.0, -1.0)
 @export var hitstop_enabled := true
 
-@onready var _rig: StickmanRig = get_node_or_null(^"Rig") as StickmanRig
+@onready var _rig_host: Node3D = get_node_or_null(^"Rig") as Node3D
 @onready var _collision: CollisionShape3D = get_node_or_null(^"CollisionShape3D") as CollisionShape3D
 
 var stamina := Skills.MAX_STAMINA
 var perfect_dodges := 0
 var hits_taken := 0
 
+var _hero: Hero
+var _heroes: Dictionary = {}
+var _rig: Node3D
 var _state := State.FREE
+var _state_time := 0.0
 var _facing := Vector3.FORWARD
 var _capsule: CapsuleShape3D
 var _stamina_regen_left := 0.0
 var _jumps_used := 0
 var _crouched := false
 
-# Active swing or roll (null while free or charging).
-var _attack: Skills.Def
-var _attack_time := 0.0
-var _attack_level := 0
-var _attack_hit_done := false
+var _roll: Skills.Def
+var _roll_time := 0.0
 var _roll_dir := Vector3.FORWARD
-
-# Held-charge context. Survives a tackle so the charge resumes afterwards.
-var _charge_skill: StringName = &""
-var _charge_time := 0.0
-var _charge_floor := 0
-var _charge_from_free := false
-var _charge_pending_release := false
-
-var _attack_held := false
-var _buffered_chain := false
 var _buffered_roll := false
 var _charge_feedback_active := false
 var _hitstop_token := 0
@@ -73,13 +64,22 @@ func _ready() -> void:
 	if _collision != null and _collision.shape is CapsuleShape3D:
 		_capsule = (_collision.shape as CapsuleShape3D).duplicate() as CapsuleShape3D
 		_collision.shape = _capsule
-	if _rig != null:
-		_rig.set_pose(&"idle")
+	if _rig_host == null:
+		_rig_host = Node3D.new()
+		_rig_host.name = "Rig"
+		add_child(_rig_host)
+	for child in _rig_host.get_children():
+		_rig_host.remove_child(child)
+		child.queue_free()
+	_hero = _ensure_hero(HeroRegistry.default_id())
+	_mount_rig()
 
 
 func _exit_tree() -> void:
 	_hitstop_token += 1
 	Engine.time_scale = 1.0
+	if _hero != null:
+		_hero.on_unequip()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -93,62 +93,185 @@ func _unhandled_input(event: InputEvent) -> void:
 		press_jump()
 	elif event.is_action_pressed(&"crouch"):
 		toggle_crouch()
+	elif event.is_action_pressed(&"skill_q"):
+		press_slot(Hero.Slot.Q)
+	elif event.is_action_released(&"skill_q"):
+		release_slot(Hero.Slot.Q)
+	elif event.is_action_pressed(&"skill_e"):
+		press_slot(Hero.Slot.E)
+	elif event.is_action_released(&"skill_e"):
+		release_slot(Hero.Slot.E)
+	elif event.is_action_pressed(&"skill_r"):
+		press_slot(Hero.Slot.R)
+	elif event.is_action_released(&"skill_r"):
+		release_slot(Hero.Slot.R)
+	elif event.is_action_pressed(&"skill_t"):
+		press_slot(Hero.Slot.T)
+	elif event.is_action_released(&"skill_t"):
+		release_slot(Hero.Slot.T)
+	elif event.is_action_pressed(&"hero_1"):
+		switch_to_index(0)
+	elif event.is_action_pressed(&"hero_2"):
+		switch_to_index(1)
+
+
+# --- Hero roster ------------------------------------------------------------
+
+func _ensure_hero(id: StringName) -> Hero:
+	if not _heroes.has(id):
+		_heroes[id] = HeroRegistry.create(id)
+	var hero := _heroes[id] as Hero
+	if hero != null:
+		hero.player = self
+	return hero
+
+
+func _mount_rig() -> void:
+	if _rig_host != null:
+		for child in _rig_host.get_children():
+			_rig_host.remove_child(child)
+			child.queue_free()
+	_rig = null
+	if _hero == null:
+		return
+	_rig = _hero.create_rig()
+	if _rig != null and _rig_host != null:
+		_rig.name = "HeroRig"
+		_rig_host.add_child(_rig)
+	_hero.on_equip(_rig)
+	_hero.update_rig()
+
+
+## Switches to a registered hero, cancelling transient actions but preserving
+## each hero's resources and cooldowns.
+func switch_hero(id: StringName) -> bool:
+	if not HeroRegistry.has(id):
+		return false
+	if _hero != null and _hero.hero_id() == id:
+		return false
+	if _hero != null:
+		_hero.on_unequip()
+	_cancel_combat_state()
+	_hero = _ensure_hero(id)
+	_mount_rig()
+	hero_changed.emit(id)
+	return true
+
+
+func switch_to_index(index: int) -> bool:
+	return switch_hero(HeroRegistry.id_for_index(index))
+
+
+func get_hero() -> Hero:
+	return _hero
+
+
+func get_hero_id() -> StringName:
+	return _hero.hero_id() if _hero != null else &""
+
+
+func get_hero_snapshot() -> Dictionary:
+	if _hero == null:
+		return {}
+	return _hero.snapshot()
+
+
+func _cancel_combat_state() -> void:
+	_hitstop_token += 1
+	Engine.time_scale = 1.0
+	_roll = null
+	_roll_time = 0.0
+	_buffered_roll = false
+	_emit_charge(false, 0, 0.0, "")
+	_set_state(State.FREE)
 
 
 # --- Public input API (also driven directly by tests) ----------------------
 
 func press_attack() -> void:
-	_attack_held = true
-	match _state:
-		State.FREE:
-			_begin_charge(Skills.ID_CHARGED, true)
-		State.ATTACK:
-			if _attack.can_chain() and _attack_time >= _attack.windup:
-				_buffered_chain = true
-				_buffered_roll = false
+	if _hero != null:
+		_hero.on_attack_pressed()
 
 
 func release_attack() -> void:
-	_attack_held = false
-	if _state == State.CHARGING and not _charge_pending_release:
-		_release_charge()
+	if _hero != null:
+		_hero.on_attack_released()
+
+
+func press_slot(slot: int) -> void:
+	if _hero != null:
+		_hero.on_slot_pressed(slot)
+
+
+func release_slot(slot: int) -> void:
+	if _hero != null:
+		_hero.on_slot_released(slot)
 
 
 func press_dodge() -> void:
 	match _state:
-		State.FREE:
-			_try_start_roll(_roll_direction())
-		State.CHARGING:
+		State.FREE, State.CHARGING:
 			_try_start_roll(_roll_direction())
 		State.ATTACK:
-			if _attack.roll_from >= 0.0:
-				if _has_stamina_for_dodge():
-					_buffered_roll = true
-					_buffered_chain = false
-				else:
-					dodge_denied.emit()
+			if _hero == null or not _hero.can_buffer_roll():
+				return
+			if _has_stamina_for_dodge():
+				_buffered_roll = true
+				_hero.on_roll_buffered()
+			else:
+				dodge_denied.emit()
 
 
-## Space jumps in FREE and becomes Tackle while charging.
+## Space jumps in FREE. Heroes may consume the press (e.g. Tackle).
 func press_jump() -> void:
-	match _state:
-		State.FREE:
-			_try_jump()
-		State.CHARGING:
-			_start_tackle()
+	if _hero != null and _hero.on_jump_pressed():
+		return
+	if _state == State.FREE:
+		_try_jump()
 
 
 func toggle_crouch() -> void:
 	if _state == State.FREE:
-		_set_crouched(not _crouched)
+		set_crouched(not _crouched)
+
+
+# --- Hero-facing host API ---------------------------------------------------
+
+func set_state(state: State) -> void:
+	_set_state(state)
+
+
+func _set_state(state: State) -> void:
+	if _state == state:
+		return
+	_state = state
+	_state_time = 0.0
+	if state != State.ATTACK:
+		_buffered_roll = false
+	if state != State.ROLL:
+		_roll = null
+		_roll_time = 0.0
 
 
 func get_state() -> State:
 	return _state
 
 
+func get_state_time() -> float:
+	return _state_time
+
+
 func is_crouched() -> bool:
 	return _crouched
+
+
+func set_crouched(value: bool) -> void:
+	if _crouched == value:
+		return
+	_crouched = value
+	if _capsule != null and _collision != null:
+		_capsule.height = CROUCH_HEIGHT if value else STAND_HEIGHT
+		_collision.position.y = _capsule.height * 0.5
 
 
 func get_stamina() -> float:
@@ -166,108 +289,195 @@ func set_facing(direction: Vector3) -> void:
 		_align_rotation()
 
 
-## Active swing or roll definition; null while free or charging.
-func active_skill() -> Skills.Def:
-	return _attack if _state == State.ATTACK or _state == State.ROLL else null
+## Active roll while rolling, otherwise the hero's active move object.
+func active_skill() -> Object:
+	if _state == State.ROLL:
+		return _roll
+	if _hero != null:
+		return _hero.active_move()
+	return null
 
 
 func is_invulnerable() -> bool:
-	return _state == State.ROLL and _attack != null and _attack.invulnerable_at(_attack_time)
+	if _state == State.ROLL and _roll != null:
+		return _roll.invulnerable_at(_roll_time)
+	if _hero != null and _state == State.ATTACK:
+		return _hero.is_action_invulnerable()
+	return false
 
 
-## Resolve an enemy hit that reaches the player. I-frames during a Roll negate
-## the hit and count it as a Perfect Dodge; otherwise the player is knocked back.
+func move_input() -> Vector3:
+	return _move_input()
+
+
+func aim_from_input() -> void:
+	_aim_from_input()
+
+
+func turn_toward(direction: Vector3, max_step: float) -> void:
+	_turn_toward(direction, max_step)
+
+
+func accelerate_horizontal(target: Vector3, delta: float) -> void:
+	_accelerate(target, delta)
+
+
+func set_horizontal_velocity(horizontal: Vector3) -> void:
+	_set_horizontal(horizontal)
+
+
+func lunge_velocity(distance: float, time: float, t: float, direction: Vector3) -> Vector3:
+	if time <= 0.0 or t >= time:
+		return Vector3.ZERO
+	var remaining := 1.0 - t / time
+	return direction * (distance * 2.0 * remaining / time)
+
+
+func collect_hits(hit_range: float, hit_arc: float) -> Array:
+	var hits: Array = []
+	for target in get_tree().get_nodes_in_group(&"damageable"):
+		if not target is Node3D or not target.has_method(&"take_damage"):
+			continue
+		if target.has_method(&"is_alive") and not target.is_alive():
+			continue
+		var to: Vector3 = target.global_position - global_position
+		to.y = 0.0
+		var dist := to.length()
+		var radius := 0.0
+		var prop: Variant = target.get(&"hit_radius")
+		if prop != null:
+			radius = float(prop)
+		if dist - radius > hit_range:
+			continue
+		if dist > radius + 0.05 and rad_to_deg(_facing.angle_to(to / dist)) > hit_arc * 0.5:
+			continue
+		hits.append(target)
+	return hits
+
+
+func hit_feedback(shake: float, hit_stop: float) -> void:
+	if shake > 0.0:
+		var camera := get_viewport().get_camera_3d()
+		if camera != null and camera.has_method(&"add_shake"):
+			camera.add_shake(shake)
+	if hitstop_enabled and hit_stop > 0.0:
+		_hit_stop(hit_stop)
+
+
+func push_charge_feedback(active: bool, level: int, progress: float, title: String) -> void:
+	_emit_charge(active, level, progress, title)
+
+
+## Resolve an enemy hit. Roll i-frames are a Perfect Dodge; hero defense
+## windows Deflect or Counter the hit; otherwise the player is knocked back
+## unless the active hero has super armor.
 func resolve_enemy_attack(attack_center: Vector3) -> bool:
-	if is_invulnerable():
+	if _state == State.ROLL and _roll != null and _roll.invulnerable_at(_roll_time):
 		perfect_dodges += 1
 		perfect_dodge.emit()
+		if _hero != null:
+			_hero.on_perfect_dodge(attack_center)
 		CombatFx.perfect_dodge(get_parent(), global_position)
-		if is_inside_tree():
-			var dodge_camera := get_viewport().get_camera_3d()
-			if dodge_camera != null and dodge_camera.has_method(&"add_shake"):
-				dodge_camera.add_shake(0.10)
+		_shake_camera(0.10)
+		return true
+
+	if _hero != null and _hero.is_action_invulnerable():
+		match _hero.defense_against(attack_center):
+			Hero.Defense.DEFLECT:
+				attack_deflected.emit()
+				_hero.on_deflect(attack_center)
+				CombatFx.perfect_dodge(get_parent(), global_position)
+				_shake_camera(0.10)
+				return true
+			Hero.Defense.COUNTER:
+				attack_countered.emit()
+				_hero.on_counter(attack_center)
+				CombatFx.hit_ring(get_parent(), global_position + Vector3(0.0, 1.1, 0.0), Color(0.94, 0.72, 0.20), 2)
+				_shake_camera(0.12)
+				return true
+			Hero.Defense.PERFECT_DODGE:
+				perfect_dodges += 1
+				perfect_dodge.emit()
+				_hero.on_perfect_dodge(attack_center)
+				return true
 		return true
 
 	hits_taken += 1
-	var away := global_position - attack_center
-	away.y = 0.0
-	if away.length_squared() < 0.0001:
-		away = -_facing
-	away = away.normalized()
-	velocity.x = away.x * ENEMY_KNOCKBACK
-	velocity.z = away.z * ENEMY_KNOCKBACK
+	if _hero != null:
+		_hero.on_hit_by_enemy(attack_center)
+	if _hero == null or not _hero.has_super_armor():
+		var away := global_position - attack_center
+		away.y = 0.0
+		if away.length_squared() < 0.0001:
+			away = -_facing
+		away = away.normalized()
+		velocity.x = away.x * ENEMY_KNOCKBACK
+		velocity.z = away.z * ENEMY_KNOCKBACK
 	hit_by_attack.emit()
-	if is_inside_tree():
-		var hit_camera := get_viewport().get_camera_3d()
-		if hit_camera != null and hit_camera.has_method(&"add_shake"):
-			hit_camera.add_shake(0.35)
+	_shake_camera(0.35)
 	return false
+
+
+func _shake_camera(amount: float) -> void:
+	if not is_inside_tree():
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera != null and camera.has_method(&"add_shake"):
+		camera.add_shake(amount)
 
 
 # --- Frame simulation -------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	_state_time += delta
 	match _state:
 		State.FREE:
 			_tick_free(delta)
 		State.CHARGING:
 			_tick_charging(delta)
 		State.ATTACK:
-			_tick_attack(delta)
+			pass
 		State.ROLL:
 			_tick_roll(delta)
+
+	if _hero != null:
+		_hero.tick(delta)
+
+	if _state == State.ATTACK and _buffered_roll and _hero != null and _hero.can_start_buffered_roll():
+		_buffered_roll = false
+		_try_start_roll(_roll_direction())
 
 	_apply_gravity(delta)
 	_tick_stamina(delta)
 	_align_rotation()
 	move_and_slide()
-	_update_rig()
+	if _hero != null:
+		_hero.update_rig()
 
 
-func _tick_free(delta: float) -> void:
+func _tick_free(_delta: float) -> void:
 	var dir := _move_input()
 	if dir != Vector3.ZERO:
-		_turn_toward(dir, TURN_SPEED * delta)
+		_turn_toward(dir, TURN_SPEED * _delta)
 	var speed := MOVE_SPEED * (CROUCH_SPEED_SCALE if _crouched else 1.0)
-	_accelerate(dir * speed, delta)
+	_accelerate(dir * speed, _delta)
 
 
 func _tick_charging(delta: float) -> void:
-	if _charge_pending_release:
-		_release_charge()
-		return
-	_charge_time += delta
 	var dir := _move_input()
 	if dir != Vector3.ZERO:
 		_turn_toward(dir, CHARGE_TURN_SPEED * delta)
 	_accelerate(dir * MOVE_SPEED * Skills.CHARGE_MOVE_SCALE, delta)
-	_emit_charge(true, _effective_level(), Skills.charge_progress(_charge_time), Skills.get_def(_charge_skill).display_name)
-
-
-func _tick_attack(delta: float) -> void:
-	_attack_time += delta
-	var def := _attack
-	if not _attack_hit_done and _attack_time >= def.windup:
-		_perform_hit(def)
-	if _buffered_chain and def.can_chain() and _attack_time >= def.chain_from:
-		_begin_charge(def.chain_to, false)
-		return
-	if _buffered_roll and def.can_roll_from(_attack_time):
-		_buffered_roll = false
-		if _try_start_roll(_roll_direction()):
-			return
-	if _attack_time >= def.duration:
-		_finish_attack()
-		return
-	_set_horizontal(_lunge_velocity(def, _attack_time, _facing))
 
 
 func _tick_roll(delta: float) -> void:
-	_attack_time += delta
-	if _attack_time >= _attack.duration:
-		_reset_to_free()
+	_roll_time += delta
+	if _roll == null or _roll_time >= _roll.duration:
+		if _hero != null:
+			_hero.on_roll_finished()
+		_set_state(State.FREE)
 		return
-	_set_horizontal(_lunge_velocity(_attack, _attack_time, _roll_dir))
+	_set_horizontal(_lunge_velocity_raw(_roll.lunge_distance, _roll.lunge_time, _roll_time, _roll_dir))
 
 
 func _apply_gravity(delta: float) -> void:
@@ -287,105 +497,9 @@ func _tick_stamina(delta: float) -> void:
 		stamina_changed.emit(stamina, Skills.MAX_STAMINA)
 
 
-# --- State transitions ------------------------------------------------------
-
-func _begin_charge(skill_id: StringName, from_free: bool, elapsed := 0.0, floor_level := 0) -> void:
-	_set_crouched(false)
-	_state = State.CHARGING
-	_attack = null
-	_attack_time = 0.0
-	_attack_hit_done = false
-	_charge_skill = skill_id
-	_charge_time = elapsed
-	_charge_floor = floor_level
-	_charge_from_free = from_free
-	_charge_pending_release = not _attack_held
-	_buffered_chain = false
-	_buffered_roll = false
-
-
-func _release_charge() -> void:
-	var skill_id := _charge_skill
-	var level := _effective_level()
-	var is_tap := _charge_from_free and _charge_time < Skills.TAP_TIME
-	_emit_charge(false, 0, 0.0, "")
-	_clear_charge()
-	_aim_from_input()
-	_start_attack(Skills.ID_OVERHEAD if is_tap else skill_id, 0 if is_tap else level)
-
-
-func _start_attack(skill_id: StringName, level: int) -> void:
-	_set_crouched(false)
-	_attack = Skills.get_def(skill_id)
-	_attack_time = 0.0
-	_attack_level = level
-	_attack_hit_done = false
-	_buffered_chain = false
-	_buffered_roll = false
-	_state = State.ATTACK
-
-
-func _start_tackle() -> void:
-	var current := _effective_level()
-	_charge_floor = clampi(current + 1, 0, Skills.MAX_CHARGE_LEVEL)
-	_charge_from_free = false
-	_emit_charge(false, 0, 0.0, "")
-	_aim_from_input()
-	_start_attack(Skills.ID_TACKLE, 0)
-
-
-func _start_roll(direction: Vector3) -> void:
-	_set_crouched(false)
-	_emit_charge(false, 0, 0.0, "")
-	_clear_charge()
-	_roll_dir = direction.normalized()
-	_facing = _roll_dir
-	_attack = Skills.get_def(Skills.ID_ROLL)
-	_attack_time = 0.0
-	_attack_level = 0
-	_attack_hit_done = true
-	_buffered_chain = false
-	_buffered_roll = false
-	_state = State.ROLL
-
-
-func _finish_attack() -> void:
-	if _attack.id == Skills.ID_TACKLE and _charge_skill != &"":
-		_attack = null
-		_attack_time = 0.0
-		_attack_hit_done = false
-		_state = State.CHARGING
-		_charge_pending_release = not _attack_held
-		return
-	_reset_to_free()
-
-
-func _reset_to_free() -> void:
-	_state = State.FREE
-	_attack = null
-	_attack_time = 0.0
-	_attack_hit_done = false
-	_buffered_chain = false
-	_buffered_roll = false
-	_emit_charge(false, 0, 0.0, "")
-	_clear_charge()
-
-
-func _clear_charge() -> void:
-	_charge_skill = &""
-	_charge_time = 0.0
-	_charge_floor = 0
-	_charge_from_free = false
-	_charge_pending_release = false
-
-
-func _effective_level() -> int:
-	return Skills.effective_level(Skills.charge_level(_charge_time), _charge_floor)
-
-
 func _try_jump() -> void:
 	if is_on_floor():
-		_set_crouched(false)
+		set_crouched(false)
 		_jumps_used = 1
 		velocity.y = JUMP_SPEED
 	elif _jumps_used < MAX_JUMPS:
@@ -409,13 +523,17 @@ func _try_start_roll(direction: Vector3) -> bool:
 	return true
 
 
-func _set_crouched(value: bool) -> void:
-	if _crouched == value:
-		return
-	_crouched = value
-	if _capsule != null and _collision != null:
-		_capsule.height = CROUCH_HEIGHT if value else STAND_HEIGHT
-		_collision.position.y = _capsule.height * 0.5
+func _start_roll(direction: Vector3) -> void:
+	set_crouched(false)
+	_emit_charge(false, 0, 0.0, "")
+	_buffered_roll = false
+	_roll_dir = direction.normalized()
+	_facing = _roll_dir
+	_roll = Skills.get_def(Skills.ID_ROLL)
+	_roll_time = 0.0
+	_set_state(State.ROLL)
+	if _hero != null:
+		_hero.on_roll_started()
 
 
 # --- Movement helpers -------------------------------------------------------
@@ -467,71 +585,12 @@ func _set_horizontal(horizontal: Vector3) -> void:
 	velocity.z = horizontal.z
 
 
-## Velocity that integrates an ease-out lunge of def.lunge_distance over
-## def.lunge_time, so the total travelled distance matches the skill data.
-func _lunge_velocity(def: Skills.Def, t: float, dir: Vector3) -> Vector3:
-	if def.lunge_time <= 0.0 or t >= def.lunge_time:
+## Velocity integrating an ease-out lunge of [param distance] over [param time].
+func _lunge_velocity_raw(distance: float, time: float, t: float, dir: Vector3) -> Vector3:
+	if time <= 0.0 or t >= time:
 		return Vector3.ZERO
-	var remaining := 1.0 - t / def.lunge_time
-	return dir * (def.lunge_distance * 2.0 * remaining / def.lunge_time)
-
-
-# --- Hit resolution and feedback -------------------------------------------
-
-func _perform_hit(def: Skills.Def) -> void:
-	_attack_hit_done = true
-	var level := _attack_level if def.kind == Skills.Kind.ATTACK else 0
-	var color := Skills.level_color(level)
-
-	if def.kind == Skills.Kind.ATTACK:
-		CombatFx.slash_arc(get_parent(), global_position, _facing, def.hit_range * 0.86, def.hit_arc, color, level)
-
-	var landed := false
-	for target in _find_hits(def):
-		var hit_pos: Vector3 = target.global_position + Vector3(0.0, 1.1, 0.0)
-		target.take_damage(def.damage_at(level), hit_pos, level)
-		CombatFx.hit_ring(get_parent(), hit_pos, color, level)
-		landed = true
-
-	if landed:
-		_on_hit_feedback(def, level)
-
-
-func _find_hits(def: Skills.Def) -> Array:
-	var hits: Array = []
-	for target in get_tree().get_nodes_in_group(&"damageable"):
-		if not target is Node3D or not target.has_method(&"take_damage"):
-			continue
-		var to: Vector3 = target.global_position - global_position
-		to.y = 0.0
-		var dist := to.length()
-		var radius := 0.0
-		var prop: Variant = target.get(&"hit_radius")
-		if prop != null:
-			radius = float(prop)
-		if dist - radius > def.hit_range:
-			continue
-		if dist > radius + 0.05 and rad_to_deg(_facing.angle_to(to / dist)) > def.hit_arc * 0.5:
-			continue
-		hits.append(target)
-	return hits
-
-
-func _on_hit_feedback(def: Skills.Def, level: int) -> void:
-	var camera := get_viewport().get_camera_3d()
-	if camera != null and camera.has_method(&"add_shake"):
-		camera.add_shake(def.shake * (1.0 + 0.15 * level))
-	if hitstop_enabled and def.hit_stop > 0.0:
-		_hit_stop(def.hit_stop + 0.015 * level)
-
-
-func _hit_stop(duration: float) -> void:
-	_hitstop_token += 1
-	var token := _hitstop_token
-	Engine.time_scale = 0.08
-	await get_tree().create_timer(duration, true, false, true).timeout
-	if token == _hitstop_token:
-		Engine.time_scale = 1.0
+	var remaining := 1.0 - t / time
+	return dir * (distance * 2.0 * remaining / time)
 
 
 # --- Presentation -----------------------------------------------------------
@@ -543,31 +602,10 @@ func _emit_charge(active: bool, level: int, progress: float, title: String) -> v
 	charge_changed.emit(active, level, progress, title)
 
 
-func _update_rig() -> void:
-	if _rig == null:
-		return
-	match _state:
-		State.FREE:
-			_rig.set_charge(-1, 0.0)
-			_rig.set_roll_angle(0.0)
-			if not is_on_floor():
-				_rig.set_pose(&"jump_rise" if velocity.y > 0.0 else &"jump_fall")
-				return
-			var moving := Vector2(velocity.x, velocity.z).length() > RUN_ANIM_THRESHOLD
-			if _crouched:
-				_rig.set_pose(&"crouch_run" if moving else &"crouch_idle")
-			else:
-				_rig.set_pose(&"run" if moving else &"idle")
-		State.CHARGING:
-			_rig.set_roll_angle(0.0)
-			_rig.set_charge(_effective_level(), Skills.charge_progress(_charge_time))
-			_rig.set_pose(Skills.get_def(_charge_skill).pose(0.0))
-		State.ATTACK:
-			_rig.set_charge(-1, 0.0)
-			_rig.set_roll_angle(0.0)
-			_rig.set_pose(_attack.pose(_attack_time))
-		State.ROLL:
-			_rig.set_charge(-1, 0.0)
-			_rig.set_pose(_attack.pose(0.0))
-			var u := clampf(_attack_time / _attack.lunge_time, 0.0, 1.0)
-			_rig.set_roll_angle(-TAU * smoothstep(0.0, 1.0, u))
+func _hit_stop(duration: float) -> void:
+	_hitstop_token += 1
+	var token := _hitstop_token
+	Engine.time_scale = 0.08
+	await get_tree().create_timer(duration, true, false, true).timeout
+	if token == _hitstop_token:
+		Engine.time_scale = 1.0

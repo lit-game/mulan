@@ -1,0 +1,1016 @@
+class_name MulanHero
+extends Hero
+## Hua Mulan: dual-blade / heavy-sword form-switching hero.
+##
+## Resources: Swift Blade Will (0..1000) and Cangpo petals (0..4).
+## All move numbers live in MulanMoves. Skills execute as short atomic actions
+## that can be dodge-cancelled once their roll_from window opens.
+
+const GOLD := Color(0.88, 0.62, 0.14)
+const PETAL_RED := Color(0.80, 0.16, 0.12)
+const STEEL := Color(0.78, 0.82, 0.86)
+const ULTIMATE_GOLD := Color(0.94, 0.72, 0.20)
+
+var form: int = MulanMoves.Form.LIGHT
+var resolve := 0.0
+var petals := 0.0
+var perfect_counter_ready := false
+var free_pursuit_ready := false
+
+var _now := 0.0
+var _action: MulanMoves.Def = null
+var _action_time := 0.0
+var _action_hit_index := 0
+var _action_spawned := false
+var _action_dir := Vector3.FORWARD
+
+var _attack_held := false
+var _pending_attack := false
+var _pending_hold := 0.0
+var _buffered_attack := false
+var _chain_buffer_hold := 0.0
+var _buffered_slot := -1
+
+var _cooldowns: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _light_q_recast_left := 0.0
+var _heavy_q_pressing := false
+var _heavy_q_hold := 0.0
+var _heavy_q_consumed := false
+var _queued_pursuit := false
+var _pending_impacts: Array[Dictionary] = []
+
+var _sword_active := false
+var _sword_attached := false
+var _sword_landed := false
+var _sword_target: Node3D
+var _sword_pos := Vector3.ZERO
+var _sword_dir := Vector3.FORWARD
+var _sword_travel_left := 0.0
+var _sword_life := 0.0
+var _sword_tick_left := 0.0
+var _sword_angle := 0.0
+var _sword_node: Node3D
+
+
+func hero_id() -> StringName:
+	return &"mulan"
+
+
+func display_name() -> String:
+	return "HUA MULAN"
+
+
+func accent_color() -> Color:
+	return GOLD
+
+
+func create_rig() -> Node3D:
+	return MulanRig.new()
+
+
+func on_equip(rig: Node3D) -> void:
+	_rig = rig
+	_reset_transient()
+	if _rig != null and _rig.has_method(&"set_form"):
+		_rig.set_form(_form_rig_name())
+
+
+func on_unequip() -> void:
+	_flush_impacts()
+	_reset_transient()
+	_clear_sword(true)
+	_rig = null
+
+
+func on_roll_buffered() -> void:
+	_buffered_attack = false
+	_buffered_slot = -1
+
+
+func on_roll_started() -> void:
+	_cancel_action_for_roll()
+
+
+func on_roll_finished() -> void:
+	pass
+
+
+func on_attack_pressed() -> void:
+	_attack_held = true
+	match player.get_state():
+		Player.State.FREE:
+			if perfect_counter_ready:
+				perfect_counter_ready = false
+				_start_action(MulanMoves.get_def(MulanMoves.ID_LCOUNTER if form == MulanMoves.Form.LIGHT else MulanMoves.ID_HCOUNTER))
+			else:
+				_pending_attack = true
+				_pending_hold = 0.0
+				_buffered_attack = false
+				player.set_crouched(false)
+				player.set_state(Player.State.CHARGING)
+		Player.State.ATTACK:
+			if _action == null:
+				return
+			if _action.chain_to != &"" and _action_time >= _action.windup:
+				_buffered_attack = true
+				_chain_buffer_hold = 0.0
+			elif _action.id == MulanMoves.ID_LQ1:
+				_buffered_slot = Slot.Q
+			elif _action.id == MulanMoves.ID_LETHROW:
+				_buffered_slot = Slot.E
+
+
+func on_attack_released() -> void:
+	_attack_held = false
+	if _pending_attack:
+		_pending_attack = false
+		_pending_hold = 0.0
+		_start_basic_stage(0)
+
+
+func on_slot_pressed(slot: int) -> void:
+	match slot:
+		Slot.Q:
+			_press_q()
+		Slot.E:
+			_press_e()
+		Slot.R:
+			_press_r()
+		Slot.T:
+			_press_t()
+
+
+func on_slot_released(slot: int) -> void:
+	if slot == Slot.Q:
+		_heavy_q_pressing = false
+		_heavy_q_hold = 0.0
+		_heavy_q_consumed = false
+
+
+func active_move() -> Object:
+	return _action
+
+
+func can_start_buffered_roll() -> bool:
+	match player.get_state():
+		Player.State.FREE, Player.State.CHARGING:
+			return true
+		Player.State.ATTACK:
+			return _action != null and _action.can_roll_from(_action_time)
+	return false
+
+
+func can_buffer_roll() -> bool:
+	match player.get_state():
+		Player.State.FREE, Player.State.CHARGING:
+			return true
+		Player.State.ATTACK:
+			return _action != null and _action.roll_from >= 0.0
+	return false
+
+
+func is_action_invulnerable() -> bool:
+	if _action == null:
+		return false
+	return _action.invulnerable_at(_action_time) or _action.defense_at(_action_time) != Defense.NONE
+
+
+func defense_against(_center: Vector3) -> int:
+	if _action == null:
+		return Defense.NONE
+	return _action.defense_at(_action_time)
+
+
+func on_perfect_dodge(_center: Vector3) -> void:
+	perfect_counter_ready = true
+
+
+func on_deflect(_center: Vector3) -> void:
+	if _action != null and _action.id == MulanMoves.ID_HQ_RUSH:
+		_add_petals(MulanMoves.PETALS_ON_DEFLECT)
+		_cooldowns[Slot.Q] = 0.0
+		_heavy_q_pressing = false
+		_heavy_q_hold = 0.0
+		_heavy_q_consumed = false
+		_queued_pursuit = false
+		_start_pursuit()
+
+
+func on_counter(_center: Vector3) -> void:
+	pass
+
+
+func on_hit_by_enemy(_center: Vector3) -> void:
+	pass
+
+
+func get_damage_reduction() -> float:
+	if _action == null:
+		return 0.0
+	return _action.reduction_at(_action_time)
+
+
+func has_super_armor() -> bool:
+	return _action != null and _action.super_armor
+
+
+# --- Form / resource helpers ------------------------------------------------
+
+func get_form() -> int:
+	return form
+
+
+func get_form_name() -> StringName:
+	return &"heavy" if form == MulanMoves.Form.HEAVY else &"light"
+
+
+func get_resolve() -> float:
+	return resolve
+
+
+func get_petals() -> float:
+	return petals
+
+
+func get_cooldown(slot: int) -> float:
+	return _cooldowns[slot]
+
+
+func is_recast_ready(slot: int) -> bool:
+	match slot:
+		Slot.Q:
+			return form == MulanMoves.Form.LIGHT and _light_q_recast_left > 0.0
+		Slot.E:
+			return form == MulanMoves.Form.LIGHT and _sword_active
+	return false
+
+
+func _add_resolve(amount: float) -> void:
+	resolve = clampf(resolve + amount, 0.0, MulanMoves.MAX_RESOLVE)
+
+
+func _add_petals(amount: float) -> void:
+	petals = clampf(petals + amount, 0.0, MulanMoves.MAX_PETALS)
+
+
+func _spend_petals_for_pursuit() -> int:
+	var whole := int(floor(petals + 0.0001))
+	petals = maxf(0.0, petals - float(whole))
+	return whole
+
+
+# --- Frame tick -------------------------------------------------------------
+
+func tick(delta: float) -> void:
+	_now += delta
+	for i in _cooldowns.size():
+		if _cooldowns[i] > 0.0:
+			_cooldowns[i] = maxf(0.0, _cooldowns[i] - delta)
+	if _light_q_recast_left > 0.0:
+		_light_q_recast_left = maxf(0.0, _light_q_recast_left - delta)
+
+	_tick_sword(delta)
+	_tick_impacts()
+
+	# Heavy Cangpo hold charge continues while Q is held, even through the
+	# rush/slash animation and brief free frames between them.
+	if _heavy_q_pressing and form == MulanMoves.Form.HEAVY:
+		_heavy_q_hold += delta
+		if not _heavy_q_consumed and _heavy_q_hold >= MulanMoves.HEAVY_OBSERVE_Q_FULL:
+			_heavy_q_consumed = true
+			_heavy_q_hold = 0.0
+			_queued_pursuit = true
+
+	if player.get_state() == Player.State.ROLL:
+		return
+
+	if _pending_attack:
+		_pending_hold += delta
+		if _pending_hold >= MulanMoves.CHARGE_HOLD:
+			_pending_attack = false
+			_pending_hold = 0.0
+			_start_charged_basic()
+
+	if _queued_pursuit and (_action == null or _action.id == MulanMoves.ID_HQ_RUSH):
+		_queued_pursuit = false
+		_start_pursuit()
+		return
+
+	if _action != null:
+		_tick_action(delta)
+
+
+func _tick_action(delta: float) -> void:
+	var def := _action
+	_action_time += delta
+
+	if def.spawn_at >= 0.0 and not _action_spawned and _action_time >= def.spawn_at:
+		_action_spawned = true
+		_throw_light_sword()
+
+	if def.hover_from >= 0.0 and _action_time >= def.hover_from and _action_time <= def.hover_to:
+		player.velocity.y = maxf(player.velocity.y, def.hover_min_vy)
+
+	if def.lunge_distance > 0.0 and def.lunge_time > 0.0:
+		player.set_horizontal_velocity(player.lunge_velocity(def.lunge_distance, def.lunge_time, _action_time, _action_dir))
+
+	while _action_hit_index < def.hit_times.size() and _action_time >= float(def.hit_times[_action_hit_index]):
+		_perform_action_hit(def, _action_hit_index)
+		_action_hit_index += 1
+
+	if def.id == MulanMoves.ID_HQ_RUSH and _action_time >= def.duration:
+		_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_SLASH))
+		return
+
+	if _buffered_attack and def.chain_to != &"":
+		if _attack_held:
+			_chain_buffer_hold += delta
+		if _action_time >= def.chain_from:
+			var use_charged := _attack_held and _chain_buffer_hold >= MulanMoves.CHARGE_HOLD
+			_buffered_attack = false
+			if use_charged:
+				_start_charged_basic()
+			else:
+				_start_action(MulanMoves.get_def(def.chain_to))
+			return
+
+	if _action_time >= def.duration:
+		_finish_action()
+
+
+# --- Action lifecycle -------------------------------------------------------
+
+func _start_action(def: MulanMoves.Def) -> void:
+	_action = def
+	_action_time = 0.0
+	_action_hit_index = 0
+	_action_spawned = false
+	_action_dir = player.get_facing()
+	_pending_attack = false
+	_pending_hold = 0.0
+	_buffered_attack = false
+	_chain_buffer_hold = 0.0
+	player.set_crouched(false)
+	if def.lunge_distance <= 0.0:
+		player.set_horizontal_velocity(Vector3.ZERO)
+	if def.vertical_impulse > 0.0:
+		player.velocity.y = maxf(player.velocity.y, def.vertical_impulse)
+	player.set_state(Player.State.ATTACK)
+
+
+func _start_basic_stage(index: int) -> void:
+	var chain := MulanMoves.basic_chain(form)
+	if chain.is_empty():
+		player.set_state(Player.State.FREE)
+		return
+	_start_action(MulanMoves.get_def(chain[clampi(index, 0, chain.size() - 1)]))
+
+
+func _start_charged_basic() -> void:
+	if perfect_counter_ready:
+		perfect_counter_ready = false
+		_start_action(MulanMoves.get_def(MulanMoves.ID_LCOUNTER if form == MulanMoves.Form.LIGHT else MulanMoves.ID_HCOUNTER))
+		return
+	_start_action(MulanMoves.get_def(MulanMoves.ID_LCHARGED if form == MulanMoves.Form.LIGHT else MulanMoves.ID_HCHARGED))
+
+
+func _finish_action() -> void:
+	var finished := _action
+	_action = null
+	_action_time = 0.0
+	_action_hit_index = 0
+	_action_spawned = false
+
+	match finished.id:
+		MulanMoves.ID_LQ1:
+			if _buffered_slot == Slot.Q:
+				_buffered_slot = -1
+				_start_action(MulanMoves.get_def(MulanMoves.ID_LQ2))
+				return
+			_light_q_recast_left = MulanMoves.LIGHT_Q_RECAST_WINDOW
+		MulanMoves.ID_LQ2:
+			_light_q_recast_left = 0.0
+		MulanMoves.ID_LETHROW:
+			if _buffered_slot == Slot.E and _sword_active:
+				_buffered_slot = -1
+				_start_e_recast()
+				return
+		MulanMoves.ID_T_GUARDIAN:
+			_add_resolve(MulanMoves.RESOLVE_ON_LIGHT_T)
+			free_pursuit_ready = true
+		MulanMoves.ID_HQ_SLASH:
+			pass
+
+	if _buffered_slot != -1:
+		var slot := _buffered_slot
+		_buffered_slot = -1
+		if slot == Slot.E and _sword_active:
+			_start_e_recast()
+			return
+
+	if _queued_pursuit:
+		_queued_pursuit = false
+		_start_pursuit()
+		return
+
+	player.set_state(Player.State.FREE)
+
+
+func _cancel_action_for_roll() -> void:
+	_action = null
+	_action_time = 0.0
+	_action_hit_index = 0
+	_action_spawned = false
+	_pending_attack = false
+	_pending_hold = 0.0
+	_buffered_attack = false
+	_chain_buffer_hold = 0.0
+	_buffered_slot = -1
+	_light_q_recast_left = 0.0
+	_heavy_q_pressing = false
+	_heavy_q_hold = 0.0
+	_heavy_q_consumed = false
+	_queued_pursuit = false
+
+
+func _reset_transient() -> void:
+	_cancel_action_for_roll()
+	_attack_held = false
+
+
+# --- Input: Q / E / R / T ---------------------------------------------------
+
+func _press_q() -> void:
+	if form == MulanMoves.Form.LIGHT:
+		match player.get_state():
+			Player.State.FREE:
+				if _light_q_recast_left > 0.0:
+					_light_q_recast_left = 0.0
+					_start_action(MulanMoves.get_def(MulanMoves.ID_LQ2))
+				elif _cooldowns[Slot.Q] <= 0.0:
+					_cooldowns[Slot.Q] = MulanMoves.LIGHT_Q_COOLDOWN
+					_light_q_recast_left = 0.0
+					_start_action(MulanMoves.get_def(MulanMoves.ID_LQ1))
+			Player.State.ATTACK:
+				if _action != null and _action.id == MulanMoves.ID_LQ1:
+					_buffered_slot = Slot.Q
+	else:
+		_heavy_q_pressing = false
+		_heavy_q_hold = 0.0
+		_heavy_q_consumed = false
+		if player.get_state() != Player.State.FREE:
+			return
+		if _cooldowns[Slot.Q] > 0.0:
+			return
+		_heavy_q_pressing = true
+		if free_pursuit_ready:
+			free_pursuit_ready = false
+			_heavy_q_pressing = false
+			_heavy_q_hold = 0.0
+			_heavy_q_consumed = false
+			_start_pursuit()
+			return
+		_cooldowns[Slot.Q] = MulanMoves.HEAVY_Q_COOLDOWN
+		_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_RUSH))
+
+
+func _press_e() -> void:
+	if form == MulanMoves.Form.LIGHT:
+		match player.get_state():
+			Player.State.FREE:
+				if _sword_active:
+					_start_e_recast()
+				elif _cooldowns[Slot.E] <= 0.0:
+					_start_action(MulanMoves.get_def(MulanMoves.ID_LETHROW))
+			Player.State.ATTACK:
+				if _action != null and _action.id == MulanMoves.ID_LETHROW:
+					_buffered_slot = Slot.E
+	else:
+		if player.get_state() != Player.State.FREE:
+			return
+		if _cooldowns[Slot.E] > 0.0:
+			return
+		var slashes := mini(4, int(floor((resolve + 0.0001) / MulanMoves.RESOLVE_PER_HEAVY_E_SLASH)))
+		if slashes <= 0:
+			return
+		resolve = maxf(0.0, resolve - float(slashes) * MulanMoves.RESOLVE_PER_HEAVY_E_SLASH)
+		var def := MulanMoves.get_def(MulanMoves.ID_HE_RAPID).copy()
+		var times: Array = []
+		for i in slashes:
+			times.append(0.14 + float(i) * 0.16)
+		def.hit_times = times
+		def.duration = 0.14 + float(slashes - 1) * 0.16 + 0.18
+		def.roll_from = float(times[times.size() - 1]) + 0.08
+		def.reduction_to = float(times[times.size() - 1]) + 0.08
+		_cooldowns[Slot.E] = MulanMoves.HEAVY_E_COOLDOWN
+		_start_action(def)
+
+
+func _press_r() -> void:
+	if player.get_state() != Player.State.FREE:
+		return
+	if _cooldowns[Slot.R] > 0.0:
+		return
+	if form == MulanMoves.Form.LIGHT:
+		form = MulanMoves.Form.HEAVY
+		_on_form_changed()
+		_cooldowns[Slot.R] = MulanMoves.LIGHT_R_COOLDOWN
+		_start_action(MulanMoves.get_def(MulanMoves.ID_LR_SWITCH))
+	else:
+		form = MulanMoves.Form.LIGHT
+		_on_form_changed()
+		_add_resolve(MulanMoves.RESOLVE_ON_HEAVY_R)
+		_cooldowns[Slot.R] = MulanMoves.HEAVY_R_COOLDOWN
+		_start_action(MulanMoves.get_def(MulanMoves.ID_HR_SWITCH))
+
+
+func _press_t() -> void:
+	if player.get_state() != Player.State.FREE:
+		return
+	if _cooldowns[Slot.T] > 0.0:
+		return
+	_cooldowns[Slot.T] = MulanMoves.T_COOLDOWN
+	_start_action(MulanMoves.get_def(MulanMoves.ID_T_GUARDIAN))
+
+
+func _on_form_changed() -> void:
+	if _rig != null and _rig.has_method(&"set_form"):
+		_rig.set_form(_form_rig_name())
+	if form == MulanMoves.Form.HEAVY:
+		_light_q_recast_left = 0.0
+		_buffered_slot = -1
+		if _sword_active:
+			_clear_sword(true)
+	else:
+		_heavy_q_pressing = false
+		_heavy_q_hold = 0.0
+		_heavy_q_consumed = false
+		_queued_pursuit = false
+
+
+# --- Hit resolution / FX ----------------------------------------------------
+
+func _perform_action_hit(def: MulanMoves.Def, _index: int) -> void:
+	var color := _damage_color(def.damage_type)
+	var emphasis := _emphasis(def.damage_type)
+	if def.damage > 0 and def.hit_range > 0.0:
+		CombatFx.slash_arc(
+			player.get_parent(), player.global_position, _action_dir,
+			def.hit_range * 0.86, def.hit_arc, color, emphasis
+		)
+
+	if def.petals_per_hit > 0.0:
+		_add_petals(def.petals_per_hit)
+
+	if def.damage <= 0:
+		return
+
+	var landed := false
+	var targets := player.collect_hits(def.hit_range, def.hit_arc)
+	for target in targets:
+		var hit_pos: Vector3 = target.global_position + Vector3(0.0, 1.1, 0.0)
+		target.take_damage(def.damage, hit_pos, emphasis)
+		CombatFx.hit_ring(player.get_parent(), hit_pos, color, emphasis)
+		landed = true
+
+	if landed:
+		if def.resolve_gain > 0:
+			_add_resolve(float(def.resolve_gain) * float(targets.size()))
+		player.hit_feedback(def.shake, def.hit_stop)
+
+
+func _apply_direct_damage(target: Node3D, amount: int, damage_type: int, hit_pos: Vector3, add_resolve_gain: bool) -> void:
+	if target == null or not is_instance_valid(target) or not target.has_method(&"take_damage"):
+		return
+	if target.has_method(&"is_alive") and not target.is_alive():
+		return
+	var emphasis := _emphasis(damage_type)
+	var color := _damage_color(damage_type)
+	target.take_damage(amount, hit_pos, emphasis)
+	CombatFx.hit_ring(player.get_parent(), hit_pos, color, emphasis)
+	if add_resolve_gain:
+		_add_resolve(MulanMoves.RESOLVE_ON_SKILL_HIT)
+
+
+func _damage_color(damage_type: int) -> Color:
+	match damage_type:
+		MulanMoves.DamageType.FLOW:
+			return GOLD
+		MulanMoves.DamageType.ULTIMATE:
+			return ULTIMATE_GOLD
+	return STEEL
+
+
+func _emphasis(damage_type: int) -> int:
+	match damage_type:
+		MulanMoves.DamageType.FLOW:
+			return 1
+		MulanMoves.DamageType.ULTIMATE:
+			return 3
+	return 0
+
+
+# --- Light E: thrown sword, orbit ticks and blink recast --------------------
+
+func _throw_light_sword() -> void:
+	_clear_sword(false)
+	_sword_active = true
+	_sword_attached = false
+	_sword_landed = false
+	_sword_target = null
+	_sword_dir = player.get_facing()
+	_sword_pos = player.global_position + Vector3(0.0, 1.15, 0.0) + _sword_dir * 0.65
+	_sword_travel_left = maxf(0.0, MulanMoves.LE_RANGE - 0.65)
+	_sword_life = MulanMoves.LE_LIFETIME
+	_sword_tick_left = MulanMoves.LE_TICK
+	_sword_angle = 0.0
+	_sword_node = MulanFx.create_thrown_blade(player.get_parent())
+	if _sword_node != null:
+		_sword_node.global_position = _sword_pos
+
+
+func _tick_sword(delta: float) -> void:
+	if not _sword_active:
+		return
+	_sword_angle += delta * 9.0
+
+	if not _sword_attached and not _sword_landed:
+		var step := minf(MulanMoves.LE_THROW_SPEED * delta, _sword_travel_left)
+		_sword_pos += _sword_dir * step
+		_sword_travel_left -= step
+		var hit_target := _find_sword_target()
+		if hit_target != null:
+			_attach_sword(hit_target)
+		elif _sword_travel_left <= 0.0001:
+			_sword_landed = true
+			_sword_life = MulanMoves.LE_LIFETIME
+			_sword_tick_left = MulanMoves.LE_TICK
+	elif _sword_attached:
+		_sword_life -= delta
+		var target_pos := _sword_target.global_position if is_instance_valid(_sword_target) else _sword_pos
+		_sword_pos = Vector3(
+			target_pos.x + cos(_sword_angle * 1.6) * MulanMoves.LE_ORBIT_RADIUS,
+			target_pos.y + 1.25 + sin(_sword_angle * 3.2) * 0.12,
+			target_pos.z + sin(_sword_angle * 1.6) * MulanMoves.LE_ORBIT_RADIUS
+		)
+		_sword_tick_left -= delta
+		while _sword_tick_left <= 0.0 and _sword_life > 0.0:
+			_sword_tick_left += MulanMoves.LE_TICK
+			_sword_tick_damage()
+	elif _sword_landed:
+		_sword_life -= delta
+
+	if _sword_node != null and is_instance_valid(_sword_node):
+		_sword_node.global_position = _sword_pos
+		_sword_node.rotation = Vector3(0.0, _sword_angle * 2.2, 0.0)
+
+	if _sword_life <= 0.0:
+		_clear_sword(true)
+
+
+func _find_sword_target() -> Node3D:
+	var best: Node3D = null
+	var best_dist := INF
+	for target in player.get_tree().get_nodes_in_group(&"damageable"):
+		if not (target is Node3D) or not target.has_method(&"take_damage"):
+			continue
+		if target.has_method(&"is_alive") and not target.is_alive():
+			continue
+		var radius := 0.6
+		var prop: Variant = target.get(&"hit_radius")
+		if prop != null:
+			radius = float(prop)
+		var dx: float = target.global_position.x - _sword_pos.x
+		var dz: float = target.global_position.z - _sword_pos.z
+		var dist := sqrt(dx * dx + dz * dz)
+		if dist <= radius + MulanMoves.LE_HIT_RADIUS and dist < best_dist:
+			best = target
+			best_dist = dist
+	return best
+
+
+func _attach_sword(target: Node3D) -> void:
+	_sword_attached = true
+	_sword_target = target
+	_sword_life = MulanMoves.LE_LIFETIME
+	_sword_tick_left = MulanMoves.LE_TICK
+	_sword_pos = target.global_position + Vector3(MulanMoves.LE_ORBIT_RADIUS, 1.25, 0.0)
+	_apply_direct_damage(target, MulanMoves.LE_INITIAL_DAMAGE, MulanMoves.DamageType.FLOW, target.global_position + Vector3(0.0, 1.1, 0.0), true)
+
+
+func _sword_tick_damage() -> void:
+	if not _sword_attached or not is_instance_valid(_sword_target):
+		return
+	_apply_direct_damage(
+		_sword_target, MulanMoves.LE_TICK_DAMAGE, MulanMoves.DamageType.FLOW,
+		_sword_target.global_position + Vector3(0.0, 1.1, 0.0), true
+	)
+
+
+func _start_e_recast() -> void:
+	if not _sword_active:
+		return
+	var target_pos := _sword_pos
+	var flat_to := target_pos - player.global_position
+	flat_to.y = 0.0
+	var dist := flat_to.length()
+	var dir := flat_to / dist if dist > 0.001 else player.get_facing()
+	var max_dist := minf(dist, MulanMoves.LE_BLINK_MAX)
+	var allowed := _resolve_blink_motion(dir * max_dist)
+	player.global_position += allowed
+	player.velocity.y = 0.0
+	if _sword_target != null and is_instance_valid(_sword_target):
+		var face_to: Vector3 = _sword_target.global_position - player.global_position
+		face_to.y = 0.0
+		player.set_facing(face_to.normalized() if face_to.length_squared() > 0.001 else dir)
+	else:
+		player.set_facing(dir)
+	_clear_sword(false)
+	_cooldowns[Slot.E] = MulanMoves.LIGHT_E_COOLDOWN
+	_start_action(MulanMoves.get_def(MulanMoves.ID_LERECAST))
+
+
+func _resolve_blink_motion(motion: Vector3) -> Vector3:
+	if motion.length_squared() <= 0.0001:
+		return Vector3.ZERO
+	var probe := player.global_transform.translated(Vector3(0.0, 0.06, 0.0))
+	if not player.test_move(probe, motion):
+		return motion
+	var lo := 0.0
+	var hi := 1.0
+	for i in 6:
+		var mid := (lo + hi) * 0.5
+		if player.test_move(probe, motion * mid):
+			hi = mid
+		else:
+			lo = mid
+	return motion * lo
+
+
+func _clear_sword(start_cooldown: bool) -> void:
+	if _sword_node != null and is_instance_valid(_sword_node):
+		_sword_node.queue_free()
+	_sword_node = null
+	var had_sword := _sword_active
+	_sword_active = false
+	_sword_attached = false
+	_sword_landed = false
+	_sword_target = null
+	_sword_life = 0.0
+	_sword_tick_left = 0.0
+	_sword_travel_left = 0.0
+	if start_cooldown and had_sword and _cooldowns[Slot.E] <= 0.0:
+		_cooldowns[Slot.E] = MulanMoves.LIGHT_E_COOLDOWN
+
+
+# --- Heavy Q: Cangpo assault -------------------------------------------------
+
+func _find_locked_enemy() -> Node3D:
+	var best: Node3D = null
+	var best_dist := INF
+	for target in player.get_tree().get_nodes_in_group(&"damageable"):
+		if not (target is Node3D) or not target.has_method(&"take_damage"):
+			continue
+		if target.has_method(&"is_alive") and not target.is_alive():
+			continue
+		var flat: Vector3 = target.global_position - player.global_position
+		flat.y = 0.0
+		var dist := flat.length()
+		if dist < best_dist and dist <= 12.0:
+			best = target
+			best_dist = dist
+	return best
+
+
+func _start_pursuit() -> void:
+	var extra := _spend_petals_for_pursuit()
+	var sword_count := 1 + extra
+	var target := _find_locked_enemy()
+	var center := player.global_position + player.get_facing() * 2.5
+	if target != null:
+		center = target.global_position
+	for i in sword_count:
+		var delay := 0.08 + 0.09 * float(i)
+		var offset := Vector3.ZERO
+		if i > 0:
+			var angle := TAU * float(i) / float(maxi(1, sword_count - 1))
+			offset = Vector3(cos(angle), 0.0, sin(angle)) * 0.55
+		var impact_pos := Vector3(center.x, center.y, center.z) + offset
+		_pending_impacts.append({
+			"time": _now + delay + 0.18,
+			"pos": impact_pos,
+			"target": target,
+			"damage": 46,
+		})
+		MulanFx.giant_sword(player.get_parent(), impact_pos, delay)
+	_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_PURSUIT))
+
+
+func _tick_impacts() -> void:
+	if _pending_impacts.is_empty():
+		return
+	var remaining: Array[Dictionary] = []
+	for impact in _pending_impacts:
+		if _now >= float(impact["time"]):
+			var target = impact["target"]
+			if target != null and is_instance_valid(target):
+				var pos: Vector3 = (target as Node3D).global_position + Vector3(0.0, 1.1, 0.0) + (impact["pos"] as Vector3 - (target as Node3D).global_position) * 0.25
+				_apply_direct_damage(target, int(impact["damage"]), MulanMoves.DamageType.ULTIMATE, pos, false)
+			player.hit_feedback(0.22, 0.02)
+		else:
+			remaining.append(impact)
+	_pending_impacts = remaining
+
+
+func _flush_impacts() -> void:
+	if _pending_impacts.is_empty():
+		return
+	var pending := _pending_impacts.duplicate()
+	_pending_impacts.clear()
+	for impact in pending:
+		var target = impact["target"]
+		if target != null and is_instance_valid(target):
+			var pos: Vector3 = (target as Node3D).global_position + Vector3(0.0, 1.1, 0.0)
+			_apply_direct_damage(target, int(impact["damage"]), MulanMoves.DamageType.ULTIMATE, pos, false)
+
+
+# --- Presentation -----------------------------------------------------------
+
+func update_rig() -> void:
+	if _rig == null:
+		return
+	_rig.set_roll_angle(0.0)
+	var state := player.get_state()
+	if state == Player.State.ROLL:
+		_apply_rig_form(form)
+		_rig.set_charge(-1, 0.0)
+		_rig.set_pose(&"roll")
+		var roll := Skills.get_def(Skills.ID_ROLL)
+		var u := clampf(player.get_state_time() / roll.lunge_time, 0.0, 1.0)
+		_rig.set_roll_angle(-TAU * smoothstep(0.0, 1.0, u))
+		return
+	if state == Player.State.CHARGING and _pending_attack:
+		_apply_rig_form(form)
+		_rig.set_pose(&"idle_heavy" if form == MulanMoves.Form.HEAVY else &"idle_light")
+		_rig.set_charge(0, clampf(_pending_hold / MulanMoves.CHARGE_HOLD, 0.0, 1.0))
+		return
+	if _action != null:
+		_rig.set_charge(-1, 0.0)
+		if _action.id == MulanMoves.ID_T_GUARDIAN:
+			_apply_rig_form(MulanMoves.Form.HEAVY)
+		else:
+			_apply_rig_form(form)
+		_rig.set_pose(_action.anim)
+		return
+	_apply_rig_form(form)
+	if _heavy_q_pressing:
+		_rig.set_charge(2, clampf(_heavy_q_hold / MulanMoves.HEAVY_OBSERVE_Q_FULL, 0.0, 1.0))
+	else:
+		_rig.set_charge(-1, 0.0)
+	if not player.is_on_floor():
+		_rig.set_pose(&"jump_rise" if player.velocity.y > 0.0 else &"jump_fall")
+		return
+	var moving := Vector2(player.velocity.x, player.velocity.z).length() > Player.RUN_ANIM_THRESHOLD
+	if player.is_crouched():
+		_rig.set_pose(&"crouch_run" if moving else &"crouch_idle")
+	else:
+		if form == MulanMoves.Form.HEAVY:
+			_rig.set_pose(&"run_heavy" if moving else &"idle_heavy")
+		else:
+			_rig.set_pose(&"run_light" if moving else &"idle_light")
+
+
+func _form_rig_name() -> StringName:
+	return &"heavy" if form == MulanMoves.Form.HEAVY else &"light"
+
+
+func _apply_rig_form(target_form: int) -> void:
+	if _rig != null and _rig.has_method(&"set_form"):
+		_rig.set_form(&"heavy" if target_form == MulanMoves.Form.HEAVY else &"light")
+
+
+func hints() -> Array:
+	return [
+		"WASD move  Mouse orbit  Space jump x2  LSHIFT crouch",
+		"LCTRL / RMB dodge (25)  |  Perfect dodge -> boosted LMB",
+		"LMB attack / hold charge  |  R switch form (deflect)",
+		"Q Air Split / Cangpo  |  E Flower Dance / Rapid Bloom",
+		"T Guardian Blade  |  1 Mulan  2 Swordsman",
+	]
+
+
+func snapshot() -> Dictionary:
+	var status_parts: Array[String] = []
+	if perfect_counter_ready:
+		status_parts.append("COUNTER READY")
+	if free_pursuit_ready:
+		status_parts.append("CANGPO ASSAULT READY")
+	if _light_q_recast_left > 0.0:
+		status_parts.append("AIR SPLIT RECAST")
+	if _sword_active:
+		status_parts.append("BLADE RECALL READY")
+	var status := "  |  ".join(status_parts)
+	var charge := {}
+	if _pending_attack:
+		charge = {
+			"active": true,
+			"label": "CHARGED STRIKE" if form == MulanMoves.Form.LIGHT else "CHARGING BULL",
+			"progress": clampf(_pending_hold / MulanMoves.CHARGE_HOLD, 0.0, 1.0),
+			"color": GOLD,
+			"ticks": [],
+		}
+	elif _heavy_q_pressing:
+		charge = {
+			"active": true,
+			"label": "CANGPO ASSAULT CHARGE",
+			"progress": clampf(_heavy_q_hold / MulanMoves.HEAVY_OBSERVE_Q_FULL, 0.0, 1.0),
+			"color": ULTIMATE_GOLD,
+			"ticks": [],
+		}
+	return {
+		"id": hero_id(),
+		"name": display_name(),
+		"accent": accent_color(),
+		"form_id": "heavy" if form == MulanMoves.Form.HEAVY else "light",
+		"form": "LIGHT FORM  /  DUAL BLADES" if form == MulanMoves.Form.LIGHT else "HEAVY FORM  /  GREAT SWORD",
+		"status": status,
+		"bars": [{
+			"label": "SWIFT BLADE WILL",
+			"value": resolve,
+			"max": MulanMoves.MAX_RESOLVE,
+			"color": GOLD,
+			"text": "%d / %d" % [int(round(resolve)), int(MulanMoves.MAX_RESOLVE)],
+		}],
+		"pips": {
+			"label": "CANGPO PETALS",
+			"filled": petals,
+			"max": MulanMoves.MAX_PETALS,
+			"color": PETAL_RED,
+		},
+		"slots": _slot_snapshots(),
+		"charge": charge,
+		"hints": hints(),
+	}
+
+
+func _slot_snapshots() -> Array:
+	var slots: Array = []
+	if form == MulanMoves.Form.LIGHT:
+		slots.append(_slot_data("Q", "AIR SPLIT", _slot_state(Slot.Q), _cooldowns[Slot.Q], MulanMoves.LIGHT_Q_COOLDOWN))
+		slots.append(_slot_data("E", "FLOWER DANCE", _slot_state(Slot.E), _cooldowns[Slot.E], MulanMoves.LIGHT_E_COOLDOWN))
+		slots.append(_slot_data("R", "BLOOMING EDGE", _slot_state(Slot.R), _cooldowns[Slot.R], MulanMoves.LIGHT_R_COOLDOWN, "HEAVY"))
+	else:
+		slots.append(_slot_data("Q", "CANGPO SLASH", _slot_state(Slot.Q), _cooldowns[Slot.Q], MulanMoves.HEAVY_Q_COOLDOWN))
+		slots.append(_slot_data("E", "RAPID BLOOM", _slot_state(Slot.E), _cooldowns[Slot.E], MulanMoves.HEAVY_E_COOLDOWN))
+		slots.append(_slot_data("R", "BLOOMING EDGE", _slot_state(Slot.R), _cooldowns[Slot.R], MulanMoves.HEAVY_R_COOLDOWN, "LIGHT"))
+	slots.append(_slot_data("T", "GUARDIAN BLADE", _slot_state(Slot.T), _cooldowns[Slot.T], MulanMoves.T_COOLDOWN))
+	return slots
+
+
+func _slot_state(slot: int) -> String:
+	var action_id: StringName = _action.id if _action != null else &""
+	match slot:
+		Slot.Q:
+			if form == MulanMoves.Form.LIGHT:
+				if action_id == MulanMoves.ID_LQ1 or action_id == MulanMoves.ID_LQ2:
+					return "active"
+				if _light_q_recast_left > 0.0:
+					return "recast"
+			else:
+				if free_pursuit_ready:
+					return "ready"
+				if _heavy_q_pressing and not _heavy_q_consumed:
+					return "charging"
+				if action_id == MulanMoves.ID_HQ_RUSH or action_id == MulanMoves.ID_HQ_SLASH or action_id == MulanMoves.ID_HQ_PURSUIT:
+					return "active"
+		Slot.E:
+			if form == MulanMoves.Form.LIGHT:
+				if action_id == MulanMoves.ID_LETHROW or action_id == MulanMoves.ID_LERECAST:
+					return "active"
+				if _sword_active:
+					return "recast"
+			else:
+				if action_id == MulanMoves.ID_HE_RAPID:
+					return "active"
+				if resolve < MulanMoves.RESOLVE_PER_HEAVY_E_SLASH:
+					return "disabled"
+		Slot.R:
+			if action_id == MulanMoves.ID_LR_SWITCH or action_id == MulanMoves.ID_HR_SWITCH:
+				return "active"
+		Slot.T:
+			if action_id == MulanMoves.ID_T_GUARDIAN:
+				return "active"
+	if _cooldowns[slot] > 0.0:
+		return "cooldown"
+	return "ready"
+
+
+func _slot_data(key: String, title: String, state: String, cooldown: float, total: float, detail := "") -> Dictionary:
+	return {
+		"key": key,
+		"name": title,
+		"state": state,
+		"cooldown": cooldown,
+		"total": total,
+		"detail": detail,
+	}
