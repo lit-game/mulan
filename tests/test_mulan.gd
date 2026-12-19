@@ -126,6 +126,19 @@ func _test_mulan_form_and_heavy_moves() -> void:
 	_check(await _wait_state(Player.State.FREE, 40), "Blooming Edge returns to FREE")
 	_check(await _wait_health_at_most(before - 44, 10) and _monster.health == before - 44, "Blooming Edge deals exactly 44")
 
+	var left_hand: Node3D = rig.find_child("weapon_l", true, false) as Node3D if rig != null else null
+	if left_hand != null and heavy_weapon != null:
+		for i in 10:
+			await ctx._tree.physics_frame
+		_check(left_hand.global_position.distance_to(heavy_weapon.global_position) < 0.05, "heavy idle keeps the left hand on the hilt")
+		Input.action_press(&"move_forward")
+		for i in 8:
+			await ctx._tree.physics_frame
+		_check(left_hand.global_position.distance_to(heavy_weapon.global_position) < 0.05, "heavy run keeps the left hand on the hilt")
+		Input.action_release(&"move_forward")
+		for i in 4:
+			await ctx._tree.physics_frame
+
 	await _settle_at(2.0)
 	before = _monster.health
 	var resolve_before := _mulan().get_resolve()

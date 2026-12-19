@@ -10,6 +10,23 @@ const GOLD := Color(0.86, 0.62, 0.18)
 const ARMOR_GOLD := Color(0.74, 0.52, 0.16)
 const PETAL := Color(0.80, 0.16, 0.12)
 
+## Heavy great-sword grip offset from the right hand, in right-elbow local space
+## (x = hand-right, y = up, z = hand-back); the sword follows the hand on every motion.
+const HEAVY_GRIP_OFFSET := Vector3(0.28, -0.16, 0.03)
+## Cancels the hilt mesh's offset inside the 90-degree-rotated sword model so
+## the visible hilt sits exactly on the hand joint.
+const HEAVY_HILT_ANCHOR := Vector3(0.0, -0.06, 0.0)
+const HEAVY_IK_REACH_EPS := 0.01
+## Heavy carrying pose: chest right-yaw and head counter-yaw.
+const HEAVY_IDLE_CHEST_YAW := -46.0
+const HEAVY_IDLE_HEAD_YAW := 20.0
+const HEAVY_RUN_CHEST_YAW := -42.0
+const HEAVY_RUN_HEAD_YAW := 18.0
+## Heavy carrying pose: right arm tuck and elbow bend.
+const HEAVY_ARM_R := Vector3(-32.0, 0.0, -18.0)
+const HEAVY_ELBOW_R := Vector3(90.0, 0.0, 0.0)
+## Left-hand hilt IK: stop slightly short of a fully straight arm.
+
 const RIG_JOINTS: Array[StringName] = [
 	&"hips", &"chest", &"head",
 	&"arm_l", &"elbow_l", &"arm_r", &"elbow_r",
@@ -25,6 +42,7 @@ var _blade_r_mat: StandardMaterial3D
 var _heavy_mat: StandardMaterial3D
 var _heavy_model: Node3D
 var _heavy_slash_spin := false
+var _heavy_desired_basis := Basis.IDENTITY
 
 
 func _ready() -> void:
@@ -188,6 +206,76 @@ func _apply() -> void:
 		_joints[joint].rotation = rot
 	_joints[&"hips"].position = _current_pos + extra.get(&"hips_pos", Vector3.ZERO)
 	_apply_heavy_grip(extra)
+	_apply_left_hilt_ik()
+
+
+func _apply_left_hilt_ik() -> void:
+	if _form != &"heavy":
+		return
+	if not _joints.has_all([&"chest", &"arm_l", &"elbow_l", &"arm_r", &"elbow_r", &"heavy_weapon"]):
+		return
+	var heavy: Node3D = _joints[&"heavy_weapon"]
+	if not heavy.visible:
+		return
+	var arm: Node3D = _joints[&"arm_l"]
+	var elbow: Node3D = _joints[&"elbow_l"]
+	var arm_r: Node3D = _joints[&"arm_r"]
+	var elbow_r: Node3D = _joints[&"elbow_r"]
+	var chest: Node3D = _joints[&"chest"]
+	var reach: float = UPPER_ARM + FOREARM - HEAVY_IK_REACH_EPS
+	var left_shoulder: Vector3 = arm.position
+	var left_shoulder_global: Vector3 = chest.global_transform * left_shoulder
+	var hand_local: Vector3 = Vector3(0.0, -FOREARM, 0.0)
+	var hand_global: Vector3 = elbow_r.global_transform * hand_local
+	var hilt_global: Vector3 = hand_global + chest.global_transform.basis * HEAVY_GRIP_OFFSET
+	var to_hilt: Vector3 = hilt_global - left_shoulder_global
+	if to_hilt.length() > reach:
+		hilt_global = left_shoulder_global + to_hilt.normalized() * reach
+	var right_target: Vector3 = chest.global_transform.basis.inverse() * (hilt_global - chest.global_position)
+	var right := _solve_two_bone(arm_r.position, right_target, -1.0)
+	arm_r.rotation = right[0]
+	elbow_r.rotation = right[1]
+	var actual_parent := Basis.from_euler(_joints[&"hips"].rotation)
+	actual_parent *= Basis.from_euler(chest.rotation)
+	actual_parent *= Basis.from_euler(arm_r.rotation)
+	actual_parent *= Basis.from_euler(elbow_r.rotation)
+	heavy.basis = actual_parent.inverse() * _heavy_desired_basis
+	var target: Vector3 = chest.global_transform.basis.inverse() * (hilt_global - chest.global_position)
+	var left := _solve_two_bone(left_shoulder, target)
+	arm.rotation = left[0]
+	elbow.rotation = left[1]
+
+
+func _solve_two_bone(shoulder: Vector3, target: Vector3, bend_sign: float = 1.0) -> Array:
+	var to_target: Vector3 = target - shoulder
+	var reach: float = UPPER_ARM + FOREARM - HEAVY_IK_REACH_EPS
+	var dist: float = clampf(to_target.length(), 0.05, reach)
+	var dir: Vector3 = to_target.normalized()
+	var cos_shoulder: float = clampf(
+		(UPPER_ARM * UPPER_ARM + dist * dist - FOREARM * FOREARM) / (2.0 * UPPER_ARM * dist),
+		-1.0, 1.0
+	)
+	var shoulder_angle: float = acos(cos_shoulder)
+	var pole: Vector3 = dir.cross(Vector3(0.0, 1.0, 0.0))
+	if pole.length_squared() < 0.001:
+		pole = Vector3(1.0, 0.0, 0.0)
+	pole = pole.normalized()
+	var upper_dir: Vector3 = dir.rotated(pole, shoulder_angle * bend_sign).normalized()
+	var elbow_pos: Vector3 = shoulder + upper_dir * UPPER_ARM
+	var fore_dir: Vector3 = (target - elbow_pos).normalized()
+	var arm_basis := _bone_basis(upper_dir)
+	var fore_basis := _bone_basis(fore_dir)
+	return [arm_basis.get_euler(), (arm_basis.inverse() * fore_basis).get_euler()]
+
+
+func _bone_basis(direction: Vector3) -> Basis:
+	var y_axis: Vector3 = -direction
+	var side: Vector3 = y_axis.cross(Vector3(0.0, 0.0, 1.0))
+	if side.length_squared() < 0.001:
+		side = y_axis.cross(Vector3(1.0, 0.0, 0.0))
+	side = side.normalized()
+	var z_axis: Vector3 = side.cross(y_axis).normalized()
+	return Basis(side, y_axis, z_axis)
 
 
 func set_heavy_slash_spin(on: bool) -> void:
@@ -198,13 +286,17 @@ func _apply_heavy_grip(extra: Dictionary) -> void:
 	if not _joints.has(&"heavy_weapon"):
 		return
 	if _heavy_model != null and is_instance_valid(_heavy_model):
-		_heavy_model.rotation_degrees = Vector3(0.0, 0.0 if _heavy_slash_spin else 90.0, 0.0)
+		_heavy_model.rotation_degrees = Vector3(0.0, 90.0 if not _heavy_slash_spin else 0.0, 0.0)
 	var desired: Vector3 = _current.get(&"heavy_weapon", Vector3.ZERO) + extra.get(&"heavy_weapon", Vector3.ZERO)
 	var parent_basis := Basis.from_euler(_current.get(&"hips", Vector3.ZERO))
 	parent_basis *= Basis.from_euler(_current.get(&"chest", Vector3.ZERO) + extra.get(&"chest", Vector3.ZERO))
 	parent_basis *= Basis.from_euler(_current.get(&"arm_r", Vector3.ZERO) + extra.get(&"arm_r", Vector3.ZERO))
 	parent_basis *= Basis.from_euler(_current.get(&"elbow_r", Vector3.ZERO) + extra.get(&"elbow_r", Vector3.ZERO))
-	_joints[&"heavy_weapon"].basis = parent_basis.inverse() * Basis.from_euler(desired)
+	var heavy: Node3D = _joints[&"heavy_weapon"]
+	_heavy_desired_basis = Basis.from_euler(desired)
+	heavy.basis = parent_basis.inverse() * _heavy_desired_basis
+	if _form == &"heavy" and heavy.visible and _heavy_model != null and is_instance_valid(_heavy_model):
+		_heavy_model.position = HEAVY_HILT_ANCHOR
 
 
 func _update_weapon_visibility() -> void:
@@ -339,8 +431,8 @@ static func _build_mulan_poses() -> Dictionary:
 		}),
 		_mp(&"idle_heavy", {
 			&"hips_pos": Vector3(0.0, -0.07, 0.0),
-			&"chest": Vector3(-8.0, 0.0, 0.0), &"head": Vector3(5.0, 0.0, 0.0),
-			&"arm_r": Vector3(-20.0, 0.0, 18.0), &"elbow_r": Vector3(16.0, 0.0, 0.0),
+			&"chest": Vector3(-8.0, HEAVY_IDLE_CHEST_YAW, 0.0), &"head": Vector3(5.0, HEAVY_IDLE_HEAD_YAW, 0.0),
+			&"arm_r": HEAVY_ARM_R, &"elbow_r": HEAVY_ELBOW_R,
 			&"arm_l": Vector3(18.0, 0.0, 30.0), &"elbow_l": Vector3(44.0, 0.0, 8.0),
 			&"heavy_weapon": Vector3(-70.0, 0.0, 6.0),
 			&"leg_l": Vector3(12.0, 0.0, -6.0), &"knee_l": Vector3(-16.0, 0.0, 0.0),
@@ -348,8 +440,8 @@ static func _build_mulan_poses() -> Dictionary:
 		}),
 		_mp(&"run_heavy", {
 			&"hips_pos": Vector3(0.0, -0.08, 0.0),
-			&"chest": Vector3(-16.0, 0.0, 0.0), &"head": Vector3(10.0, 0.0, 0.0),
-			&"arm_r": Vector3(-34.0, 0.0, 18.0), &"elbow_r": Vector3(24.0, 0.0, 0.0),
+			&"chest": Vector3(-16.0, HEAVY_RUN_CHEST_YAW, 0.0), &"head": Vector3(10.0, HEAVY_RUN_HEAD_YAW, 0.0),
+			&"arm_r": HEAVY_ARM_R, &"elbow_r": HEAVY_ELBOW_R,
 			&"arm_l": Vector3(42.0, 0.0, -6.0), &"elbow_l": Vector3(55.0, 0.0, 0.0),
 			&"heavy_weapon": Vector3(-76.0, 0.0, 8.0),
 			&"leg_l": Vector3(8.0, 0.0, -4.0), &"leg_r": Vector3(-8.0, 0.0, 4.0),
