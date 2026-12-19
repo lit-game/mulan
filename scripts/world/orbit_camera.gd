@@ -72,15 +72,14 @@ func _process(delta: float) -> void:
 	_trauma = maxf(0.0, _trauma - delta * 2.4)
 	if _target == null or not is_instance_valid(_target):
 		return
-	# Track the target horizontally only so jumps read clearly against the ground.
-	var dead := _target is Player and (_target as Player).is_dead()
+	var tracking := _target is Player and not (_target as Player).is_dead()
 	var desired_focus := Vector3(
 		_target.global_position.x,
-		target_height + (dead_height_offset if dead else 0.0),
+		_target.global_position.y + (target_height if tracking else dead_height_offset),
 		_target.global_position.z
 	)
 	_focus = _focus.lerp(desired_focus, 1.0 - exp(-follow_speed * delta))
-	var effective_distance := _distance + (dead_distance_offset if dead else 0.0)
+	var effective_distance := _distance if tracking else _distance + dead_distance_offset
 
 	var cos_e := cos(_elevation)
 	var offset := Vector3(sin(_yaw) * cos_e, sin(_elevation), cos(_yaw) * cos_e) * effective_distance

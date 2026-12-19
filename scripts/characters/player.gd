@@ -553,6 +553,8 @@ func _tick_roll(delta: float) -> void:
 
 
 func _apply_gravity(delta: float) -> void:
+	if _state == State.ROLL:
+		return
 	if is_on_floor() and velocity.y <= 0.0:
 		velocity.y = 0.0
 		_jumps_used = 0

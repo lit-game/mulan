@@ -10,6 +10,7 @@ func run() -> void:
 	await _test_monster_dead_pose()
 	await _test_player_health_and_death()
 	await _test_mobile_controls()
+	await _test_camera_and_roll()
 
 
 func _test_pause_menu() -> void:
@@ -385,3 +386,19 @@ func _action_event(action: StringName, pressed: bool) -> InputEventAction:
 	event.action = action
 	event.pressed = pressed
 	return event
+
+
+func _test_camera_and_roll() -> void:
+	await _settle_at(2.0)
+	var camera := _player.get_parent().get_node("OrbitCamera") as OrbitCamera
+	_player.velocity.y = Player.JUMP_SPEED
+	_check(await _wait_until(func() -> bool: return _player.global_position.y > 0.5, 60), "hero jumps")
+	_check(await _wait_until(func() -> bool: return camera._focus.y > camera.target_height + 0.2, 30), "camera focus follows the hero height")
+	_player.velocity.y = 4.0
+	_player.press_dodge()
+	_check(_player.get_state() == Player.State.ROLL, "dodge starts a roll")
+	var velocity_before := _player.velocity.y
+	for i in 10:
+		await ctx._tree.physics_frame
+	_check(is_equal_approx(_player.velocity.y, velocity_before), "gravity does not affect the hero during a dodge roll")
+	_check(await _wait_state(Player.State.FREE, 40), "dodge roll recovers")
