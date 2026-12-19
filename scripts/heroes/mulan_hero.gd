@@ -1059,6 +1059,9 @@ func update_rig() -> void:
 		_rig.set_charge(2, clampf(_heavy_q_hold / MulanMoves.HEAVY_OBSERVE_Q_FULL, 0.0, 1.0))
 	else:
 		_rig.set_charge(-1, 0.0)
+	if _heavy_q_pressing and form == MulanMoves.Form.HEAVY:
+		_rig.set_pose(&"heavy_q_charge")
+		return
 	if not player.is_on_floor():
 		_rig.set_pose(&"jump_rise" if player.velocity.y > 0.0 else &"jump_fall")
 		return
