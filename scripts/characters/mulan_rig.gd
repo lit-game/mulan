@@ -95,14 +95,14 @@ func _build_mulan() -> void:
 	# Torso, armor plates and red waist sash.
 	var chest := _joint(&"chest", Vector3(0.0, 0.02, 0.0))
 	_mesh(chest, _capsule_mesh(0.085, 0.62), ink, Vector3(0.0, 0.30, 0.0))
-	_mesh(chest, _box_mesh(Vector3(0.24, 0.22, 0.05)), gold, Vector3(0.0, 0.36, -0.085))
+	# _mesh(chest, _box_mesh(Vector3(0.24, 0.22, 0.05)), gold, Vector3(0.0, 0.36, -0.085))
 	_mesh(chest, _box_mesh(Vector3(0.16, 0.08, 0.06)), red, Vector3(0.0, 0.20, -0.088))
 	_mesh(chest, _box_mesh(Vector3(0.28, 0.055, 0.21)), red, Vector3(0.0, 0.02, 0.0))
 
-	# Head, gold crown band and long red ribbons.
+	# Head, long red ribbons.
 	var head := _joint(&"head", Vector3(0.0, 0.68, 0.0), chest)
 	_mesh(head, _sphere_mesh(0.15), ink, Vector3(0.0, 0.12, 0.0))
-	_mesh(head, _box_mesh(Vector3(0.24, 0.045, 0.20)), gold, Vector3(0.0, 0.215, 0.0))
+	# _mesh(head, _box_mesh(Vector3(0.24, 0.045, 0.20)), gold, Vector3(0.0, 0.215, 0.0))
 	var ribbon_a := _mesh(head, _box_mesh(Vector3(0.042, 0.48, 0.02)), red, Vector3(8.0, 8.0, 17.0))
 	ribbon_a.name = "RibbonA"
 	ribbon_a.rotation_degrees = Vector3(24.0, 0.0, -15.0)
@@ -115,7 +115,7 @@ func _build_mulan() -> void:
 		var sx := -1.0 if side == &"l" else 1.0
 		var arm := _joint(&"arm_" + side, Vector3(0.22 * sx, 0.53, 0.0), chest)
 		_limb(arm, 0.052, UPPER_ARM, ink)
-		_mesh(arm, _sphere_mesh(0.085), gold, Vector3(0.0, 0.02, 0.0))
+		# _mesh(arm, _sphere_mesh(0.085), gold, Vector3(0.0, 0.02, 0.0))
 		var elbow := _joint(&"elbow_" + side, Vector3(0.0, -UPPER_ARM, 0.0), arm)
 		_limb(elbow, 0.046, FOREARM, ink)
 		_mesh(elbow, _sphere_mesh(0.062), ink, Vector3(0.0, -FOREARM, 0.0))
