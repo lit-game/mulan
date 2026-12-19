@@ -43,6 +43,11 @@ var _heavy_chain_index := 0
 var _queued_pursuit := false
 var _heavy_e_step_cycle := -1
 var _heavy_e_paid_cycle := -1
+var _heavy_e_suspended := false
+var _heavy_e_resume_def: Object
+var _heavy_e_resume_time := 0.0
+var _heavy_e_resume_paid_cycle := -1
+var _heavy_e_resume_hit_index := 0
 var _pending_impacts: Array[Dictionary] = []
 
 var _sword_active := false
@@ -371,8 +376,8 @@ func _tick_heavy_e_sequence(def: MulanMoves.Def, delta: float) -> bool:
 		_action_dir = player.get_facing()
 
 	var input := player.move_input()
-	if local >= MulanMoves.HEAVY_E_STEP_TIME and input != Vector3.ZERO:
-		player.turn_toward(input, Player.TURN_SPEED * delta)
+	if local >= MulanMoves.HEAVY_E_SLASH_END and input != Vector3.ZERO:
+		player.turn_toward(input, MulanMoves.HEAVY_E_TURN_SPEED * delta)
 
 	if local < MulanMoves.HEAVY_E_STEP_TIME:
 		var speed := MulanMoves.HEAVY_E_STEP_DISTANCE / MulanMoves.HEAVY_E_STEP_TIME
@@ -510,7 +515,13 @@ func _finish_action() -> void:
 				form = MulanMoves.Form.HEAVY
 				_on_form_changed()
 		MulanMoves.ID_HQ_SLASH:
-			pass
+			if _heavy_e_suspended:
+				_resume_heavy_e()
+				return
+		MulanMoves.ID_HQ_PURSUIT:
+			if _heavy_e_suspended:
+				_resume_heavy_e()
+				return
 
 	if _buffered_slot != -1:
 		var slot := _buffered_slot
@@ -571,6 +582,11 @@ func _try_start_heavy_e_buffered_action() -> bool:
 		_buffered_slot = -1
 		match slot:
 			Slot.Q:
+				_heavy_e_suspended = true
+				_heavy_e_resume_def = _action
+				_heavy_e_resume_time = _action_time
+				_heavy_e_resume_paid_cycle = _heavy_e_paid_cycle
+				_heavy_e_resume_hit_index = _action_hit_index
 				_start_heavy_q_cast()
 				return true
 			Slot.R:
@@ -598,6 +614,24 @@ func _start_heavy_q_cast() -> void:
 		_start_pursuit()
 	else:
 		_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_RUSH))
+
+
+## Restarts a suspended Rapid Bloom at the cycle it was interrupted on, so a
+## short Q fired mid-E does not break the multi-slash sequence.
+func _resume_heavy_e() -> void:
+	if not _heavy_e_suspended or not (_heavy_e_resume_def is MulanMoves.Def):
+		_heavy_e_suspended = false
+		return
+	var def := _heavy_e_resume_def as MulanMoves.Def
+	_heavy_e_suspended = false
+	_heavy_e_resume_def = null
+	_start_action(def)
+	_action_time = _heavy_e_resume_time
+	_action_hit_index = _heavy_e_resume_hit_index
+	_heavy_e_paid_cycle = _heavy_e_resume_paid_cycle
+	_heavy_e_resume_time = 0.0
+	_heavy_e_resume_paid_cycle = -1
+	_heavy_e_resume_hit_index = 0
 
 
 # --- Input: Q / E / R / T ---------------------------------------------------

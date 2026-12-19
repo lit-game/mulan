@@ -54,6 +54,8 @@ const HEAVY_E_RECOVERY := 0.05
 const HEAVY_E_SLASH_END := HEAVY_E_STEP_TIME + HEAVY_E_SLASH_TIME
 const HEAVY_E_CYCLE_TIME := HEAVY_E_SLASH_END + HEAVY_E_RECOVERY
 const HEAVY_E_STEP_DISTANCE := 0.75
+## Turn rate applied while reading move input in the post-slash recovery gap.
+const HEAVY_E_TURN_SPEED := 40.0
 
 const LIGHT_COUNTER_TIME := 0.50
 const GUARDIAN_TIME := 1.24

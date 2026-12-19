@@ -254,16 +254,17 @@ func _test_mulan_heavy_e_sequence_control() -> void:
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before buffered Cangpo Advance")
 	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before Q is buffered")
 	_player.press_slot(Hero.Slot.Q)
+	await ctx._tree.physics_frame
+	_player.release_slot(Hero.Slot.Q)
 	var active := _player.active_skill()
 	_check(active != null and active.get(&"id") == MulanMoves.ID_HE_RAPID, "buffered Q waits for the current slash to finish")
-	await ctx._tree.physics_frame
-	active = _player.active_skill()
-	_check(active != null and active.get(&"id") == MulanMoves.ID_HE_RAPID, "Rapid Bloom stays active right after Q is buffered")
-	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 120), "buffered Q starts Cangpo Advance after slash recovery")
-	_check(_monster.health == before - 28, "buffered Q interrupts before a second Rapid Bloom slash")
-	_check(is_equal_approx(mulan.get_resolve(), 750.0), "buffered Q interrupt spends only the completed slash")
-	_check(is_equal_approx(mulan.get_petals(), 2.5), "buffered Q interrupt keeps the completed slash petal")
-	_check(await _wait_state(Player.State.FREE, 90), "buffered Cangpo Advance recovers to FREE")
+	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 120), "short Q fires Cangpo Advance after slash recovery without interrupting Rapid Bloom")
+	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 60), "the Cangpo Advance lands its slash")
+	_check(await _wait_health_at_most(before - 28 - 55, 90), "the short Q slash deals its damage")
+	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 120), "Rapid Bloom resumes after the short Q")
+	_check(is_equal_approx(mulan.get_resolve(), 750.0), "the short Q interrupt spends only the completed Rapid Bloom slash")
+	_check(await _wait_state(Player.State.FREE, 200), "Rapid Bloom completes after the short Q interrupt")
+	_check(_monster.health == before - 28 - 55 - 84, "Rapid Bloom lands its remaining slashes after the short Q")
 
 	await _fresh_monster(500)
 	await _settle_at(2.0)
@@ -299,9 +300,9 @@ func _test_mulan_heavy_e_sequence_control() -> void:
 	var first_step := first_pos - start_pos
 	first_step.y = 0.0
 	_check(first_step.length() >= MulanMoves.HEAVY_E_STEP_DISTANCE - 0.08 and first_step.normalized().dot(Vector3.FORWARD) > 0.95, "first Rapid Bloom step follows the starting facing")
-	var turned := await _wait_until(func() -> bool: return _player.get_facing().dot(turn_dir) > 0.995, 20)
+	var turned := await _wait_until(func() -> bool: return _player.get_facing().dot(turn_dir) > 0.995, 90)
 	Input.action_release(&"move_right")
-	_check(turned, "holding movement during the slash turns Mulan toward the input")
+	_check(turned, "holding movement in the recovery gap turns Mulan toward the input")
 	_check(await _wait_health_at_most(before - 56, 130), "second Rapid Bloom slash lands after turning")
 	var second_step := _player.global_position - first_pos
 	second_step.y = 0.0
