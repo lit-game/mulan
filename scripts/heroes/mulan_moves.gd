@@ -274,7 +274,7 @@ static func _build_defs() -> Dictionary:
 			"windup": 0.18, "roll_from": 0.26, "chain_from": 0.26, "chain_to": ID_H4,
 			"lunge_distance": 0.75, "lunge_time": 0.15, "shake": 0.18, "hit_stop": 0.024,
 		}),
-		_def(ID_H4, "Heavy Cleave IV", Form.HEAVY, &"heavy_spin", DamageType.NORMAL, 30,
+		_def(ID_H4, "Heavy Cleave IV", Form.HEAVY, MulanRig.MOTION_HEAVY_SLAM, DamageType.NORMAL, 30,
 			[0.20, 0.40], 2.8, 360.0, 0.64, {
 				"windup": 0.20, "roll_from": 0.46, "lunge_distance": 1.0, "lunge_time": 0.20,
 				"shake": 0.28, "hit_stop": 0.030,
@@ -299,7 +299,7 @@ static func _build_defs() -> Dictionary:
 				"windup": 0.0, "roll_from": 0.12, "lunge_distance": 1.6, "lunge_time": 0.28,
 				"defense_from": 0.0, "defense_to": HEAVY_Q_RUSH_TIME, "defense_kind": Hero.Defense.DEFLECT,
 			}),
-		_def(ID_HQ_SLASH, "Cangpo Slash", Form.HEAVY, &"heavy_q_slash", DamageType.FLOW, 55,
+		_def(ID_HQ_SLASH, "Cangpo Slash", Form.HEAVY, MulanRig.MOTION_HEAVY_SLAM, DamageType.FLOW, 55,
 			[0.16], 3.0, 100.0, HEAVY_Q_SLASH_TIME, {
 				"windup": 0.16, "roll_from": 0.24, "lunge_distance": 0.6, "lunge_time": 0.15,
 				"shake": 0.30, "hit_stop": 0.040,

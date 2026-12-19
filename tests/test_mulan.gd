@@ -152,6 +152,8 @@ func _test_mulan_form_and_heavy_moves() -> void:
 		_check(await _wait_health_at_most(before - heavy_cumulative[i], 90), "heavy basic %d deals its share of 156" % [i + 1])
 		if rig != null:
 			_check(rig._heavy_slash_spin == (i > 0), "heavy basic %d sword spin follows the chain" % [i + 1])
+		if i == 3 and rig != null:
+			_check(rig._active_pose == MulanRig.MOTION_HEAVY_SLAM, "heavy basic 4 plays the heavy slam motion")
 	_check(await _wait_state(Player.State.FREE, 40), "four heavy basics return to FREE")
 	_check(_monster.health == before - 156, "four heavy basics deal exactly 156")
 	_check(is_equal_approx(_mulan().get_resolve(), resolve_before), "heavy basics do not grant Resolve")
@@ -178,6 +180,10 @@ func _test_mulan_form_and_heavy_moves() -> void:
 		_check(is_equal_approx(_mulan().get_petals(), minf(MulanMoves.MAX_PETALS, petals_before + float(i + 1) * MulanMoves.PETALS_PER_HEAVY_E_SLASH)), "Rapid Bloom grants half a petal by slash %d" % [i + 1])
 		if rig != null:
 			_check(rig._heavy_slash_spin == (i > 0), "Rapid Bloom sword spin follows the slash cycle")
+			if i == slashes - 1:
+				_check(rig._active_pose == MulanRig.MOTION_HEAVY_SLAM, "Rapid Bloom's last slash plays the heavy slam motion")
+			else:
+				_check(rig._active_pose != MulanRig.MOTION_HEAVY_SLAM, "Rapid Bloom slash %d keeps its fast slash motion" % [i + 1])
 		var stepped := previous_z - _player.global_position.z
 		_check(absf(stepped - MulanMoves.HEAVY_E_STEP_DISTANCE) <= 0.08, "Rapid Bloom slash %d takes one forward step" % [i + 1])
 		previous_z = _player.global_position.z
@@ -433,6 +439,8 @@ func _test_mulan_heavy_q_charge_release() -> void:
 	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 5), "short heavy Q press starts Cangpo Advance rush")
 	_player.release_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 40), "releasing heavy Q during the rush still starts Cangpo Slash after the rush")
+	var q_rig := _player.get_node_or_null("Rig/HeroRig") as MulanRig
+	_check(q_rig != null and q_rig._active_pose == MulanRig.MOTION_HEAVY_SLAM, "Cangpo Slash plays the heavy slam motion")
 	_check(await _wait_until(func() -> bool:
 		return is_equal_approx(_mulan().get_damage_reduction(), MulanMoves.DAMAGE_REDUCTION) \
 			and _mulan().defense_against(_player.global_position) == Hero.Defense.NONE, 60),

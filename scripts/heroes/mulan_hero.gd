@@ -1038,13 +1038,17 @@ func update_rig() -> void:
 			_apply_rig_form(form)
 		if _action.id == MulanMoves.ID_HE_RAPID:
 			var slash_cycle := mini(_action.hit_times.size() - 1, int(floor((_action_time + 0.0001) / MulanMoves.HEAVY_E_CYCLE_TIME)))
+			var local := _action_time - float(slash_cycle) * MulanMoves.HEAVY_E_CYCLE_TIME
 			_rig.set_heavy_slash_spin(slash_cycle > 0)
-			_rig.set_pose(&"heavy_rapid_b" if slash_cycle % 2 == 1 else &"heavy_rapid")
+			if slash_cycle == _action.hit_times.size() - 1:
+				_rig.set_motion(MulanRig.MOTION_HEAVY_SLAM, local, MulanMoves.HEAVY_E_CYCLE_TIME, MulanMoves.HEAVY_E_FIRST_HIT)
+			else:
+				_rig.set_pose(&"heavy_rapid_b" if slash_cycle % 2 == 1 else &"heavy_rapid")
 		elif MulanRig.MOTION_CLIPS.has(_action.anim):
 			var heavy_basic := MulanMoves.is_heavy_basic(_action.id)
 			_rig.set_heavy_slash_spin(heavy_basic and _heavy_chain_index > 0)
-			var progress := clampf(_action_time / maxf(_action.duration, 0.001), 0.0, 1.0)
-			_rig.set_motion(_action.anim, progress)
+			var impact_time := float(_action.hit_times[0]) if not _action.hit_times.is_empty() else -1.0
+			_rig.set_motion(_action.anim, _action_time, _action.duration, impact_time)
 		else:
 			var heavy_basic := MulanMoves.is_heavy_basic(_action.id)
 			_rig.set_heavy_slash_spin(heavy_basic and _heavy_chain_index > 0)
