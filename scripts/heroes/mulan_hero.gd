@@ -1040,6 +1040,11 @@ func update_rig() -> void:
 			var slash_cycle := mini(_action.hit_times.size() - 1, int(floor((_action_time + 0.0001) / MulanMoves.HEAVY_E_CYCLE_TIME)))
 			_rig.set_heavy_slash_spin(slash_cycle > 0)
 			_rig.set_pose(&"heavy_rapid_b" if slash_cycle % 2 == 1 else &"heavy_rapid")
+		elif MulanRig.MOTION_CLIPS.has(_action.anim):
+			var heavy_basic := MulanMoves.is_heavy_basic(_action.id)
+			_rig.set_heavy_slash_spin(heavy_basic and _heavy_chain_index > 0)
+			var progress := clampf(_action_time / maxf(_action.duration, 0.001), 0.0, 1.0)
+			_rig.set_motion(_action.anim, progress)
 		else:
 			var heavy_basic := MulanMoves.is_heavy_basic(_action.id)
 			_rig.set_heavy_slash_spin(heavy_basic and _heavy_chain_index > 0)

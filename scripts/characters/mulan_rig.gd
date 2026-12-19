@@ -17,6 +17,8 @@ const HEAVY_GRIP_OFFSET := Vector3(0.28, -0.16, 0.03)
 ## the visible hilt sits exactly on the hand joint.
 const HEAVY_HILT_ANCHOR := Vector3(0.0, -0.06, 0.0)
 const HEAVY_IK_REACH_EPS := 0.01
+## Reusable multi-phase motions, sampled by progress over an action's duration.
+const MOTION_LEAP_SLASH := &"leap_slash"
 ## Heavy carrying pose: chest right-yaw and head counter-yaw.
 const HEAVY_IDLE_CHEST_YAW := -46.0
 const HEAVY_IDLE_HEAD_YAW := 20.0
@@ -35,6 +37,19 @@ const RIG_JOINTS: Array[StringName] = [
 ]
 
 static var MULAN_POSES: Dictionary = _build_mulan_poses()
+
+## Each motion lists [normalized_progress, pose_name] keys; set_motion() blends them.
+static var MOTION_CLIPS: Dictionary = {
+	MOTION_LEAP_SLASH: [
+		[0.0, &"leap_slash_raise"],
+		[0.30, &"leap_slash_raise"],
+		[0.43, &"leap_slash_smash"],
+		[0.56, &"leap_slash_kneel"],
+		[0.68, &"leap_slash_kneel"],
+		[0.86, &"leap_slash_rise"],
+		[1.0, &"leap_slash_back"],
+	],
+}
 
 var _form: StringName = &"light"
 var _blade_l_mat: StandardMaterial3D
@@ -60,7 +75,8 @@ func _process(delta: float) -> void:
 		_run_phase += delta * 13.0
 	elif _active_pose == &"crouch_run":
 		_run_phase += delta * 9.0
-	var k := 1.0 - exp(-16.0 * delta)
+	var blend := 40.0 if MOTION_CLIPS.has(_active_pose) else 16.0
+	var k := 1.0 - exp(-blend * delta)
 	for joint in RIG_JOINTS:
 		if _current.has(joint) and _target.has(joint):
 			_current[joint] = (_current[joint] as Vector3).lerp(_target[joint], k)
@@ -80,6 +96,32 @@ func set_pose(pose_name: StringName) -> void:
 	_target_pos = pose[&"hips_pos"] as Vector3
 	if pose_name == &"run_light" or pose_name == &"run_heavy" or pose_name == &"crouch_run":
 		_run_phase = 0.0
+	_update_weapon_visibility()
+
+
+## Samples a reusable multi-phase motion at normalized progress 0..1.
+func set_motion(motion: StringName, progress: float) -> void:
+	if not MOTION_CLIPS.has(motion):
+		return
+	var keys: Array = MOTION_CLIPS[motion]
+	var p := clampf(progress, 0.0, 1.0)
+	var from_key: Array = keys[0]
+	var to_key: Array = keys[keys.size() - 1]
+	for i in keys.size() - 1:
+		if p >= float(keys[i][0]) and p <= float(keys[i + 1][0]):
+			from_key = keys[i]
+			to_key = keys[i + 1]
+			break
+	var span := maxf(float(to_key[0]) - float(from_key[0]), 0.0001)
+	var w := smoothstep(0.0, 1.0, (p - float(from_key[0])) / span)
+	var from_pose: Dictionary = MULAN_POSES[from_key[1]]
+	var to_pose: Dictionary = MULAN_POSES[to_key[1]]
+	_active_pose = motion
+	for joint in RIG_JOINTS:
+		var a := _deg_vec(from_pose.get(joint, Vector3.ZERO))
+		var b := _deg_vec(to_pose.get(joint, Vector3.ZERO))
+		_target[joint] = a.lerp(b, w)
+	_target_pos = (from_pose[&"hips_pos"] as Vector3).lerp(to_pose[&"hips_pos"] as Vector3, w)
 	_update_weapon_visibility()
 
 
@@ -668,6 +710,51 @@ static func _build_mulan_poses() -> Dictionary:
 			&"arm_l": Vector3(86.0, 0.0, -42.0), &"elbow_l": Vector3(10.0, 0.0, 0.0), &"weapon_l": Vector3(-30.0, 0.0, 0.0),
 			&"leg_l": Vector3(30.0, 0.0, -8.0), &"knee_l": Vector3(-26.0, 0.0, 0.0),
 			&"leg_r": Vector3(-26.0, 0.0, 8.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
+		}),
+		_mp(&"leap_slash_raise", {
+			&"hips_pos": Vector3(0.0, -0.08, 0.02),
+			&"chest": Vector3(-6.0, 18.0, 0.0), &"head": Vector3(2.0, -8.0, 0.0),
+			&"arm_r": Vector3(150.0, 0.0, 20.0), &"elbow_r": Vector3(24.0, 0.0, 0.0),
+			&"arm_l": Vector3(140.0, 0.0, -20.0), &"elbow_l": Vector3(30.0, 0.0, 0.0),
+			&"heavy_weapon": Vector3(-145.0, 0.0, 0.0),
+			&"leg_l": Vector3(18.0, 0.0, -5.0), &"knee_l": Vector3(-24.0, 0.0, 0.0),
+			&"leg_r": Vector3(-12.0, 0.0, 5.0), &"knee_r": Vector3(-18.0, 0.0, 0.0),
+		}),
+		_mp(&"leap_slash_smash", {
+			&"hips_pos": Vector3(0.0, -0.34, -0.10),
+			&"chest": Vector3(-32.0, 10.0, 0.0), &"head": Vector3(12.0, -4.0, 0.0),
+			&"arm_r": Vector3(64.0, 0.0, 18.0), &"elbow_r": Vector3(10.0, 0.0, 0.0),
+			&"arm_l": Vector3(58.0, 0.0, -18.0), &"elbow_l": Vector3(18.0, 0.0, 0.0),
+			&"heavy_weapon": Vector3(30.0, 8.0, 0.0),
+			&"leg_l": Vector3(-28.0, 0.0, -6.0), &"knee_l": Vector3(-68.0, 0.0, 0.0),
+			&"leg_r": Vector3(80.0, 0.0, 6.0), &"knee_r": Vector3(-100.0, 0.0, 0.0),
+		}),
+		_mp(&"leap_slash_kneel", {
+			&"hips_pos": Vector3(0.0, -0.48, -0.12),
+			&"chest": Vector3(-38.0, 8.0, 0.0), &"head": Vector3(16.0, -4.0, 0.0),
+			&"arm_r": Vector3(56.0, 0.0, 16.0), &"elbow_r": Vector3(8.0, 0.0, 0.0),
+			&"arm_l": Vector3(52.0, 0.0, -16.0), &"elbow_l": Vector3(16.0, 0.0, 0.0),
+			&"heavy_weapon": Vector3(26.0, 6.0, 0.0),
+			&"leg_l": Vector3(-30.0, 0.0, -6.0), &"knee_l": Vector3(-70.0, 0.0, 0.0),
+			&"leg_r": Vector3(82.0, 0.0, 6.0), &"knee_r": Vector3(-105.0, 0.0, 0.0),
+		}),
+		_mp(&"leap_slash_rise", {
+			&"hips_pos": Vector3(0.0, -0.18, -0.05),
+			&"chest": Vector3(-16.0, -18.0, 0.0), &"head": Vector3(8.0, 8.0, 0.0),
+			&"arm_r": Vector3(70.0, 0.0, 26.0), &"elbow_r": Vector3(18.0, 0.0, 0.0),
+			&"arm_l": Vector3(66.0, 0.0, -26.0), &"elbow_l": Vector3(20.0, 0.0, 0.0),
+			&"heavy_weapon": Vector3(70.0, 55.0, 0.0),
+			&"leg_l": Vector3(-12.0, 0.0, -6.0), &"knee_l": Vector3(-70.0, 0.0, 0.0),
+			&"leg_r": Vector3(46.0, 0.0, 6.0), &"knee_r": Vector3(-74.0, 0.0, 0.0),
+		}),
+		_mp(&"leap_slash_back", {
+			&"hips_pos": Vector3(0.0, -0.08, 0.0),
+			&"chest": Vector3(-10.0, -23.0, 0.0), &"head": Vector3(5.0, 10.0, 0.0),
+			&"arm_r": Vector3(-10.0, 0.0, 20.0), &"elbow_r": Vector3(40.0, 0.0, 0.0),
+			&"arm_l": Vector3(20.0, 0.0, -20.0), &"elbow_l": Vector3(40.0, 0.0, 0.0),
+			&"heavy_weapon": Vector3(-55.0, 25.0, 6.0),
+			&"leg_l": Vector3(12.0, 0.0, -6.0), &"knee_l": Vector3(-16.0, 0.0, 0.0),
+			&"leg_r": Vector3(-10.0, 0.0, 6.0), &"knee_r": Vector3(-12.0, 0.0, 0.0),
 		}),
 		_mp(&"guardian_leap", {
 			&"hips_pos": Vector3(0.0, 0.08, 0.0),

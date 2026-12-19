@@ -195,6 +195,8 @@ func _test_mulan_heavy_charged_follow_up() -> void:
 	_check(await _wait_move(MulanMoves.ID_HCHARGED, 40), "holding LMB starts Charging Bull in heavy form")
 	_check(await _wait_health_at_most(before - 68, 80), "Charging Bull forward slash deals 68")
 	_check(await _wait_move(MulanMoves.ID_HCHARGED_FOLLOW, 80), "holding LMB through Charging Bull starts the forward follow-up slash")
+	var follow_rig := _player.get_node_or_null("Rig/HeroRig") as MulanRig
+	_check(follow_rig != null and follow_rig._active_pose == MulanRig.MOTION_LEAP_SLASH, "Charging Bull follow-up plays the leap slash motion")
 	_check(await _wait_health_at_most(before - 68 - 48, 80), "Charging Bull follow-up slash deals 48")
 	_check(await _wait_state(Player.State.FREE, 90), "Charging Bull follow-up ends while LMB remains held")
 	_check(_monster.health == before - 68 - 48, "held Charging Bull combo performs exactly one follow-up")

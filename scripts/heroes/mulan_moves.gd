@@ -284,9 +284,9 @@ static func _build_defs() -> Dictionary:
 				"windup": 0.18, "roll_from": 0.27, "lunge_distance": 2.6, "lunge_time": 0.28,
 				"shake": 0.35, "hit_stop": 0.045,
 			}),
-		_def(ID_HCHARGED_FOLLOW, "Charging Bull Follow-up", Form.HEAVY, &"heavy_slash_b", DamageType.NORMAL, 48,
-			[0.15], 2.8, 90.0, 0.46, {
-				"windup": 0.15, "roll_from": 0.24, "lunge_distance": 6.2, "lunge_time": 0.22,
+		_def(ID_HCHARGED_FOLLOW, "Charging Bull Follow-up", Form.HEAVY, MulanRig.MOTION_LEAP_SLASH, DamageType.NORMAL, 48,
+			[0.28], 2.8, 90.0, 0.62, {
+				"windup": 0.28, "roll_from": 0.50, "lunge_distance": 6.2, "lunge_time": 0.27,
 				"shake": 0.28, "hit_stop": 0.032,
 			}),
 		_def(ID_HCOUNTER, "Falling Mountain", Form.HEAVY, &"heavy_leap", DamageType.FLOW, 62,
