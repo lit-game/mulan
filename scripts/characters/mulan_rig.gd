@@ -17,9 +17,8 @@ const HEAVY_GRIP_OFFSET := Vector3(0.28, -0.16, 0.03)
 ## the visible hilt sits exactly on the hand joint.
 const HEAVY_HILT_ANCHOR := Vector3(0.0, -0.06, 0.0)
 const HEAVY_IK_REACH_EPS := 0.01
-## Reusable multi-phase motions. Heavy slam is the core overhead slam sequence;
-## leap slash references it, with the forward dash driven by the action's lunge.
-const MOTION_HEAVY_SLAM := &"heavy_slam"
+## Reusable leap-slash motion: overhead raise -> forward smash -> one-knee kneel ->
+## rise -> sword sweeps back. The forward dash, if any, is driven by the action's lunge.
 const MOTION_LEAP_SLASH := &"leap_slash"
 ## Clip progress where the slam lands; motion time is remapped around the action's hit time.
 const MOTION_IMPACT_U := 0.43
@@ -44,7 +43,7 @@ static var MULAN_POSES: Dictionary = _build_mulan_poses()
 
 ## Each motion lists [normalized_progress, pose_name] keys; set_motion() blends them.
 static var MOTION_CLIPS: Dictionary = {
-	MOTION_HEAVY_SLAM: [
+	MOTION_LEAP_SLASH: [
 		[0.0, &"leap_slash_raise"],
 		[0.30, &"leap_slash_raise"],
 		[MOTION_IMPACT_U, &"leap_slash_smash"],
@@ -53,7 +52,6 @@ static var MOTION_CLIPS: Dictionary = {
 		[0.86, &"leap_slash_rise"],
 		[1.0, &"leap_slash_back"],
 	],
-	MOTION_LEAP_SLASH: MOTION_HEAVY_SLAM,
 }
 
 var _form: StringName = &"light"
@@ -144,10 +142,6 @@ func set_motion(motion: StringName, elapsed: float, duration: float, impact_time
 
 func _motion_keys(motion: StringName) -> Array:
 	var entry: Variant = MOTION_CLIPS.get(motion)
-	var guard := 0
-	while entry is StringName and guard < 8:
-		entry = MOTION_CLIPS.get(entry)
-		guard += 1
 	return entry as Array if entry is Array else []
 
 

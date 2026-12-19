@@ -327,6 +327,9 @@ func tick(delta: float) -> void:
 			_heavy_q_pressing = false
 			_heavy_q_hold = 0.0
 			_queued_pursuit = true
+			if _action == null and player.get_state() == Player.State.FREE:
+				_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_RUSH))
+				return
 
 	if player.get_state() == Player.State.ROLL:
 		return
@@ -338,9 +341,9 @@ func tick(delta: float) -> void:
 			_pending_hold = 0.0
 			_start_charged_basic()
 
-	if _queued_pursuit and (_action == null or _action.id == MulanMoves.ID_HQ_RUSH):
+	if _queued_pursuit and _action == null:
 		_queued_pursuit = false
-		_start_pursuit()
+		_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_RUSH))
 		return
 
 	if _action != null:
@@ -407,13 +410,7 @@ func _tick_action(delta: float) -> void:
 		_action_hit_index += 1
 
 	if def.id == MulanMoves.ID_HQ_RUSH and _action_time >= def.duration:
-		if _heavy_q_pressing and not _heavy_q_consumed:
-			_finish_action()
-			return
-		if not _heavy_q_consumed:
-			_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_SLASH))
-			return
-		_finish_action()
+		_finish_heavy_q_rush()
 		return
 
 	if _buffered_attack and def.chain_to != &"":
@@ -518,8 +515,7 @@ func _finish_action() -> void:
 			return
 
 	if _queued_pursuit:
-		_queued_pursuit = false
-		_start_pursuit()
+		_resolve_heavy_q_followup()
 		return
 
 	player.set_state(Player.State.FREE)
@@ -951,6 +947,29 @@ func _find_locked_enemy() -> Node3D:
 	return best
 
 
+## Ends the Cangpo Advance and resolves its follow-up in one step.
+func _finish_heavy_q_rush() -> void:
+	_action = null
+	_action_time = 0.0
+	_action_hit_index = 0
+	_action_spawned = false
+	_resolve_heavy_q_followup()
+
+
+## Resolves what follows a Cangpo Advance: a held charge keeps charging, a
+## released/charged Q lands the leap slash, and a full charge (or queued
+## pursuit) escalates it to the giant-sword Cangpo Assault.
+func _resolve_heavy_q_followup() -> void:
+	if _heavy_q_pressing and not _heavy_q_consumed:
+		player.set_state(Player.State.FREE)
+		return
+	if _queued_pursuit or _heavy_q_consumed:
+		_queued_pursuit = false
+		_start_pursuit()
+		return
+	_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_SLASH))
+
+
 func _start_pursuit() -> void:
 	var extra := _spend_petals_for_pursuit()
 	var sword_count := 1 + extra
@@ -1040,7 +1059,7 @@ func update_rig() -> void:
 			var local := _action_time - float(slash_cycle) * MulanMoves.HEAVY_E_CYCLE_TIME
 			_rig.set_heavy_slash_spin(slash_cycle > 0)
 			if slash_cycle == _action.hit_times.size() - 1:
-				_rig.set_motion(MulanRig.MOTION_HEAVY_SLAM, local, MulanMoves.HEAVY_E_CYCLE_TIME, MulanMoves.HEAVY_E_FIRST_HIT)
+				_rig.set_motion(MulanRig.MOTION_LEAP_SLASH, local, MulanMoves.HEAVY_E_CYCLE_TIME, MulanMoves.HEAVY_E_FIRST_HIT)
 			else:
 				_rig.set_pose(&"heavy_rapid_b" if slash_cycle % 2 == 1 else &"heavy_rapid")
 		elif MulanRig.MOTION_CLIPS.has(_action.anim):
