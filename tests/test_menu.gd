@@ -11,6 +11,7 @@ func run() -> void:
 	await _test_player_health_and_death()
 	await _test_mobile_controls()
 	await _test_camera_and_roll()
+	await _test_fall_death()
 
 
 func _test_pause_menu() -> void:
@@ -402,3 +403,15 @@ func _test_camera_and_roll() -> void:
 		await ctx._tree.physics_frame
 	_check(is_equal_approx(_player.velocity.y, velocity_before), "gravity does not affect the hero during a dodge roll")
 	_check(await _wait_state(Player.State.FREE, 40), "dodge roll recovers")
+
+
+func _test_fall_death() -> void:
+	await _settle_at(2.0)
+	_player.global_position = Vector3(4.0, _player.fall_death_y - 1.0, 4.0)
+	_player.velocity = Vector3.ZERO
+	await ctx._tree.physics_frame
+	_check(_player.is_dead(), "falling below the arena kills the hero")
+	_check(not _player.global_position.is_equal_approx(_player.respawn_position), "fall death does not teleport before reborn")
+	_player.reborn()
+	_check(not _player.is_dead(), "fall death can be reborn")
+	_check(_player.global_position.is_equal_approx(_player.respawn_position), "reborn teleports the hero to the respawn point")

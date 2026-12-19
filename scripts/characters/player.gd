@@ -35,6 +35,8 @@ const ENEMY_HIT_DAMAGE := 25
 
 @export var start_facing := Vector3(0.0, 0.0, -1.0)
 @export var hitstop_enabled := true
+@export var fall_death_y := -12.0
+@export var respawn_position := Vector3(0.0, 0.0, 2.6)
 
 @onready var _rig_host: Node3D = get_node_or_null(^"Rig") as Node3D
 @onready var _collision: CollisionShape3D = get_node_or_null(^"CollisionShape3D") as CollisionShape3D
@@ -62,6 +64,7 @@ var _roll_dir := Vector3.FORWARD
 var _buffered_roll := false
 var _charge_feedback_active := false
 var _hitstop_token := 0
+var _fall_death := false
 
 
 func _ready() -> void:
@@ -307,6 +310,10 @@ func is_dead() -> bool:
 func reborn() -> void:
 	if _state != State.DEAD:
 		return
+	if _fall_death:
+		global_position = respawn_position
+	_fall_death = false
+	velocity = Vector3.ZERO
 	health = MAX_HEALTH
 	health_changed.emit(health, MAX_HEALTH)
 	velocity = Vector3.ZERO
@@ -465,6 +472,7 @@ func resolve_enemy_attack(attack_center: Vector3) -> bool:
 	hit_by_attack.emit()
 	_shake_camera(0.35)
 	if health == 0:
+		_fall_death = false
 		_enter_dead_state()
 	return false
 
@@ -523,6 +531,7 @@ func _physics_process(delta: float) -> void:
 	_tick_stamina(delta)
 	_align_rotation()
 	move_and_slide()
+	_check_fall_death()
 	if _hero != null:
 		_hero.update_rig()
 
@@ -560,6 +569,16 @@ func _apply_gravity(delta: float) -> void:
 		_jumps_used = 0
 	else:
 		velocity.y -= GRAVITY * delta
+
+
+func _check_fall_death() -> void:
+	if _state == State.DEAD or global_position.y >= fall_death_y:
+		return
+	_fall_death = true
+	velocity = Vector3.ZERO
+	health = 0
+	health_changed.emit(health, MAX_HEALTH)
+	_enter_dead_state()
 
 
 func _tick_stamina(delta: float) -> void:
