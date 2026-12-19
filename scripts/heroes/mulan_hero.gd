@@ -167,7 +167,7 @@ func on_slot_released(slot: int) -> void:
 		return
 	if player.get_state() == Player.State.ROLL:
 		return
-	_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_SLASH))
+	_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_RUSH))
 
 
 func active_move() -> Object:
@@ -624,7 +624,6 @@ func _press_q() -> void:
 		_heavy_q_consumed = false
 		if player.get_state() != Player.State.FREE:
 			return
-		_heavy_q_pressing = true
 		if free_pursuit_ready:
 			free_pursuit_ready = false
 			_heavy_q_pressing = false
@@ -632,7 +631,7 @@ func _press_q() -> void:
 			_heavy_q_consumed = false
 			_start_pursuit()
 			return
-		_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_RUSH))
+		_heavy_q_pressing = true
 
 
 func _press_e() -> void:
