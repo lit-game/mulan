@@ -137,6 +137,8 @@ func _test_mulan_form_and_heavy_moves() -> void:
 		_player.release_attack()
 		_check(await _wait_move(heavy_ids[i], 50), "heavy basic %d is %s" % [i + 1, heavy_ids[i]])
 		_check(await _wait_health_at_most(before - heavy_cumulative[i], 90), "heavy basic %d deals its share of 156" % [i + 1])
+		if rig != null:
+			_check(rig._heavy_slash_spin == (i > 0), "heavy basic %d sword spin follows the chain" % [i + 1])
 	_check(await _wait_state(Player.State.FREE, 40), "four heavy basics return to FREE")
 	_check(_monster.health == before - 156, "four heavy basics deal exactly 156")
 	_check(is_equal_approx(_mulan().get_resolve(), resolve_before), "heavy basics do not grant Resolve")
@@ -161,6 +163,8 @@ func _test_mulan_form_and_heavy_moves() -> void:
 		_check(await _wait_health_at_most(before - (i + 1) * 28, 130), "Rapid Bloom slash %d lands one hit" % [i + 1])
 		_check(is_equal_approx(_mulan().get_resolve(), resolve_before - float(i + 1) * MulanMoves.RESOLVE_PER_HEAVY_E_SLASH), "Rapid Bloom consumes 250 Resolve only when slash %d begins" % [i + 1])
 		_check(is_equal_approx(_mulan().get_petals(), minf(MulanMoves.MAX_PETALS, petals_before + float(i + 1) * MulanMoves.PETALS_PER_HEAVY_E_SLASH)), "Rapid Bloom grants half a petal by slash %d" % [i + 1])
+		if rig != null:
+			_check(rig._heavy_slash_spin == (i > 0), "Rapid Bloom sword spin follows the slash cycle")
 		var stepped := previous_z - _player.global_position.z
 		_check(absf(stepped - MulanMoves.HEAVY_E_STEP_DISTANCE) <= 0.08, "Rapid Bloom slash %d takes one forward step" % [i + 1])
 		previous_z = _player.global_position.z

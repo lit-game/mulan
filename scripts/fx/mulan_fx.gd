@@ -55,20 +55,25 @@ static func giant_sword(parent: Node, world_pos: Vector3, delay: float = 0.0) ->
 	var gold := _material(GOLD)
 	var dark := _material(DARK)
 
+	var model := Node3D.new()
+	model.name = "SwordModel"
+	model.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	root.add_child(model)
+
 	var aura := MeshInstance3D.new()
 	var aura_mesh := _box(Vector3(0.62, 3.1, 0.20))
 	aura.mesh = aura_mesh
 	aura.material_override = _glow_material(GOLD, 0.28)
 	aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	aura.position = Vector3(0.0, 1.62, 0.0)
-	root.add_child(aura)
+	model.add_child(aura)
 
-	_mesh(root, _cylinder(0.29, 0.0, 0.38), steel, Vector3(0.0, 0.19, 0.0))
-	_mesh(root, _box(Vector3(0.42, 2.55, 0.10)), steel, Vector3(0.0, 1.62, 0.0))
-	_mesh(root, _box(Vector3(0.10, 2.45, 0.12)), dark, Vector3(0.0, 1.64, 0.0))
-	_mesh(root, _box(Vector3(0.92, 0.11, 0.20)), gold, Vector3(0.0, 2.94, 0.0))
-	_mesh(root, _box(Vector3(0.14, 0.56, 0.14)), dark, Vector3(0.0, 3.25, 0.0))
-	_mesh(root, _sphere(0.13), gold, Vector3(0.0, 3.58, 0.0))
+	_mesh(model, _cylinder(0.29, 0.0, 0.38), steel, Vector3(0.0, 0.19, 0.0))
+	_mesh(model, _box(Vector3(0.42, 2.55, 0.10)), steel, Vector3(0.0, 1.62, 0.0))
+	_mesh(model, _box(Vector3(0.10, 2.45, 0.12)), dark, Vector3(0.0, 1.64, 0.0))
+	_mesh(model, _box(Vector3(0.92, 0.11, 0.20)), gold, Vector3(0.0, 2.94, 0.0))
+	_mesh(model, _box(Vector3(0.14, 0.56, 0.14)), dark, Vector3(0.0, 3.25, 0.0))
+	_mesh(model, _sphere(0.13), gold, Vector3(0.0, 3.58, 0.0))
 
 	var tween := root.create_tween()
 	if delay > 0.0:

@@ -39,6 +39,7 @@ var _light_q_recast_left := 0.0
 var _heavy_q_pressing := false
 var _heavy_q_hold := 0.0
 var _heavy_q_consumed := false
+var _heavy_chain_index := 0
 var _queued_pursuit := false
 var _heavy_e_step_cycle := -1
 var _heavy_e_paid_cycle := -1
@@ -424,7 +425,10 @@ func _tick_action(delta: float) -> void:
 			if use_charged:
 				_start_charged_basic()
 			else:
-				_start_action(MulanMoves.get_def(def.chain_to))
+				var next_def := MulanMoves.get_def(def.chain_to)
+				if MulanMoves.is_heavy_basic(next_def.id):
+					_heavy_chain_index = MulanMoves.basic_chain(MulanMoves.Form.HEAVY).find(next_def.id)
+				_start_action(next_def)
 			return
 
 	if _action_time >= def.duration:
@@ -460,6 +464,7 @@ func _start_basic_stage(index: int) -> void:
 	if chain.is_empty():
 		player.set_state(Player.State.FREE)
 		return
+	_heavy_chain_index = index if form == MulanMoves.Form.HEAVY else 0
 	_start_action(MulanMoves.get_def(chain[clampi(index, 0, chain.size() - 1)]))
 
 
@@ -1033,10 +1038,14 @@ func update_rig() -> void:
 			_apply_rig_form(form)
 		if _action.id == MulanMoves.ID_HE_RAPID:
 			var slash_cycle := mini(_action.hit_times.size() - 1, int(floor((_action_time + 0.0001) / MulanMoves.HEAVY_E_CYCLE_TIME)))
+			_rig.set_heavy_slash_spin(slash_cycle > 0)
 			_rig.set_pose(&"heavy_rapid_b" if slash_cycle % 2 == 1 else &"heavy_rapid")
 		else:
+			var heavy_basic := MulanMoves.is_heavy_basic(_action.id)
+			_rig.set_heavy_slash_spin(heavy_basic and _heavy_chain_index > 0)
 			_rig.set_pose(_action.anim)
 		return
+	_rig.set_heavy_slash_spin(false)
 	_apply_rig_form(form)
 	if _heavy_q_pressing:
 		_rig.set_charge(2, clampf(_heavy_q_hold / MulanMoves.HEAVY_OBSERVE_Q_FULL, 0.0, 1.0))

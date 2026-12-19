@@ -23,6 +23,8 @@ var _form: StringName = &"light"
 var _blade_l_mat: StandardMaterial3D
 var _blade_r_mat: StandardMaterial3D
 var _heavy_mat: StandardMaterial3D
+var _heavy_model: Node3D
+var _heavy_slash_spin := false
 
 
 func _ready() -> void:
@@ -137,37 +139,40 @@ func _build_mulan() -> void:
 
 
 func _build_light_blade(weapon: Node3D, blade_mat: StandardMaterial3D, red: Material, dark: Material) -> void:
-	_mesh(weapon, _capsule_mesh(0.030, 0.28, 6), dark, Vector3(0.0, 0.0, 0.0))
-	_mesh(weapon, _sphere_mesh(0.048), red, Vector3(0.0, 0.16, 0.0))
-	_mesh(weapon, _box_mesh(Vector3(0.19, 0.042, 0.06)), _material(GOLD), Vector3(0.0, -0.14, 0.0))
-	_mesh(weapon, _box_mesh(Vector3(0.095, 0.62, 0.035)), blade_mat, Vector3(0.0, -0.46, 0.0))
-	_mesh(weapon, _box_mesh(Vector3(0.025, 0.58, 0.041)), dark, Vector3(0.0, -0.47, 0.0))
+	var model := _sword_model(weapon)
+	_mesh(model, _capsule_mesh(0.030, 0.28, 6), dark, Vector3(0.0, 0.0, 0.0))
+	_mesh(model, _sphere_mesh(0.048), red, Vector3(0.0, 0.16, 0.0))
+	_mesh(model, _box_mesh(Vector3(0.19, 0.042, 0.06)), _material(GOLD), Vector3(0.0, -0.14, 0.0))
+	_mesh(model, _box_mesh(Vector3(0.095, 0.62, 0.035)), blade_mat, Vector3(0.0, -0.46, 0.0))
+	_mesh(model, _box_mesh(Vector3(0.025, 0.58, 0.041)), dark, Vector3(0.0, -0.47, 0.0))
 	var tip_mesh := CylinderMesh.new()
 	tip_mesh.top_radius = 0.0
 	tip_mesh.bottom_radius = 0.085
 	tip_mesh.height = 0.16
 	tip_mesh.radial_segments = 4
 	tip_mesh.rings = 1
-	var tip := _mesh(weapon, tip_mesh, blade_mat, Vector3(0.0, -0.85, 0.0))
+	var tip := _mesh(model, tip_mesh, blade_mat, Vector3(0.0, -0.85, 0.0))
 	tip.rotation_degrees = Vector3(180.0, 0.0, 0.0)
 	tip.scale = Vector3(0.95, 1.0, 0.36)
 
 
 func _build_heavy_blade(heavy: Node3D, red: Material, dark: Material, gold: Material) -> void:
-	_mesh(heavy, _capsule_mesh(0.046, 0.40, 6), dark, Vector3(0.0, 0.06, 0.0))
-	_mesh(heavy, _sphere_mesh(0.070), red, Vector3(0.0, 0.26, 0.0))
-	_mesh(heavy, _box_mesh(Vector3(0.15, 0.34, 0.045)), red, Vector3(0.0, 0.42, 0.09))
-	_mesh(heavy, _box_mesh(Vector3(0.52, 0.095, 0.17)), gold, Vector3(0.0, -0.14, 0.0))
-	_mesh(heavy, _box_mesh(Vector3(0.36, 1.04, 0.09)), _heavy_mat, Vector3(0.0, -0.70, 0.0))
-	_mesh(heavy, _box_mesh(Vector3(0.075, 0.94, 0.10)), dark, Vector3(0.0, -0.71, 0.0))
-	_mesh(heavy, _box_mesh(Vector3(0.45, 0.06, 0.11)), gold, Vector3(0.0, -0.24, 0.0))
+	var model := _sword_model(heavy)
+	_heavy_model = model
+	_mesh(model, _capsule_mesh(0.046, 0.40, 6), dark, Vector3(0.0, 0.06, 0.0))
+	_mesh(model, _sphere_mesh(0.070), red, Vector3(0.0, 0.26, 0.0))
+	_mesh(model, _box_mesh(Vector3(0.15, 0.34, 0.045)), red, Vector3(0.0, 0.42, 0.09))
+	_mesh(model, _box_mesh(Vector3(0.52, 0.095, 0.17)), gold, Vector3(0.0, -0.14, 0.0))
+	_mesh(model, _box_mesh(Vector3(0.36, 1.04, 0.09)), _heavy_mat, Vector3(0.0, -0.70, 0.0))
+	_mesh(model, _box_mesh(Vector3(0.075, 0.94, 0.10)), dark, Vector3(0.0, -0.71, 0.0))
+	_mesh(model, _box_mesh(Vector3(0.45, 0.06, 0.11)), gold, Vector3(0.0, -0.24, 0.0))
 	var tip_mesh := CylinderMesh.new()
 	tip_mesh.top_radius = 0.0
 	tip_mesh.bottom_radius = 0.25
 	tip_mesh.height = 0.30
 	tip_mesh.radial_segments = 4
 	tip_mesh.rings = 1
-	var tip := _mesh(heavy, tip_mesh, _heavy_mat, Vector3(0.0, -1.37, 0.0))
+	var tip := _mesh(model, tip_mesh, _heavy_mat, Vector3(0.0, -1.37, 0.0))
 	tip.rotation_degrees = Vector3(180.0, 0.0, 0.0)
 	tip.scale = Vector3(0.34 / 0.25, 1.0, 0.085 / 0.25)
 
@@ -185,9 +190,15 @@ func _apply() -> void:
 	_apply_heavy_grip(extra)
 
 
+func set_heavy_slash_spin(on: bool) -> void:
+	_heavy_slash_spin = on
+
+
 func _apply_heavy_grip(extra: Dictionary) -> void:
 	if not _joints.has(&"heavy_weapon"):
 		return
+	if _heavy_model != null and is_instance_valid(_heavy_model):
+		_heavy_model.rotation_degrees = Vector3(0.0, 0.0 if _heavy_slash_spin else 90.0, 0.0)
 	var desired: Vector3 = _current.get(&"heavy_weapon", Vector3.ZERO) + extra.get(&"heavy_weapon", Vector3.ZERO)
 	var parent_basis := Basis.from_euler(_current.get(&"hips", Vector3.ZERO))
 	parent_basis *= Basis.from_euler(_current.get(&"chest", Vector3.ZERO) + extra.get(&"chest", Vector3.ZERO))

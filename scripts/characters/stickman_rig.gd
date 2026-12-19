@@ -135,13 +135,14 @@ func _build() -> void:
 
 
 func _build_sword(weapon: Node3D, red: Material, dark: Material, ink: Material) -> void:
-	_mesh(weapon, _capsule_mesh(0.036, 0.38, 6), dark, Vector3(0.0, 0.02, 0.0))
-	_mesh(weapon, _sphere_mesh(0.058), red, Vector3(0.0, 0.23, 0.0))
-	var tassel := _mesh(weapon, _box_mesh(Vector3(0.035, 0.24, 0.02)), red, Vector3(0.0, 0.36, 0.07))
+	var model := _sword_model(weapon)
+	_mesh(model, _capsule_mesh(0.036, 0.38, 6), dark, Vector3(0.0, 0.02, 0.0))
+	_mesh(model, _sphere_mesh(0.058), red, Vector3(0.0, 0.23, 0.0))
+	var tassel := _mesh(model, _box_mesh(Vector3(0.035, 0.24, 0.02)), red, Vector3(0.0, 0.36, 0.07))
 	tassel.rotation_degrees = Vector3(-28.0, 0.0, 8.0)
-	_mesh(weapon, _box_mesh(Vector3(0.39, 0.075, 0.125)), red, Vector3(0.0, -0.17, 0.0))
-	_mesh(weapon, _box_mesh(Vector3(0.24, 1.28, 0.06)), _blade_mat, Vector3(0.0, -0.85, 0.0))
-	_mesh(weapon, _box_mesh(Vector3(0.05, 1.16, 0.068)), ink, Vector3(0.0, -0.86, 0.0))
+	_mesh(model, _box_mesh(Vector3(0.39, 0.075, 0.125)), red, Vector3(0.0, -0.17, 0.0))
+	_mesh(model, _box_mesh(Vector3(0.24, 1.28, 0.06)), _blade_mat, Vector3(0.0, -0.85, 0.0))
+	_mesh(model, _box_mesh(Vector3(0.05, 1.16, 0.068)), ink, Vector3(0.0, -0.86, 0.0))
 
 	var tip_mesh := CylinderMesh.new()
 	tip_mesh.top_radius = 0.0
@@ -149,10 +150,17 @@ func _build_sword(weapon: Node3D, red: Material, dark: Material, ink: Material) 
 	tip_mesh.height = 0.30
 	tip_mesh.radial_segments = 4
 	tip_mesh.rings = 1
-	var tip := _mesh(weapon, tip_mesh, _blade_mat, Vector3(0.0, -1.64, 0.0))
+	var tip := _mesh(model, tip_mesh, _blade_mat, Vector3(0.0, -1.64, 0.0))
 	tip.rotation_degrees = Vector3(180.0, 0.0, 0.0)
 	tip.scale = Vector3(0.24 / 0.17, 1.0, 0.06 / 0.17)
 
+
+func _sword_model(weapon: Node3D) -> Node3D:
+	var model := Node3D.new()
+	model.name = "SwordModel"
+	model.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	weapon.add_child(model)
+	return model
 
 func _build_charge_ring() -> void:
 	_ring_mat = _material(Color(INK, 0.8))
