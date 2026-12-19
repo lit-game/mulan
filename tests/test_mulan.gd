@@ -464,6 +464,12 @@ func _test_mulan_heavy_q_charge_release() -> void:
 	_check(_monster.health == before, "pressing heavy Q deals no damage")
 	var charge_rig := _player.get_node_or_null("Rig/HeroRig") as MulanRig
 	_check(charge_rig != null and charge_rig._active_pose == &"heavy_q_charge", "charging heavy Q kneels with the sword slanted rear-right")
+	var charge_pos := _player.global_position
+	Input.action_press(&"move_forward")
+	for i in 20:
+		await ctx._tree.physics_frame
+	Input.action_release(&"move_forward")
+	_check(_player.global_position.distance_to(charge_pos) < 0.05, "charging heavy Q roots the hero in place")
 	var held_snapshot: Dictionary = _player.get_hero_snapshot()
 	_check(_slot_state(held_snapshot, "Q") == "charging", "holding heavy Q exposes the charging slot state")
 	var held_charge: Dictionary = held_snapshot.get("charge", {})

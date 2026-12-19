@@ -102,6 +102,11 @@ func is_action_invulnerable() -> bool:
 	return false
 
 
+## True while the hero holds the player in place (e.g. charging a heavy Q).
+func is_rooted() -> bool:
+	return false
+
+
 func defense_against(_center: Vector3) -> int:
 	return Defense.NONE
 

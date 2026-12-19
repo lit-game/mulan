@@ -206,6 +206,11 @@ func is_action_invulnerable() -> bool:
 	return _action.invulnerable_at(_action_time) or _action.defense_at(_action_time) != Defense.NONE
 
 
+## Holding the heavy Q charge roots the hero in place until release or full charge.
+func is_rooted() -> bool:
+	return _heavy_q_pressing and form == MulanMoves.Form.HEAVY and _action == null
+
+
 func defense_against(_center: Vector3) -> int:
 	if _action == null:
 		return Defense.NONE

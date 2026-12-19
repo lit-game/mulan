@@ -537,6 +537,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _tick_free(_delta: float) -> void:
+	if _hero != null and _hero.is_rooted():
+		_accelerate(Vector3.ZERO, _delta)
+		return
 	var dir := _move_input()
 	if dir != Vector3.ZERO:
 		_turn_toward(dir, TURN_SPEED * _delta)
