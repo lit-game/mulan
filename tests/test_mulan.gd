@@ -4,6 +4,7 @@ extends "res://tests/test_suite.gd"
 
 func run() -> void:
 	await _test_mulan_default_hero()
+	await _test_mulan_tuning_data()
 	await _test_mulan_light_basics_and_charge()
 	await _test_mulan_light_skills()
 	await _test_mulan_light_q_windmill()
@@ -32,6 +33,77 @@ func _test_mulan_default_hero() -> void:
 	_check((snapshot.get("slots", []) as Array).size() == 4, "Mulan snapshot includes Q/E/R/T slots")
 	_check(_mulan().get_form() == MulanMoves.Form.LIGHT, "Mulan starts in light form")
 	_check(is_equal_approx(_mulan().get_resolve(), 0.0) and is_equal_approx(_mulan().get_petals(), 0.0), "Mulan starts with no resources")
+
+
+func _test_mulan_tuning_data() -> void:
+	var expected_lunges: Dictionary = {
+		MulanMoves.ID_L1: [MulanMoves.LIGHT_BASIC_LUNGE_DISTANCE[0], MulanMoves.LIGHT_BASIC_LUNGE_TIME[0]],
+		MulanMoves.ID_L2: [MulanMoves.LIGHT_BASIC_LUNGE_DISTANCE[1], MulanMoves.LIGHT_BASIC_LUNGE_TIME[1]],
+		MulanMoves.ID_L3: [MulanMoves.LIGHT_BASIC_LUNGE_DISTANCE[2], MulanMoves.LIGHT_BASIC_LUNGE_TIME[2]],
+		MulanMoves.ID_L4: [MulanMoves.LIGHT_BASIC_LUNGE_DISTANCE[3], MulanMoves.LIGHT_BASIC_LUNGE_TIME[3]],
+		MulanMoves.ID_L5: [MulanMoves.LIGHT_BASIC_LUNGE_DISTANCE[4], MulanMoves.LIGHT_BASIC_LUNGE_TIME[4]],
+		MulanMoves.ID_LCHARGED: [MulanMoves.LIGHT_CHARGED_LUNGE_DISTANCE, MulanMoves.LIGHT_CHARGED_LUNGE_TIME],
+		MulanMoves.ID_LCOUNTER: [MulanMoves.LIGHT_COUNTER_LUNGE_DISTANCE, MulanMoves.LIGHT_COUNTER_LUNGE_TIME],
+		MulanMoves.ID_LQ1: [MulanMoves.LIGHT_Q1_LUNGE_DISTANCE, MulanMoves.LIGHT_Q1_LUNGE_TIME],
+		MulanMoves.ID_LQ2: [MulanMoves.LIGHT_Q2_LUNGE_DISTANCE, MulanMoves.LIGHT_Q2_LUNGE_TIME],
+		MulanMoves.ID_LERECAST: [MulanMoves.LE_RECAST_LUNGE_DISTANCE, MulanMoves.LE_RECAST_LUNGE_TIME],
+		MulanMoves.ID_LR_SWITCH: [MulanMoves.LIGHT_R_LUNGE_DISTANCE, MulanMoves.LIGHT_R_LUNGE_TIME],
+		MulanMoves.ID_H1: [MulanMoves.HEAVY_BASIC_LUNGE_DISTANCE[0], MulanMoves.HEAVY_BASIC_LUNGE_TIME[0]],
+		MulanMoves.ID_H2: [MulanMoves.HEAVY_BASIC_LUNGE_DISTANCE[1], MulanMoves.HEAVY_BASIC_LUNGE_TIME[1]],
+		MulanMoves.ID_H3: [MulanMoves.HEAVY_BASIC_LUNGE_DISTANCE[2], MulanMoves.HEAVY_BASIC_LUNGE_TIME[2]],
+		MulanMoves.ID_H4: [MulanMoves.HEAVY_BASIC_LUNGE_DISTANCE[3], MulanMoves.HEAVY_BASIC_LUNGE_TIME[3]],
+		MulanMoves.ID_HCHARGED: [MulanMoves.HEAVY_CHARGED_LUNGE_DISTANCE, MulanMoves.HEAVY_CHARGED_LUNGE_TIME],
+		MulanMoves.ID_HCHARGED_FOLLOW: [MulanMoves.HEAVY_CHARGED_FOLLOW_LUNGE_DISTANCE, MulanMoves.HEAVY_CHARGED_FOLLOW_LUNGE_TIME],
+		MulanMoves.ID_HCOUNTER: [MulanMoves.HEAVY_COUNTER_LUNGE_DISTANCE, MulanMoves.HEAVY_COUNTER_LUNGE_TIME],
+		MulanMoves.ID_HQ_RUSH: [MulanMoves.HEAVY_Q_RUSH_DISTANCE, MulanMoves.HEAVY_Q_RUSH_LUNGE_TIME],
+		MulanMoves.ID_HQ_SLASH: [MulanMoves.HEAVY_Q_SLASH_LUNGE_DISTANCE, MulanMoves.HEAVY_Q_SLASH_LUNGE_TIME],
+		MulanMoves.ID_T_GUARDIAN: [MulanMoves.GUARDIAN_LUNGE_DISTANCE, MulanMoves.GUARDIAN_LUNGE_TIME],
+	}
+	var lunges_follow_constants := true
+	for id in expected_lunges:
+		var def := MulanMoves.get_def(id)
+		var expected: Array = expected_lunges[id]
+		if not is_equal_approx(def.lunge_distance, float(expected[0])) or not is_equal_approx(def.lunge_time, float(expected[1])):
+			lunges_follow_constants = false
+	_check(lunges_follow_constants, "all Mulan lunge definitions reference shared displacement constants")
+	_check(is_equal_approx(MulanMoves.LIGHT_Q2_ROLL_FROM, MulanMoves.LIGHT_Q2_RELEASE_TIME * MulanMoves.LIGHT_Q2_ROLL_FRACTION), "Skywheel Slash roll window derives from its release time")
+	_check(is_equal_approx(MulanMoves.HEAVY_Q_RUSH_LUNGE_TIME, MulanMoves.HEAVY_Q_RUSH_TIME * MulanMoves.HEAVY_Q_RUSH_LUNGE_FRACTION), "Cangpo Advance lunge timing derives from its rush duration")
+	_check(is_equal_approx(MulanMoves.HEAVY_Q_SLASH_LUNGE_TIME, MulanMoves.HEAVY_Q_SLASH_TIME * MulanMoves.HEAVY_Q_SLASH_LUNGE_FRACTION), "Cangpo Slash lunge timing derives from its slash duration")
+	_check(is_equal_approx(MulanMoves.HEAVY_E_STEP_SPEED, MulanMoves.HEAVY_E_STEP_DISTANCE / MulanMoves.HEAVY_E_STEP_TIME), "Rapid Bloom step speed derives from step distance and time")
+	_check(MulanMoves.HEAVY_E_MAX_SLASHES == int(MulanMoves.MAX_RESOLVE / MulanMoves.RESOLVE_PER_HEAVY_E_SLASH), "Rapid Bloom slash budget derives from Resolve values")
+	_check(MulanMoves.LIGHT_Q2_WINDMILL_DIRECTION < 0.0 and MulanMoves.LIGHT_Q2_WINDMILL_TURNS > 0.0, "Skywheel Slash windmill direction and turn count are tunable constants")
+	var slot_totals := {}
+	var initial_snapshot := _player.get_hero_snapshot()
+	for slot_variant in initial_snapshot.get("slots", []):
+		if slot_variant is Dictionary:
+			var slot: Dictionary = slot_variant
+			slot_totals[String(slot.get("key", ""))] = float(slot.get("total", 0.0))
+	_check(is_equal_approx(float(slot_totals.get("Q", 0.0)), MulanMoves.LIGHT_Q_COOLDOWN), "HUD Q cooldown total references LIGHT_Q_COOLDOWN")
+	_check(is_equal_approx(float(slot_totals.get("E", 0.0)), MulanMoves.LIGHT_E_COOLDOWN), "HUD E cooldown total references LIGHT_E_COOLDOWN")
+	_check(is_equal_approx(float(slot_totals.get("R", 0.0)), MulanMoves.LIGHT_R_COOLDOWN), "HUD R cooldown total references LIGHT_R_COOLDOWN")
+	_check(is_equal_approx(float(slot_totals.get("T", 0.0)), MulanMoves.T_COOLDOWN), "HUD T cooldown total references T_COOLDOWN")
+	_player.press_slot(Hero.Slot.R)
+	var switched_total := 0.0
+	for slot_variant in _player.get_hero_snapshot().get("slots", []):
+		if slot_variant is Dictionary:
+			var slot: Dictionary = slot_variant
+			if String(slot.get("key", "")) == "R":
+				switched_total = float(slot.get("total", 0.0))
+	_check(is_equal_approx(switched_total, MulanMoves.LIGHT_R_COOLDOWN), "HUD keeps the cooldown total actually started by light R after switching form")
+	_check(await _wait_state(Player.State.FREE, 50), "Blooming Edge returns to FREE during tuning checks")
+	_check(await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.R) <= 0.0, 90), "R cooldown clears before the reverse switch check")
+	_player.press_slot(Hero.Slot.R)
+	switched_total = 0.0
+	for slot_variant in _player.get_hero_snapshot().get("slots", []):
+		if slot_variant is Dictionary:
+			var slot: Dictionary = slot_variant
+			if String(slot.get("key", "")) == "R":
+				switched_total = float(slot.get("total", 0.0))
+	_check(is_equal_approx(switched_total, MulanMoves.HEAVY_R_COOLDOWN), "HUD keeps the cooldown total actually started by heavy R after switching form")
+	_check(await _wait_state(Player.State.FREE, 50), "Blooming Return returns to FREE during tuning checks")
+	_mulan()._cooldowns[Hero.Slot.R] = 0.0
+	_mulan()._cooldown_totals[Hero.Slot.R] = 0.0
+
 
 func _test_mulan_light_basics_and_charge() -> void:
 	await _fresh_monster(500)
@@ -71,7 +143,7 @@ func _test_mulan_light_skills() -> void:
 	var before := _monster.health
 	var resolve_before := _mulan().get_resolve()
 	_player.press_slot(Hero.Slot.Q)
-	_check(_mulan().get_cooldown(Hero.Slot.Q) > 0.0, "light Q starts its cooldown")
+	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.Q), MulanMoves.LIGHT_Q_COOLDOWN), "light Q starts its full cooldown")
 	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "light Q press starts Air Split")
 	_check(await _wait_health_at_most(before - 60, 70), "Air Split lands three hits for 60")
 	_check(await _wait_state(Player.State.FREE, 40), "Air Split returns to FREE")
@@ -161,7 +233,7 @@ func _test_mulan_light_q_windmill() -> void:
 		_check(arms_rotate_about_axis, "Skywheel Slash rotates the spread arms around the head-foot axis")
 		_check(spun, "Skywheel Slash spins through the slash action")
 		_check(reversed, "Skywheel Slash spins in the reversed direction")
-		_check(min_spin < -TAU * 1.9, "Skywheel Slash completes two full reversed rotations before the skill ends")
+		_check(min_spin < -TAU * (MulanMoves.LIGHT_Q2_WINDMILL_TURNS - 0.1), "Skywheel Slash completes two full reversed rotations before the skill ends")
 		_check(not jumped and _player.global_position.y - recast_y < 0.05, "Skywheel Slash recast does not jump or rise off the floor")
 	_check(await _wait_state(Player.State.FREE, 90), "Skywheel Slash windmill recast returns to FREE")
 	if rig != null:

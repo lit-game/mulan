@@ -34,6 +34,52 @@ const LIGHT_R_COOLDOWN := 1.0
 const HEAVY_R_COOLDOWN := 1.0
 const T_COOLDOWN := 40.0
 
+const LIGHT_BASIC_LUNGE_DISTANCE: Array[float] = [0.5, 0.5, 0.5, 0.55, 0.9]
+const LIGHT_BASIC_LUNGE_TIME: Array[float] = [0.10, 0.10, 0.10, 0.11, 0.15]
+const LIGHT_CHARGED_LUNGE_DISTANCE := 1.0
+const LIGHT_CHARGED_LUNGE_TIME := 0.30
+const LIGHT_COUNTER_LUNGE_DISTANCE := 1.2
+const LIGHT_COUNTER_LUNGE_TIME := 0.20
+const LIGHT_Q1_LUNGE_DISTANCE := 2.0
+const LIGHT_Q1_LUNGE_TIME := 0.30
+const LIGHT_Q2_HIT_FRACTIONS: Array[float] = [3.0 / 14.0, 5.0 / 14.0, 0.5, 2.0 / 3.0]
+const LIGHT_Q2_ROLL_FRACTION := 2.0 / 7.0
+const LIGHT_Q2_LUNGE_FRACTION := 5.0 / 12.0
+const LIGHT_Q2_ROLL_FROM := LIGHT_Q2_RELEASE_TIME * LIGHT_Q2_ROLL_FRACTION
+const LIGHT_Q2_LUNGE_DISTANCE := 1.8
+const LIGHT_Q2_LUNGE_TIME := LIGHT_Q2_RELEASE_TIME * LIGHT_Q2_LUNGE_FRACTION
+const LIGHT_Q2_WINDMILL_TURNS := 2.0
+const LIGHT_Q2_WINDMILL_DIRECTION := -1.0
+const LIGHT_RECAST_LUNGE_DISTANCE := 0.5
+const LIGHT_RECAST_LUNGE_TIME := 0.10
+const LIGHT_R_LUNGE_DISTANCE := 0.8
+const LIGHT_R_LUNGE_TIME := 0.15
+
+const HEAVY_BASIC_LUNGE_DISTANCE: Array[float] = [0.7, 0.7, 0.75, 1.0]
+const HEAVY_BASIC_LUNGE_TIME: Array[float] = [0.14, 0.14, 0.15, 0.20]
+const HEAVY_CHARGED_LUNGE_DISTANCE := 2.6
+const HEAVY_CHARGED_LUNGE_TIME := 0.28
+const HEAVY_CHARGED_FOLLOW_LUNGE_DISTANCE := 6.2
+const HEAVY_CHARGED_FOLLOW_LUNGE_TIME := 0.27
+const HEAVY_COUNTER_LUNGE_DISTANCE := 2.2
+const HEAVY_COUNTER_LUNGE_TIME := 0.30
+const HEAVY_Q_RUSH_LUNGE_FRACTION := 0.28 / 0.30
+const HEAVY_Q_RUSH_LUNGE_TIME := HEAVY_Q_RUSH_TIME * HEAVY_Q_RUSH_LUNGE_FRACTION
+const HEAVY_Q_RUSH_DISTANCE := 1.6
+const HEAVY_Q_SLASH_LUNGE_FRACTION := 0.15 / 0.78
+const HEAVY_Q_SLASH_LUNGE_TIME := HEAVY_Q_SLASH_TIME * HEAVY_Q_SLASH_LUNGE_FRACTION
+const HEAVY_Q_SLASH_LUNGE_DISTANCE := 0.6
+const HEAVY_Q_LOCK_RANGE := 12.0
+const HEAVY_Q_PURSUIT_AHEAD_OFFSET := 2.5
+const HEAVY_Q_PURSUIT_SCATTER_RADIUS := 0.55
+const HEAVY_Q_PURSUIT_FIRST_DELAY := 0.08
+const HEAVY_Q_PURSUIT_DELAY_STEP := 0.09
+const HEAVY_Q_PURSUIT_IMPACT_DELAY := 0.18
+const HEAVY_Q_PURSUIT_DAMAGE := 46
+const HEAVY_Q_PURSUIT_HIT_BLEND := 0.25
+const GUARDIAN_LUNGE_DISTANCE := 1.2
+const GUARDIAN_LUNGE_TIME := 0.30
+
 const LE_THROW_SPEED := 22.0
 const LE_RANGE := 8.5
 const LE_THROW_OFFSET := 0.65
@@ -47,6 +93,10 @@ const LE_ORBIT_RADIUS := 0.95
 const LE_ORBIT_HEIGHT := 1.25
 const LE_ORBIT_BOB := 0.12
 const LE_BLINK_MAX := 10.0
+const LE_BLINK_PROBE_HEIGHT := 0.06
+const LE_THROW_RELEASE_TIME := 0.10
+const LE_RECAST_LUNGE_DISTANCE := 0.5
+const LE_RECAST_LUNGE_TIME := 0.10
 
 ## Heavy E Rapid Bloom repeats one step-slash cycle (up to four times).
 ## FIRST_HIT: slash hit lands inside each cycle.
@@ -60,6 +110,8 @@ const HEAVY_E_RECOVERY := 0.05
 const HEAVY_E_SLASH_END := HEAVY_E_STEP_TIME + HEAVY_E_SLASH_TIME
 const HEAVY_E_CYCLE_TIME := HEAVY_E_SLASH_END + HEAVY_E_RECOVERY
 const HEAVY_E_STEP_DISTANCE := 0.75
+const HEAVY_E_STEP_SPEED := HEAVY_E_STEP_DISTANCE / HEAVY_E_STEP_TIME
+const HEAVY_E_MAX_SLASHES := int(MAX_RESOLVE / RESOLVE_PER_HEAVY_E_SLASH)
 ## Turn rate applied while reading move input in the post-slash recovery gap.
 const HEAVY_E_TURN_SPEED := 40.0
 
@@ -204,126 +256,126 @@ static func damage_type_name(damage_type: int) -> String:
 
 static func _build_defs() -> Dictionary:
 	var lq2_hit_times: Array = []
-	for fraction in [3.0 / 14.0, 5.0 / 14.0, 0.5, 2.0 / 3.0]:
+	for fraction in LIGHT_Q2_HIT_FRACTIONS:
 		lq2_hit_times.append(fraction * LIGHT_Q2_RELEASE_TIME)
 	var list: Array[Def] = [
 		# --- Light form: dual-blade basics (5-hit chain, each hit builds Resolve)
 		_def(ID_L1, "Twin Fang I", Form.LIGHT, &"light_slash_a", DamageType.NORMAL, 18, [0.10], 2.3, 75.0, 0.32, {
-			"windup": 0.10, "roll_from": 0.17, "chain_from": 0.19, "chain_to": ID_L2,
-			"lunge_distance": 0.5, "lunge_time": 0.10, "resolve_gain": RESOLVE_ON_BASIC_HIT,
+			"roll_from": 0.17, "chain_from": 0.19, "chain_to": ID_L2,
+			"lunge_distance": LIGHT_BASIC_LUNGE_DISTANCE[0], "lunge_time": LIGHT_BASIC_LUNGE_TIME[0], "resolve_gain": RESOLVE_ON_BASIC_HIT,
 			"shake": 0.10, "hit_stop": 0.012,
 		}),
 		_def(ID_L2, "Twin Fang II", Form.LIGHT, &"light_slash_b", DamageType.NORMAL, 18, [0.11], 2.3, 75.0, 0.34, {
-			"windup": 0.11, "roll_from": 0.18, "chain_from": 0.20, "chain_to": ID_L3,
-			"lunge_distance": 0.5, "lunge_time": 0.10, "resolve_gain": RESOLVE_ON_BASIC_HIT,
+			"roll_from": 0.18, "chain_from": 0.20, "chain_to": ID_L3,
+			"lunge_distance": LIGHT_BASIC_LUNGE_DISTANCE[1], "lunge_time": LIGHT_BASIC_LUNGE_TIME[1], "resolve_gain": RESOLVE_ON_BASIC_HIT,
 			"shake": 0.10, "hit_stop": 0.012,
 		}),
 		_def(ID_L3, "Twin Fang III", Form.LIGHT, &"light_slash_c", DamageType.NORMAL, 20, [0.12], 2.4, 80.0, 0.36, {
-			"windup": 0.12, "roll_from": 0.19, "chain_from": 0.21, "chain_to": ID_L4,
-			"lunge_distance": 0.5, "lunge_time": 0.10, "resolve_gain": RESOLVE_ON_BASIC_HIT,
+			"roll_from": 0.19, "chain_from": 0.21, "chain_to": ID_L4,
+			"lunge_distance": LIGHT_BASIC_LUNGE_DISTANCE[2], "lunge_time": LIGHT_BASIC_LUNGE_TIME[2], "resolve_gain": RESOLVE_ON_BASIC_HIT,
 			"shake": 0.11, "hit_stop": 0.014,
 		}),
 		_def(ID_L4, "Twin Fang IV", Form.LIGHT, &"light_slash_b", DamageType.NORMAL, 22, [0.13], 2.4, 80.0, 0.38, {
-			"windup": 0.13, "roll_from": 0.20, "chain_from": 0.22, "chain_to": ID_L5,
-			"lunge_distance": 0.55, "lunge_time": 0.11, "resolve_gain": RESOLVE_ON_BASIC_HIT,
+			"roll_from": 0.20, "chain_from": 0.22, "chain_to": ID_L5,
+			"lunge_distance": LIGHT_BASIC_LUNGE_DISTANCE[3], "lunge_time": LIGHT_BASIC_LUNGE_TIME[3], "resolve_gain": RESOLVE_ON_BASIC_HIT,
 			"shake": 0.12, "hit_stop": 0.016,
 		}),
 		_def(ID_L5, "Twin Fang V", Form.LIGHT, &"light_slash_c", DamageType.NORMAL, 28, [0.15], 2.6, 100.0, 0.50, {
-			"windup": 0.15, "roll_from": 0.27,
-			"lunge_distance": 0.9, "lunge_time": 0.15, "resolve_gain": RESOLVE_ON_BASIC_HIT,
+			"roll_from": 0.27,
+			"lunge_distance": LIGHT_BASIC_LUNGE_DISTANCE[4], "lunge_time": LIGHT_BASIC_LUNGE_TIME[4], "resolve_gain": RESOLVE_ON_BASIC_HIT,
 			"shake": 0.18, "hit_stop": 0.022,
 		}),
 		_def(ID_LCHARGED, "Whirlwind Petals", Form.LIGHT, &"light_spin", DamageType.NORMAL, 16,
 			[0.14, 0.26, 0.38, 0.52], 2.5, 360.0, 0.72, {
-				"windup": 0.14, "roll_from": 0.20, "lunge_distance": 1.0, "lunge_time": 0.30,
+				"roll_from": 0.20, "lunge_distance": LIGHT_CHARGED_LUNGE_DISTANCE, "lunge_time": LIGHT_CHARGED_LUNGE_TIME,
 				"resolve_gain": RESOLVE_ON_BASIC_HIT, "shake": 0.14, "hit_stop": 0.012,
 			}),
 		_def(ID_LCOUNTER, "Swift Twin Slash", Form.LIGHT, &"light_counter", DamageType.FLOW, 36,
 			[0.10, 0.30], 2.6, 90.0, LIGHT_COUNTER_TIME, {
-				"windup": 0.10, "roll_from": 0.38, "lunge_distance": 1.2, "lunge_time": 0.20,
+				"roll_from": 0.38, "lunge_distance": LIGHT_COUNTER_LUNGE_DISTANCE, "lunge_time": LIGHT_COUNTER_LUNGE_TIME,
 				"resolve_gain": RESOLVE_ON_SKILL_HIT, "shake": 0.20, "hit_stop": 0.025,
 				"iframe_from": 0.0, "iframe_to": LIGHT_COUNTER_TIME,
 				"defense_from": 0.0, "defense_to": LIGHT_COUNTER_TIME, "defense_kind": Hero.Defense.COUNTER,
 			}),
 		_def(ID_LQ1, "Rending Air", Form.LIGHT, &"light_q_dash", DamageType.FLOW, 20,
 			[0.12, 0.22, 0.32], 2.0, 360.0, 0.50, {
-				"windup": 0.12, "roll_from": 0.18, "lunge_distance": 2.0, "lunge_time": 0.30,
+				"roll_from": 0.18, "lunge_distance": LIGHT_Q1_LUNGE_DISTANCE, "lunge_time": LIGHT_Q1_LUNGE_TIME,
 				"resolve_gain": RESOLVE_ON_SKILL_HIT, "shake": 0.15, "hit_stop": 0.018,
 			}),
 		_def(ID_LQ2, "Skywheel Slash", Form.LIGHT, &"light_q_windmill", DamageType.FLOW, 24,
 			lq2_hit_times, 2.6, 360.0, LIGHT_Q2_RELEASE_TIME, {
-				"roll_from": LIGHT_Q2_RELEASE_TIME * (2.0 / 7.0), "lunge_distance": 1.8,
-				"lunge_time": LIGHT_Q2_RELEASE_TIME * (5.0 / 12.0),
+				"roll_from": LIGHT_Q2_ROLL_FROM, "lunge_distance": LIGHT_Q2_LUNGE_DISTANCE,
+				"lunge_time": LIGHT_Q2_LUNGE_TIME,
 				"resolve_gain": RESOLVE_ON_SKILL_HIT, "shake": 0.18, "hit_stop": 0.020,
 			}),
 		_def(ID_LETHROW, "Dance of Flowers", Form.LIGHT, &"light_throw", DamageType.FLOW, 0,
 			[], 0.0, 360.0, 0.32, {
-				"windup": 0.10, "roll_from": 0.12, "spawn_at": 0.10,
+				"windup": LE_THROW_RELEASE_TIME, "roll_from": 0.12, "spawn_at": LE_THROW_RELEASE_TIME,
 			}),
 		_def(ID_LERECAST, "Gathered Bloom", Form.LIGHT, &"light_recast", DamageType.FLOW, 58,
 			[0.16], 2.8, 120.0, 0.42, {
-				"windup": 0.16, "roll_from": 0.25, "lunge_distance": 0.5, "lunge_time": 0.10,
+				"roll_from": 0.25, "lunge_distance": LE_RECAST_LUNGE_DISTANCE, "lunge_time": LE_RECAST_LUNGE_TIME,
 				"resolve_gain": RESOLVE_ON_SKILL_HIT, "shake": 0.30, "hit_stop": 0.040,
 			}),
 		_def(ID_LR_SWITCH, "Blooming Edge", Form.LIGHT, &"light_switch", DamageType.FLOW, 44,
 			[0.20], 3.0, 130.0, 0.48, {
-				"windup": 0.20, "roll_from": 0.27, "lunge_distance": 0.8, "lunge_time": 0.15,
+				"roll_from": 0.27, "lunge_distance": LIGHT_R_LUNGE_DISTANCE, "lunge_time": LIGHT_R_LUNGE_TIME,
 				"resolve_gain": RESOLVE_ON_SKILL_HIT, "shake": 0.30, "hit_stop": 0.040,
 				"defense_from": 0.0, "defense_to": 0.38, "defense_kind": Hero.Defense.DEFLECT,
 			}),
 
 		# --- Heavy form: great-sword basics (4-hit chain)
 		_def(ID_H1, "Heavy Cleave I", Form.HEAVY, &"heavy_slash_a", DamageType.NORMAL, 30, [0.16], 2.5, 80.0, 0.42, {
-			"windup": 0.16, "roll_from": 0.24, "chain_from": 0.24, "chain_to": ID_H2,
-			"lunge_distance": 0.7, "lunge_time": 0.14, "shake": 0.16, "hit_stop": 0.020,
+			"roll_from": 0.24, "chain_from": 0.24, "chain_to": ID_H2,
+			"lunge_distance": HEAVY_BASIC_LUNGE_DISTANCE[0], "lunge_time": HEAVY_BASIC_LUNGE_TIME[0], "shake": 0.16, "hit_stop": 0.020,
 		}),
 		_def(ID_H2, "Heavy Cleave II", Form.HEAVY, &"heavy_slash_b", DamageType.NORMAL, 32, [0.17], 2.5, 80.0, 0.44, {
-			"windup": 0.17, "roll_from": 0.25, "chain_from": 0.25, "chain_to": ID_H3,
-			"lunge_distance": 0.7, "lunge_time": 0.14, "shake": 0.17, "hit_stop": 0.022,
+			"roll_from": 0.25, "chain_from": 0.25, "chain_to": ID_H3,
+			"lunge_distance": HEAVY_BASIC_LUNGE_DISTANCE[1], "lunge_time": HEAVY_BASIC_LUNGE_TIME[1], "shake": 0.17, "hit_stop": 0.022,
 		}),
 		_def(ID_H3, "Heavy Cleave III", Form.HEAVY, &"heavy_slash_a", DamageType.NORMAL, 34, [0.18], 2.6, 85.0, 0.46, {
-			"windup": 0.18, "roll_from": 0.26, "chain_from": 0.26, "chain_to": ID_H4,
-			"lunge_distance": 0.75, "lunge_time": 0.15, "shake": 0.18, "hit_stop": 0.024,
+			"roll_from": 0.26, "chain_from": 0.26, "chain_to": ID_H4,
+			"lunge_distance": HEAVY_BASIC_LUNGE_DISTANCE[2], "lunge_time": HEAVY_BASIC_LUNGE_TIME[2], "shake": 0.18, "hit_stop": 0.024,
 		}),
 		_def(ID_H4, "Heavy Cleave IV", Form.HEAVY, MulanRig.MOTION_LEAP_SLASH, DamageType.NORMAL, 30,
 			[0.20, 0.40], 2.8, 360.0, 0.64, {
-				"windup": 0.20, "roll_from": 0.46, "lunge_distance": 1.0, "lunge_time": 0.20,
+				"roll_from": 0.46, "lunge_distance": HEAVY_BASIC_LUNGE_DISTANCE[3], "lunge_time": HEAVY_BASIC_LUNGE_TIME[3],
 				"shake": 0.28, "hit_stop": 0.030,
 			}),
 		_def(ID_HCHARGED, "Charging Bull", Form.HEAVY, &"heavy_charge", DamageType.NORMAL, 68,
 			[0.18], 2.9, 90.0, 0.64, {
-				"windup": 0.18, "roll_from": 0.27, "lunge_distance": 2.6, "lunge_time": 0.28,
+				"roll_from": 0.27, "lunge_distance": HEAVY_CHARGED_LUNGE_DISTANCE, "lunge_time": HEAVY_CHARGED_LUNGE_TIME,
 				"shake": 0.35, "hit_stop": 0.045,
 			}),
 		_def(ID_HCHARGED_FOLLOW, "Charging Bull Follow-up", Form.HEAVY, MulanRig.MOTION_LEAP_SLASH, DamageType.NORMAL, 48,
 			[0.28], 2.8, 90.0, 0.62, {
-				"windup": 0.28, "roll_from": 0.50, "lunge_distance": 6.2, "lunge_time": 0.27,
+				"roll_from": 0.50, "lunge_distance": HEAVY_CHARGED_FOLLOW_LUNGE_DISTANCE, "lunge_time": HEAVY_CHARGED_FOLLOW_LUNGE_TIME,
 				"shake": 0.28, "hit_stop": 0.032,
 			}),
 		_def(ID_HCOUNTER, "Falling Mountain", Form.HEAVY, &"heavy_leap", DamageType.FLOW, 62,
 			[0.24], 2.9, 110.0, 0.58, {
-				"windup": 0.24, "roll_from": 0.36, "lunge_distance": 2.2, "lunge_time": 0.30,
+				"roll_from": 0.36, "lunge_distance": HEAVY_COUNTER_LUNGE_DISTANCE, "lunge_time": HEAVY_COUNTER_LUNGE_TIME,
 				"vertical_impulse": 5.0, "shake": 0.32, "hit_stop": 0.040,
 			}),
 		_def(ID_HQ_RUSH, "Cangpo Advance", Form.HEAVY, &"heavy_q_rush", DamageType.FLOW, 0,
 			[], 0.0, 360.0, HEAVY_Q_RUSH_TIME, {
-				"windup": 0.0, "roll_from": 0.12, "lunge_distance": 1.6, "lunge_time": 0.28,
+				"roll_from": 0.12, "lunge_distance": HEAVY_Q_RUSH_DISTANCE, "lunge_time": HEAVY_Q_RUSH_LUNGE_TIME,
 				"defense_from": 0.0, "defense_to": HEAVY_Q_RUSH_TIME, "defense_kind": Hero.Defense.DEFLECT,
 			}),
 		_def(ID_HQ_SLASH, "Cangpo Slash", Form.HEAVY, MulanRig.MOTION_LEAP_SLASH, DamageType.FLOW, 55,
 			[0.16], 3.0, 100.0, HEAVY_Q_SLASH_TIME, {
-				"windup": 0.16, "roll_from": 0.24, "lunge_distance": 0.6, "lunge_time": 0.15,
+				"roll_from": 0.24, "lunge_distance": HEAVY_Q_SLASH_LUNGE_DISTANCE, "lunge_time": HEAVY_Q_SLASH_LUNGE_TIME,
 				"shake": 0.30, "hit_stop": 0.040,
 				"defense_from": 0.0, "defense_to": HEAVY_Q_SLASH_DEFLECT_TIME, "defense_kind": Hero.Defense.DEFLECT,
 				"reduction": DAMAGE_REDUCTION, "reduction_from": 0.0, "reduction_to": HEAVY_Q_SLASH_TIME,
 			}),
 		_def(ID_HQ_PURSUIT, "Cangpo Assault", Form.HEAVY, MulanRig.MOTION_LEAP_SLASH, DamageType.ULTIMATE, 0,
 			[0.28], 0.0, 360.0, 0.90, {
-				"windup": 0.28, "roll_from": 0.62,
+				"roll_from": 0.62,
 			}),
 		_def(ID_HE_RAPID, "Rapid Bloom", Form.HEAVY, &"heavy_rapid", DamageType.FLOW, 28,
 			[HEAVY_E_FIRST_HIT], 3.0, 360.0, HEAVY_E_CYCLE_TIME, {
-				"windup": HEAVY_E_FIRST_HIT, "roll_from": HEAVY_E_SLASH_END,
+				"roll_from": HEAVY_E_SLASH_END,
 				"petals_per_hit": PETALS_PER_HEAVY_E_SLASH,
 				"super_armor": true, "reduction": DAMAGE_REDUCTION, "reduction_from": 0.0,
 				"reduction_to": HEAVY_E_CYCLE_TIME,
@@ -331,13 +383,13 @@ static func _build_defs() -> Dictionary:
 			}),
 		_def(ID_HR_SWITCH, "Blooming Return", Form.HEAVY, &"heavy_switch", DamageType.FLOW, 38,
 			[0.16], 3.1, 360.0, 0.44, {
-				"windup": 0.16, "roll_from": 0.25,
+				"roll_from": 0.25,
 				"shake": 0.28, "hit_stop": 0.035,
 				"defense_from": 0.0, "defense_to": 0.35, "defense_kind": Hero.Defense.DEFLECT,
 			}),
 		_def(ID_T_GUARDIAN, "Guardian Blade", Form.LIGHT, &"guardian_leap", DamageType.ULTIMATE, 46,
 			[0.28, 0.44, 0.60, 0.76, 0.94], 3.6, 360.0, GUARDIAN_TIME, {
-				"windup": 0.28, "roll_from": 0.36, "lunge_distance": 1.2, "lunge_time": 0.30,
+				"roll_from": 0.36, "lunge_distance": GUARDIAN_LUNGE_DISTANCE, "lunge_time": GUARDIAN_LUNGE_TIME,
 				"vertical_impulse": 5.8, "hover_from": 0.08, "hover_to": 0.58, "hover_min_vy": 0.9,
 				"shake": 0.35, "hit_stop": 0.035,
 				"iframe_from": 0.0, "iframe_to": GUARDIAN_IFRAME_TIME,

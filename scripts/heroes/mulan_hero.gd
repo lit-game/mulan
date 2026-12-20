@@ -37,6 +37,7 @@ var _chain_buffer_hold := 0.0
 var _buffered_slot := -1
 
 var _cooldowns: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _cooldown_totals: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _light_q_recast_left := 0.0
 var _heavy_q_pressing := false
 var _heavy_q_hold := 0.0
@@ -282,6 +283,26 @@ func _slot_cooldown(slot: int) -> float:
 	return _cooldowns[slot]
 
 
+func _set_cooldown(slot: int, total: float) -> void:
+	_cooldowns[slot] = total
+	_cooldown_totals[slot] = total
+
+
+func _cooldown_total(slot: int) -> float:
+	if _cooldowns[slot] > 0.0 and _cooldown_totals[slot] > 0.0:
+		return _cooldown_totals[slot]
+	match slot:
+		Slot.Q:
+			return MulanMoves.LIGHT_Q_COOLDOWN if form == MulanMoves.Form.LIGHT else 0.0
+		Slot.E:
+			return MulanMoves.LIGHT_E_COOLDOWN if form == MulanMoves.Form.LIGHT else 0.0
+		Slot.R:
+			return MulanMoves.HEAVY_R_COOLDOWN if form == MulanMoves.Form.HEAVY else MulanMoves.LIGHT_R_COOLDOWN
+		Slot.T:
+			return MulanMoves.T_COOLDOWN
+	return 0.0
+
+
 func is_recast_ready(slot: int) -> bool:
 	match slot:
 		Slot.Q:
@@ -376,8 +397,7 @@ func _tick_heavy_e_sequence(def: MulanMoves.Def, delta: float) -> bool:
 		player.turn_toward(input, MulanMoves.HEAVY_E_TURN_SPEED * delta)
 
 	if local < MulanMoves.HEAVY_E_STEP_TIME:
-		var speed := MulanMoves.HEAVY_E_STEP_DISTANCE / MulanMoves.HEAVY_E_STEP_TIME
-		player.set_horizontal_velocity(_action_dir * speed)
+		player.set_horizontal_velocity(_action_dir * MulanMoves.HEAVY_E_STEP_SPEED)
 	else:
 		player.set_horizontal_velocity(Vector3.ZERO)
 
@@ -583,7 +603,7 @@ func _try_start_heavy_e_buffered_action() -> bool:
 					return true
 			Slot.T:
 				if _cooldowns[Slot.T] <= 0.0:
-					_cooldowns[Slot.T] = MulanMoves.T_COOLDOWN
+					_set_cooldown(Slot.T, MulanMoves.T_COOLDOWN)
 					_start_action(MulanMoves.get_def(MulanMoves.ID_T_GUARDIAN))
 					return true
 	if _buffered_attack:
@@ -620,10 +640,10 @@ func _start_rapid_bloom() -> bool:
 		return false
 	var def := MulanMoves.get_def(MulanMoves.ID_HE_RAPID).copy()
 	var times: Array = []
-	for i in 4:
+	for i in MulanMoves.HEAVY_E_MAX_SLASHES:
 		times.append(MulanMoves.HEAVY_E_FIRST_HIT + float(i) * MulanMoves.HEAVY_E_CYCLE_TIME)
 	def.hit_times = times
-	def.windup = MulanMoves.HEAVY_E_FIRST_HIT
+	def.windup = def.first_hit_time()
 	def.duration = float(times.size()) * MulanMoves.HEAVY_E_CYCLE_TIME
 	def.roll_from = MulanMoves.HEAVY_E_SLASH_END
 	def.reduction_to = def.duration
@@ -641,7 +661,7 @@ func _press_q() -> void:
 					_light_q_recast_left = 0.0
 					_start_action(MulanMoves.get_def(MulanMoves.ID_LQ2))
 				elif _cooldowns[Slot.Q] <= 0.0:
-					_cooldowns[Slot.Q] = MulanMoves.LIGHT_Q_COOLDOWN
+					_set_cooldown(Slot.Q, MulanMoves.LIGHT_Q_COOLDOWN)
 					_light_q_recast_left = 0.0
 					_start_action(MulanMoves.get_def(MulanMoves.ID_LQ1))
 			Player.State.ATTACK:
@@ -699,13 +719,13 @@ func _start_form_switch() -> bool:
 	if form == MulanMoves.Form.LIGHT:
 		form = MulanMoves.Form.HEAVY
 		_on_form_changed()
-		_cooldowns[Slot.R] = MulanMoves.LIGHT_R_COOLDOWN
+		_set_cooldown(Slot.R, MulanMoves.LIGHT_R_COOLDOWN)
 		_start_action(MulanMoves.get_def(MulanMoves.ID_LR_SWITCH))
 	else:
 		form = MulanMoves.Form.LIGHT
 		_on_form_changed()
 		_add_resolve(MulanMoves.RESOLVE_ON_HEAVY_R)
-		_cooldowns[Slot.R] = MulanMoves.HEAVY_R_COOLDOWN
+		_set_cooldown(Slot.R, MulanMoves.HEAVY_R_COOLDOWN)
 		_start_action(MulanMoves.get_def(MulanMoves.ID_HR_SWITCH))
 	return true
 
@@ -719,7 +739,7 @@ func _press_t() -> void:
 		return
 	if _cooldowns[Slot.T] > 0.0:
 		return
-	_cooldowns[Slot.T] = MulanMoves.T_COOLDOWN
+	_set_cooldown(Slot.T, MulanMoves.T_COOLDOWN)
 	_start_action(MulanMoves.get_def(MulanMoves.ID_T_GUARDIAN))
 
 
@@ -921,14 +941,14 @@ func _start_e_recast() -> void:
 	if face_to.length_squared() > 0.001:
 		player.set_facing(face_to.normalized())
 	_clear_sword(false)
-	_cooldowns[Slot.E] = MulanMoves.LIGHT_E_COOLDOWN
+	_set_cooldown(Slot.E, MulanMoves.LIGHT_E_COOLDOWN)
 	_start_action(MulanMoves.get_def(MulanMoves.ID_LERECAST))
 
 
 func _resolve_blink_motion(motion: Vector3) -> Vector3:
 	if motion.length_squared() <= 0.0001:
 		return Vector3.ZERO
-	var probe := player.global_transform.translated(Vector3(0.0, 0.06, 0.0))
+	var probe := player.global_transform.translated(Vector3(0.0, MulanMoves.LE_BLINK_PROBE_HEIGHT, 0.0))
 	if not player.test_move(probe, motion):
 		return motion
 	var lo := 0.0
@@ -956,7 +976,7 @@ func _clear_sword(start_cooldown: bool) -> void:
 	_sword_travel_left = 0.0
 	_sword_angle = 0.0
 	if start_cooldown and had_sword and _cooldowns[Slot.E] <= 0.0:
-		_cooldowns[Slot.E] = MulanMoves.LIGHT_E_COOLDOWN
+		_set_cooldown(Slot.E, MulanMoves.LIGHT_E_COOLDOWN)
 
 
 # --- Heavy Q: Cangpo assault -------------------------------------------------
@@ -972,7 +992,7 @@ func _find_locked_enemy() -> Node3D:
 		var flat: Vector3 = target.global_position - player.global_position
 		flat.y = 0.0
 		var dist := flat.length()
-		if dist < best_dist and dist <= 12.0:
+		if dist < best_dist and dist <= MulanMoves.HEAVY_Q_LOCK_RANGE:
 			best = target
 			best_dist = dist
 	return best
@@ -1005,21 +1025,21 @@ func _start_pursuit() -> void:
 	var extra := _spend_petals_for_pursuit()
 	var sword_count := 1 + extra
 	var target := _find_locked_enemy()
-	var center := player.global_position + player.get_facing() * 2.5
+	var center := player.global_position + player.get_facing() * MulanMoves.HEAVY_Q_PURSUIT_AHEAD_OFFSET
 	if target != null:
 		center = target.global_position
 	for i in sword_count:
-		var delay := 0.08 + 0.09 * float(i)
+		var delay := MulanMoves.HEAVY_Q_PURSUIT_FIRST_DELAY + MulanMoves.HEAVY_Q_PURSUIT_DELAY_STEP * float(i)
 		var offset := Vector3.ZERO
 		if i > 0:
 			var angle := TAU * float(i) / float(maxi(1, sword_count - 1))
-			offset = Vector3(cos(angle), 0.0, sin(angle)) * 0.55
+			offset = Vector3(cos(angle), 0.0, sin(angle)) * MulanMoves.HEAVY_Q_PURSUIT_SCATTER_RADIUS
 		var impact_pos := Vector3(center.x, center.y, center.z) + offset
 		_pending_impacts.append({
-			"time": _now + delay + 0.18,
+			"time": _now + delay + MulanMoves.HEAVY_Q_PURSUIT_IMPACT_DELAY,
 			"pos": impact_pos,
 			"target": target,
-			"damage": 46,
+			"damage": MulanMoves.HEAVY_Q_PURSUIT_DAMAGE,
 		})
 		MulanFx.giant_sword(player.get_parent(), impact_pos, delay)
 	_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_PURSUIT))
@@ -1033,7 +1053,7 @@ func _tick_impacts() -> void:
 		if _now >= float(impact["time"]):
 			var target = impact["target"]
 			if target != null and is_instance_valid(target):
-				var pos: Vector3 = (target as Node3D).global_position + Vector3(0.0, 1.1, 0.0) + (impact["pos"] as Vector3 - (target as Node3D).global_position) * 0.25
+				var pos: Vector3 = (target as Node3D).global_position + Vector3(0.0, 1.1, 0.0) + (impact["pos"] as Vector3 - (target as Node3D).global_position) * MulanMoves.HEAVY_Q_PURSUIT_HIT_BLEND
 				_apply_direct_damage(target, int(impact["damage"]), MulanMoves.DamageType.ULTIMATE, pos, false)
 			player.hit_feedback(0.22, 0.02)
 		else:
@@ -1089,7 +1109,7 @@ func update_rig() -> void:
 		if _action.id == MulanMoves.ID_LQ2:
 			var progress := clampf(_action_time / maxf(_action.duration, 0.001), 0.0, 1.0)
 			_rig.set_heavy_slash_spin(false)
-			_rig.set_windmill_spin(true, -TAU * 2.0 * progress)
+			_rig.set_windmill_spin(true, TAU * MulanMoves.LIGHT_Q2_WINDMILL_DIRECTION * MulanMoves.LIGHT_Q2_WINDMILL_TURNS * progress)
 			_rig.set_pose(&"light_q_windmill")
 		elif _action.id == MulanMoves.ID_HE_RAPID:
 			var slash_cycle := mini(_action.hit_times.size() - 1, int(floor((_action_time + 0.0001) / MulanMoves.HEAVY_E_CYCLE_TIME)))
@@ -1300,14 +1320,14 @@ func _draw_petal_hud(hud: Control, center: Vector2, rotation: float, length: flo
 func _slot_snapshots() -> Array:
 	var slots: Array = []
 	if form == MulanMoves.Form.LIGHT:
-		slots.append(_slot_data("Q", "AIR SPLIT", _slot_state(Slot.Q), _cooldowns[Slot.Q], MulanMoves.LIGHT_Q_COOLDOWN))
-		slots.append(_slot_data("E", "FLOWER DANCE", _slot_state(Slot.E), _cooldowns[Slot.E], MulanMoves.LIGHT_E_COOLDOWN))
-		slots.append(_slot_data("R", "BLOOMING EDGE", _slot_state(Slot.R), _slot_cooldown(Slot.R), MulanMoves.LIGHT_R_COOLDOWN, "HEAVY"))
+		slots.append(_slot_data("Q", "AIR SPLIT", _slot_state(Slot.Q), _cooldowns[Slot.Q], _cooldown_total(Slot.Q)))
+		slots.append(_slot_data("E", "FLOWER DANCE", _slot_state(Slot.E), _cooldowns[Slot.E], _cooldown_total(Slot.E)))
+		slots.append(_slot_data("R", "BLOOMING EDGE", _slot_state(Slot.R), _slot_cooldown(Slot.R), _cooldown_total(Slot.R), "HEAVY"))
 	else:
 		slots.append(_slot_data("Q", "CANGPO SLASH", _slot_state(Slot.Q), 0.0, 0.0))
 		slots.append(_slot_data("E", "RAPID BLOOM", _slot_state(Slot.E), 0.0, 0.0))
-		slots.append(_slot_data("R", "BLOOMING EDGE", _slot_state(Slot.R), _slot_cooldown(Slot.R), MulanMoves.HEAVY_R_COOLDOWN, "LIGHT"))
-	slots.append(_slot_data("T", "GUARDIAN BLADE", _slot_state(Slot.T), _cooldowns[Slot.T], MulanMoves.T_COOLDOWN))
+		slots.append(_slot_data("R", "BLOOMING EDGE", _slot_state(Slot.R), _slot_cooldown(Slot.R), _cooldown_total(Slot.R), "LIGHT"))
+	slots.append(_slot_data("T", "GUARDIAN BLADE", _slot_state(Slot.T), _cooldowns[Slot.T], _cooldown_total(Slot.T)))
 	return slots
 
 
