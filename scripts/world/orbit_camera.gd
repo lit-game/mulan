@@ -27,6 +27,7 @@ var _distance := 0.0
 var _focus := Vector3.ZERO
 var _trauma := 0.0
 var _time := 0.0
+var _alt_uncaptured := false
 
 
 func _ready() -> void:
@@ -39,6 +40,7 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	_update_alt_capture()
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_yaw -= event.relative.x * mouse_sensitivity
 		_elevation = clampf(
@@ -57,7 +59,7 @@ func _input(event: InputEvent) -> void:
 		)
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not (_target is Player and _target.is_dead()):
+			if not _alt_uncaptured and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not (_target is Player and _target.is_dead()):
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 				get_viewport().set_input_as_handled()
 		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.pressed:
@@ -70,6 +72,7 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_trauma = maxf(0.0, _trauma - delta * 2.4)
+	_update_alt_capture()
 	if _target == null or not is_instance_valid(_target):
 		return
 	var tracking := _target is Player and not (_target as Player).is_dead()
@@ -97,6 +100,19 @@ func _process(delta: float) -> void:
 
 func add_shake(amount: float) -> void:
 	_trauma = clampf(_trauma + amount, 0.0, 1.2)
+
+
+## While LALT is held the cursor is released (visible, free to move over the UI);
+## releasing it recaptures the mouse for camera control.
+func _update_alt_capture() -> void:
+	var want_alt := Input.is_key_pressed(KEY_ALT)
+	if want_alt == _alt_uncaptured:
+		return
+	_alt_uncaptured = want_alt
+	if want_alt:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif not (_target is Player and (_target as Player).is_dead()):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _snap() -> void:

@@ -57,6 +57,17 @@ func _test_pause_menu() -> void:
 	menu._undead_check.button_pressed = false
 	menu._undead_check.toggled.emit(false)
 	_check(not _player.undead, "settings can disable player undead")
+	var controls := _player.get_parent().get_node("MobileControls/Root") as MobileControls
+	controls.set_show_controls(false)
+	menu._sync_controls()
+	_check(not menu.is_controls_checked(), "control buttons are hidden by default on desktop")
+	menu._controls_check.button_pressed = true
+	menu._controls_check.toggled.emit(true)
+	_check(controls.visible, "settings can show the control buttons")
+	_check(menu.is_controls_checked(), "the control buttons setting reflects the overlay")
+	menu._controls_check.button_pressed = false
+	menu._controls_check.toggled.emit(false)
+	_check(not controls.visible, "settings can hide the control buttons")
 
 	menu._hero_option.select(1)
 	menu._hero_option.item_selected.emit(1)

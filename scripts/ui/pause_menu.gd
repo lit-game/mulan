@@ -27,6 +27,7 @@ var _undead_check: CheckButton
 var _frequency_slider: HSlider
 var _frequency_value: Label
 var _hero_option: OptionButton
+var _controls_check: CheckButton
 
 
 func _ready() -> void:
@@ -45,6 +46,7 @@ func bind(player: Player, monster: TrainingMonster) -> void:
 	_sync_auto_respawn()
 	_sync_frequency()
 	_sync_hero_option()
+	_sync_controls()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -81,6 +83,10 @@ func is_auto_respawn_checked() -> bool:
 
 func is_undead_checked() -> bool:
 	return _undead_check.button_pressed if _undead_check != null else false
+
+
+func is_controls_checked() -> bool:
+	return _controls_check.button_pressed if _controls_check != null else false
 
 
 func monster_attack_frequency() -> float:
@@ -246,6 +252,14 @@ func _build() -> void:
 	_undead_check.toggled.connect(_on_undead_toggled)
 	settings_box.add_child(_undead_check)
 
+	_controls_check = CheckButton.new()
+	_controls_check.text = "Show Control Buttons"
+	_controls_check.add_theme_color_override("font_color", INK)
+	_controls_check.add_theme_color_override("font_hover_color", INK)
+	_controls_check.add_theme_color_override("font_pressed_color", INK)
+	_controls_check.toggled.connect(_on_controls_toggled)
+	settings_box.add_child(_controls_check)
+
 	var hero_label := Label.new()
 	hero_label.text = "Change Hero"
 	hero_label.add_theme_color_override("font_color", INK)
@@ -329,6 +343,20 @@ func _on_auto_respawn_toggled(pressed: bool) -> void:
 func _on_undead_toggled(pressed: bool) -> void:
 	if _player != null:
 		_player.undead = pressed
+
+
+func _on_controls_toggled(pressed: bool) -> void:
+	var controls := get_tree().get_first_node_in_group(&"mobile_controls") as MobileControls
+	if controls != null:
+		controls.set_show_controls(pressed)
+
+
+func _sync_controls() -> void:
+	if _controls_check == null:
+		return
+	var controls := get_tree().get_first_node_in_group(&"mobile_controls") as MobileControls
+	if controls != null:
+		_controls_check.button_pressed = controls.is_showing_controls()
 
 
 func _sync_undead() -> void:

@@ -25,16 +25,30 @@ var _joystick: Control
 var _joystick_touch := -1
 var _built := false
 var _overlay_buttons := {}
+var _show_controls := false
+var _mouse_joystick := false
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group(&"mobile_controls")
-	visible = is_mobile()
+	visible = is_mobile() or _show_controls
 	resized.connect(_on_resized)
 	if visible:
 		_rebuild()
+
+
+## Settings toggle: force the control overlay on (e.g. desktop with a mouse).
+func set_show_controls(show: bool) -> void:
+	_show_controls = show
+	visible = show or is_mobile()
+	if visible and not _built:
+		_rebuild()
+
+
+func is_showing_controls() -> bool:
+	return _show_controls
 
 
 func bind(player: Player, menu: PauseMenu, center: MonsterControlCenter) -> void:
@@ -90,6 +104,28 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and event.index == _joystick_touch:
 		_update_joystick(event.position)
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton:
+		_on_mouse_button(event)
+	elif event is InputEventMouseMotion and _mouse_joystick:
+		_update_joystick(event.position)
+		get_viewport().set_input_as_handled()
+
+
+func _on_mouse_button(event: InputEventMouseButton) -> void:
+	if not visible or _built == false or _joystick == null:
+		return
+	if event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if event.pressed:
+		if _joystick.get_global_rect().has_point(event.position):
+			_mouse_joystick = true
+			_update_joystick(event.position)
+			get_viewport().set_input_as_handled()
+	else:
+		if _mouse_joystick:
+			_mouse_joystick = false
+			_release_joystick()
+			get_viewport().set_input_as_handled()
 
 
 func _process(_delta: float) -> void:
