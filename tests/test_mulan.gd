@@ -14,6 +14,7 @@ func run() -> void:
 	await _test_mulan_heavy_charged_follow_up()
 	await _test_mulan_heavy_e_sequence_control()
 	await _test_mulan_heavy_e_short_q_refresh()
+	await _test_mulan_heavy_e_long_q_interrupt()
 	await _test_mulan_guardian_and_pursuit()
 	await _test_mulan_counter_and_heavy_deflect()
 	await _test_mulan_heavy_q_charge_release()
@@ -482,6 +483,65 @@ func _test_mulan_heavy_e_sequence_control() -> void:
 	_check(_monster.health == before - 28, "dodge interrupt lands only the completed slash")
 	_check(await _wait_state(Player.State.FREE, 90), "Rapid Bloom dodge recovery returns to FREE")
 	_check(_monster.health == before - 28, "no further Rapid Bloom slashes land after the dodge")
+
+
+func _test_mulan_heavy_e_long_q_interrupt() -> void:
+	var mulan := _mulan()
+	await _fresh_monster(800)
+	await _settle_at(2.0)
+	mulan.resolve = 1000.0
+	mulan.petals = 2.0
+	var before := _monster.health
+	_player.press_slot(Hero.Slot.E)
+	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before the long Q")
+	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before the long Q")
+	var after_first := _monster.health
+	var petals_before := mulan.get_petals()
+	var expected_swords := 1 + int(floor(petals_before + 0.0001))
+	_player.press_slot(Hero.Slot.Q)
+	_check(_player.active_skill() != null and _player.active_skill().get(&"id") == MulanMoves.ID_HQ_RUSH, "holding Q during Rapid Bloom starts Cangpo Advance immediately")
+	_check(mulan._heavy_q_pressing, "Q during Rapid Bloom starts tracking the held charge")
+	_check(await _wait_until(func() -> bool: return mulan.active_move() == null and mulan._heavy_q_pressing, 60), "holding Q interrupts Rapid Bloom and continues into the Cangpo charge")
+	_check(not mulan._heavy_e_refresh_pending, "entering Q charge clears Rapid Bloom's pending refresh")
+	var charge_health := _monster.health
+	_player.press_slot(Hero.Slot.E)
+	for i in 30:
+		await ctx._tree.physics_frame
+	_check(mulan.active_move() == null and mulan._heavy_q_pressing, "Rapid Bloom cannot resume its continuous slashes during the long Q charge")
+	_check(_monster.health == charge_health, "no Rapid Bloom slash lands during the long Q charge")
+	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 240), "holding Q through Rapid Bloom reaches full charge and triggers Cangpo Assault")
+	_player.release_slot(Hero.Slot.Q)
+	_check(await _wait_health_at_most(after_first - expected_swords * 46, 100), "held-Q Cangpo Assault lands its giant swords")
+	_check(_monster.health == after_first - expected_swords * 46, "held Q during Rapid Bloom skips Cangpo Slash")
+	_check(is_equal_approx(mulan.get_petals(), petals_before - float(expected_swords - 1)), "held Q during Rapid Bloom spends whole petals on Cangpo Assault")
+	_check(await _wait_state(Player.State.FREE, 120), "long Q during Rapid Bloom ends in FREE without resuming E")
+	for i in 30:
+		await ctx._tree.physics_frame
+	_check(mulan.active_move() == null and _player.get_state() == Player.State.FREE, "Rapid Bloom does not auto-continue after full-charge Q")
+	_check(_monster.health == after_first - expected_swords * 46, "no extra Rapid Bloom slashes land after full-charge Q")
+	_check(is_equal_approx(mulan.get_resolve(), 750.0), "full-charge Q leaves the remaining Rapid Bloom Resolve unspent")
+
+	await _fresh_monster(500)
+	await _settle_at(2.0)
+	mulan.resolve = 1000.0
+	mulan.petals = 2.0
+	before = _monster.health
+	_player.press_slot(Hero.Slot.E)
+	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before the held-then-released Q")
+	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before the held-then-released Q")
+	_player.press_slot(Hero.Slot.Q)
+	_check(await _wait_until(func() -> bool: return mulan.active_move() == null and mulan._heavy_q_pressing, 60), "holding Q after the immediate Cangpo Advance continues into its charge")
+	_check(not mulan._heavy_e_refresh_pending, "entering Q charge interrupts Rapid Bloom's pending refresh")
+	_player.release_slot(Hero.Slot.Q)
+	_check(_player.active_skill() != null and _player.active_skill().get(&"id") == MulanMoves.ID_HQ_RUSH, "releasing a partial Rapid Bloom Q charge starts Cangpo Advance")
+	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 60), "the released partial charge advance reaches Cangpo Slash")
+	_check(await _wait_health_at_most(before - 28 - 55, 90), "the released partial charge slash deals 55")
+	_check(await _wait_state(Player.State.FREE, 120), "the released partial charge slash ends in FREE without resuming E")
+	for i in 30:
+		await ctx._tree.physics_frame
+	_check(mulan.active_move() == null, "Rapid Bloom does not auto-continue after a partial Q charge")
+	_check(_monster.health == before - 28 - 55, "no extra Rapid Bloom slashes land after a partial Q charge")
+	_check(is_equal_approx(mulan.get_resolve(), 750.0), "partial Q charge leaves Rapid Bloom Resolve unspent")
 
 
 func _test_mulan_heavy_e_short_q_refresh() -> void:

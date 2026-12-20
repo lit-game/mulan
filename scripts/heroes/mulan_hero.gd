@@ -670,7 +670,12 @@ func _press_q() -> void:
 	else:
 		if _is_heavy_e_active():
 			_buffered_slot = Slot.Q
+			var charging := not free_pursuit_ready
 			_try_start_heavy_e_buffered_action()
+			if charging:
+				_heavy_q_pressing = true
+				_heavy_q_hold = 0.0
+				_heavy_q_consumed = false
 			return
 		_heavy_q_pressing = false
 		_heavy_q_hold = 0.0
@@ -700,6 +705,8 @@ func _press_e() -> void:
 					_buffered_slot = Slot.E
 	else:
 		if player.get_state() != Player.State.FREE:
+			return
+		if _heavy_q_pressing:
 			return
 		_start_rapid_bloom()
 
@@ -1013,6 +1020,7 @@ func _finish_heavy_q_rush() -> void:
 ## pursuit) escalates it to the giant-sword Cangpo Assault.
 func _resolve_heavy_q_followup() -> void:
 	if _heavy_q_pressing and not _heavy_q_consumed:
+		_heavy_e_refresh_pending = false
 		player.set_state(Player.State.FREE)
 		return
 	if _queued_pursuit or _heavy_q_consumed:
