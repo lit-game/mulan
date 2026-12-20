@@ -43,11 +43,7 @@ var _heavy_chain_index := 0
 var _queued_pursuit := false
 var _heavy_e_step_cycle := -1
 var _heavy_e_paid_cycle := -1
-var _heavy_e_suspended := false
-var _heavy_e_resume_def: Object
-var _heavy_e_resume_time := 0.0
-var _heavy_e_resume_paid_cycle := -1
-var _heavy_e_resume_hit_index := 0
+var _heavy_e_refresh_pending := false
 var _pending_impacts: Array[Dictionary] = []
 
 var _sword_active := false
@@ -514,13 +510,8 @@ func _finish_action() -> void:
 			if form != MulanMoves.Form.HEAVY:
 				form = MulanMoves.Form.HEAVY
 				_on_form_changed()
-		MulanMoves.ID_HQ_SLASH:
-			if _heavy_e_suspended:
-				_resume_heavy_e()
-				return
-		MulanMoves.ID_HQ_PURSUIT:
-			if _heavy_e_suspended:
-				_resume_heavy_e()
+		MulanMoves.ID_HQ_SLASH, MulanMoves.ID_HQ_PURSUIT:
+			if _refresh_heavy_e():
 				return
 
 	if _buffered_slot != -1:
@@ -550,6 +541,7 @@ func _cancel_action_for_roll() -> void:
 	_light_q_recast_left = 0.0
 	_heavy_e_step_cycle = -1
 	_heavy_e_paid_cycle = -1
+	_heavy_e_refresh_pending = false
 	_heavy_q_pressing = false
 	_heavy_q_hold = 0.0
 	_heavy_q_consumed = false
@@ -582,11 +574,7 @@ func _try_start_heavy_e_buffered_action() -> bool:
 		_buffered_slot = -1
 		match slot:
 			Slot.Q:
-				_heavy_e_suspended = true
-				_heavy_e_resume_def = _action
-				_heavy_e_resume_time = _action_time
-				_heavy_e_resume_paid_cycle = _heavy_e_paid_cycle
-				_heavy_e_resume_hit_index = _action_hit_index
+				_heavy_e_refresh_pending = true
 				_start_heavy_q_cast()
 				return true
 			Slot.R:
@@ -616,22 +604,30 @@ func _start_heavy_q_cast() -> void:
 		_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_RUSH))
 
 
-## Restarts a suspended Rapid Bloom at the cycle it was interrupted on, so a
-## short Q fired mid-E does not break the multi-slash sequence.
-func _resume_heavy_e() -> void:
-	if not _heavy_e_suspended or not (_heavy_e_resume_def is MulanMoves.Def):
-		_heavy_e_suspended = false
-		return
-	var def := _heavy_e_resume_def as MulanMoves.Def
-	_heavy_e_suspended = false
-	_heavy_e_resume_def = null
+## Restarts Rapid Bloom from its first slash after a short Q interrupt.
+func _refresh_heavy_e() -> bool:
+	if not _heavy_e_refresh_pending:
+		return false
+	_heavy_e_refresh_pending = false
+	if form != MulanMoves.Form.HEAVY:
+		return false
+	return _start_rapid_bloom()
+
+
+func _start_rapid_bloom() -> bool:
+	if resolve + 0.0001 < MulanMoves.RESOLVE_PER_HEAVY_E_SLASH:
+		return false
+	var def := MulanMoves.get_def(MulanMoves.ID_HE_RAPID).copy()
+	var times: Array = []
+	for i in 4:
+		times.append(MulanMoves.HEAVY_E_FIRST_HIT + float(i) * MulanMoves.HEAVY_E_CYCLE_TIME)
+	def.hit_times = times
+	def.windup = MulanMoves.HEAVY_E_FIRST_HIT
+	def.duration = float(times.size()) * MulanMoves.HEAVY_E_CYCLE_TIME
+	def.roll_from = MulanMoves.HEAVY_E_SLASH_END
+	def.reduction_to = def.duration
 	_start_action(def)
-	_action_time = _heavy_e_resume_time
-	_action_hit_index = _heavy_e_resume_hit_index
-	_heavy_e_paid_cycle = _heavy_e_resume_paid_cycle
-	_heavy_e_resume_time = 0.0
-	_heavy_e_resume_paid_cycle = -1
-	_heavy_e_resume_hit_index = 0
+	return true
 
 
 # --- Input: Q / E / R / T ---------------------------------------------------
@@ -683,18 +679,7 @@ func _press_e() -> void:
 	else:
 		if player.get_state() != Player.State.FREE:
 			return
-		if resolve + 0.0001 < MulanMoves.RESOLVE_PER_HEAVY_E_SLASH:
-			return
-		var def := MulanMoves.get_def(MulanMoves.ID_HE_RAPID).copy()
-		var times: Array = []
-		for i in 4:
-			times.append(MulanMoves.HEAVY_E_FIRST_HIT + float(i) * MulanMoves.HEAVY_E_CYCLE_TIME)
-		def.hit_times = times
-		def.windup = MulanMoves.HEAVY_E_FIRST_HIT
-		def.duration = float(times.size()) * MulanMoves.HEAVY_E_CYCLE_TIME
-		def.roll_from = MulanMoves.HEAVY_E_SLASH_END
-		def.reduction_to = def.duration
-		_start_action(def)
+		_start_rapid_bloom()
 
 
 func _press_r() -> void:

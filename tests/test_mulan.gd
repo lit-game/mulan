@@ -9,6 +9,7 @@ func run() -> void:
 	await _test_mulan_form_and_heavy_moves()
 	await _test_mulan_heavy_charged_follow_up()
 	await _test_mulan_heavy_e_sequence_control()
+	await _test_mulan_heavy_e_short_q_refresh()
 	await _test_mulan_guardian_and_pursuit()
 	await _test_mulan_counter_and_heavy_deflect()
 	await _test_mulan_heavy_q_charge_release()
@@ -261,10 +262,11 @@ func _test_mulan_heavy_e_sequence_control() -> void:
 	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 120), "short Q fires Cangpo Advance after slash recovery without interrupting Rapid Bloom")
 	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 60), "the Cangpo Advance lands its slash")
 	_check(await _wait_health_at_most(before - 28 - 55, 90), "the short Q slash deals its damage")
-	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 120), "Rapid Bloom resumes after the short Q")
-	_check(is_equal_approx(mulan.get_resolve(), 750.0), "the short Q interrupt spends only the completed Rapid Bloom slash")
+	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 120), "Rapid Bloom refreshes after the short Q")
+	_check(mulan._action_time < MulanMoves.HEAVY_E_FIRST_HIT, "the short Q refresh restarts Rapid Bloom from its first slash")
+	_check(is_equal_approx(mulan.get_resolve(), 750.0), "the refreshed Rapid Bloom waits for its first slash before spending Resolve")
 	_check(await _wait_state(Player.State.FREE, 200), "Rapid Bloom completes after the short Q interrupt")
-	_check(_monster.health == before - 28 - 55 - 84, "Rapid Bloom lands its remaining slashes after the short Q")
+	_check(_monster.health == before - 28 - 55 - 84, "Rapid Bloom lands its refreshed slashes after the short Q")
 
 	await _fresh_monster(500)
 	await _settle_at(2.0)
@@ -283,6 +285,37 @@ func _test_mulan_heavy_e_sequence_control() -> void:
 	_check(_monster.health == before - 28, "dodge interrupt lands only the completed slash")
 	_check(await _wait_state(Player.State.FREE, 90), "Rapid Bloom dodge recovery returns to FREE")
 	_check(_monster.health == before - 28, "no further Rapid Bloom slashes land after the dodge")
+
+
+func _test_mulan_heavy_e_short_q_refresh() -> void:
+	var mulan := _mulan()
+	await _fresh_monster(700)
+	await _settle_at(2.0)
+	mulan.resolve = 1000.0
+	mulan.petals = 0.0
+	var before := _monster.health
+	_player.press_slot(Hero.Slot.E)
+	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before the refresh Q")
+	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before the refresh Q")
+	_player.press_slot(Hero.Slot.Q)
+	await ctx._tree.physics_frame
+	_player.release_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 120), "short Q starts Cangpo Advance during Rapid Bloom")
+	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 60), "Cangpo Advance reaches Cangpo Slash before the refresh")
+	_deflected_count = 0
+	var hits_before := _player.hits_taken
+	_check(_player.resolve_enemy_attack(_player.global_position), "Cangpo Slash deflects during the refresh combo")
+	_check(_deflected_count == 1, "the refresh Q deflect emits the deflected signal")
+	_check(_player.hits_taken == hits_before, "the refresh Q deflect negates the enemy hit")
+	_check(is_equal_approx(mulan.get_resolve(), 1000.0), "the Q deflect refills Resolve for a fresh Rapid Bloom cycle")
+	_check(await _wait_health_at_most(before - 28 - 55, 100), "Cangpo Slash deals 55 before Rapid Bloom refreshes")
+	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 120), "Rapid Bloom refreshes after the short Q without another E press")
+	_check(mulan._action_time < MulanMoves.HEAVY_E_FIRST_HIT, "refreshed Rapid Bloom starts again from its first slash")
+	_check(await _wait_health_at_most(before - 28 - 55 - 112, 260), "refreshed Rapid Bloom lands four fresh slashes")
+	_check(await _wait_state(Player.State.FREE, 120), "refreshed Rapid Bloom ends after its fresh cycle budget")
+	_check(_monster.health == before - 28 - 55 - 112, "the short Q refresh continues Rapid Bloom past its original slash budget")
+	_check(is_equal_approx(mulan.get_resolve(), 0.0), "refreshed Rapid Bloom spends Resolve on each fresh slash")
+	_check(is_equal_approx(mulan.get_petals(), MulanMoves.MAX_PETALS), "refreshed Rapid Bloom grants petals until capped")
 
 	await _fresh_monster(500)
 	await _settle_at(2.0)
