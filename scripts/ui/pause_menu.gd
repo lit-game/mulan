@@ -9,6 +9,15 @@ const INK := Color(0.11, 0.10, 0.09)
 const PAPER := Color(0.96, 0.93, 0.86)
 const DIM := Color(0.08, 0.07, 0.06, 0.46)
 const ACCENT := Color(0.88, 0.62, 0.14)
+const SETTINGS_PATH := "user://settings.cfg"
+const SETTINGS_SECTION := "settings"
+const TIME_OF_DAY_KEY := "time_of_day"
+const DEFAULT_TIME_OF_DAY := 12.0
+const TIME_OF_DAY_MIN := 0.0
+const TIME_OF_DAY_MAX := 24.0
+const TIME_OF_DAY_STEP := 0.25
+
+signal time_of_day_changed(hours: float)
 
 var _player: Player
 var _monster: TrainingMonster
@@ -26,6 +35,10 @@ var _auto_respawn_check: CheckButton
 var _undead_check: CheckButton
 var _frequency_slider: HSlider
 var _frequency_value: Label
+var _time_slider: HSlider
+var _time_value: Label
+var _time_of_day := DEFAULT_TIME_OF_DAY
+var _syncing_time := false
 var _hero_option: OptionButton
 var _controls_check: CheckButton
 
@@ -33,7 +46,9 @@ var _controls_check: CheckButton
 func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_time_of_day = _load_saved_time_of_day()
 	_build()
+	_sync_time_of_day()
 	visible = false
 
 
@@ -95,6 +110,26 @@ func monster_attack_frequency() -> float:
 
 func frequency_text() -> String:
 	return _frequency_value.text if _frequency_value != null else ""
+
+
+func time_of_day() -> float:
+	return _time_of_day
+
+
+func time_text() -> String:
+	return _time_value.text if _time_value != null else ""
+
+
+func set_time_of_day(hours: float) -> void:
+	var clamped := clampf(hours, TIME_OF_DAY_MIN, TIME_OF_DAY_MAX)
+	_syncing_time = true
+	if _time_slider != null:
+		_time_slider.value = clamped
+	_syncing_time = false
+	_time_of_day = clamped
+	_update_time_text()
+	_save_time_of_day()
+	time_of_day_changed.emit(_time_of_day)
 
 
 func selected_hero_index() -> int:
@@ -235,6 +270,26 @@ func _build() -> void:
 	frequency_row.add_child(_frequency_slider)
 	frequency_row.add_child(_frequency_value)
 	settings_box.add_child(frequency_row)
+
+	var time_label := Label.new()
+	time_label.text = "Game Time"
+	time_label.add_theme_color_override("font_color", INK)
+	settings_box.add_child(time_label)
+	var time_row := HBoxContainer.new()
+	time_row.add_theme_constant_override("separation", 12)
+	_time_slider = HSlider.new()
+	_time_slider.min_value = TIME_OF_DAY_MIN
+	_time_slider.max_value = TIME_OF_DAY_MAX
+	_time_slider.step = TIME_OF_DAY_STEP
+	_time_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_time_slider.add_theme_color_override("font_color", INK)
+	_time_slider.value_changed.connect(_on_time_of_day_changed)
+	_time_value = Label.new()
+	_time_value.add_theme_color_override("font_color", INK)
+	_time_value.custom_minimum_size = Vector2(52.0, 0.0)
+	time_row.add_child(_time_slider)
+	time_row.add_child(_time_value)
+	settings_box.add_child(time_row)
 
 	_auto_respawn_check = CheckButton.new()
 	_auto_respawn_check.text = "Monster Auto Respawn"
@@ -385,6 +440,52 @@ func _update_frequency_text() -> void:
 	if _frequency_value != null:
 		var value := _frequency_slider.value if _frequency_slider != null else 1.0
 		_frequency_value.text = "%.2fx" % value
+
+
+func _on_time_of_day_changed(value: float) -> void:
+	if _syncing_time:
+		return
+	_time_of_day = clampf(value, TIME_OF_DAY_MIN, TIME_OF_DAY_MAX)
+	_update_time_text()
+	_save_time_of_day()
+	time_of_day_changed.emit(_time_of_day)
+
+
+func _sync_time_of_day() -> void:
+	_syncing_time = true
+	if _time_slider != null:
+		_time_slider.value = _time_of_day
+	_syncing_time = false
+	_update_time_text()
+
+
+func _update_time_text() -> void:
+	if _time_value == null:
+		return
+	var total_minutes := roundi(_time_of_day * 60.0) % (24 * 60)
+	var hour := int(total_minutes / 60)
+	var minute := total_minutes % 60
+	_time_value.text = "%02d:%02d" % [hour, minute]
+
+
+func _load_saved_time_of_day() -> float:
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) != OK:
+		return DEFAULT_TIME_OF_DAY
+	var stored: Variant = config.get_value(SETTINGS_SECTION, TIME_OF_DAY_KEY, DEFAULT_TIME_OF_DAY)
+	if not (stored is float or stored is int):
+		return DEFAULT_TIME_OF_DAY
+	var hours := float(stored)
+	if is_nan(hours):
+		return DEFAULT_TIME_OF_DAY
+	return clampf(hours, TIME_OF_DAY_MIN, TIME_OF_DAY_MAX)
+
+
+func _save_time_of_day() -> void:
+	var config := ConfigFile.new()
+	config.load(SETTINGS_PATH)
+	config.set_value(SETTINGS_SECTION, TIME_OF_DAY_KEY, _time_of_day)
+	config.save(SETTINGS_PATH)
 
 
 func _on_hero_selected(index: int) -> void:

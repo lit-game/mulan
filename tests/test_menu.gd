@@ -44,6 +44,32 @@ func _test_pause_menu() -> void:
 	_check(menu.frequency_text() == "2.00x", "frequency setting shows 2.00x")
 	menu._frequency_slider.value = 1.0
 	menu._frequency_slider.value_changed.emit(1.0)
+	var start_time := menu.time_of_day()
+	var main := _player.get_parent()
+	var sun := main.get_node("SunLight") as DirectionalLight3D
+	var environment := (main.get_node("WorldEnvironment") as WorldEnvironment).environment
+	_check(menu._time_slider != null, "settings include a game time slider")
+	_check(is_equal_approx(menu._time_slider.min_value, PauseMenu.TIME_OF_DAY_MIN) and is_equal_approx(menu._time_slider.max_value, PauseMenu.TIME_OF_DAY_MAX), "game time slider spans a full day")
+	menu.set_time_of_day(12.0)
+	_check(is_equal_approx(menu.time_of_day(), 12.0) and menu.time_text() == "12:00", "game time setting shows noon as 12:00")
+	_check(is_equal_approx(sun.rotation_degrees.x, -52.0) and is_equal_approx(sun.light_energy, 1.15), "noon time sets the daylight angle and intensity")
+	var day_brightness := environment.ambient_light_energy
+	var day_luminance := environment.background_color.get_luminance()
+	menu._time_slider.value = 18.0
+	menu._time_slider.value_changed.emit(18.0)
+	_check(menu.time_text() == "18:00", "game time setting shows sunset as 18:00")
+	var dusk_brightness := environment.ambient_light_energy
+	_check(sun.light_energy <= 0.001, "sun light fades out by sunset")
+	_check(dusk_brightness < day_brightness, "world begins dimming at sunset")
+	menu._time_slider.value = 21.0
+	menu._time_slider.value_changed.emit(21.0)
+	_check(menu.time_text() == "21:00", "game time setting shows evening as 21:00")
+	_check(environment.ambient_light_energy < dusk_brightness, "time after sunset controls world brightness")
+	_check(environment.background_color.get_luminance() < day_luminance, "night background is darker than day")
+	var saved := ConfigFile.new()
+	_check(saved.load(PauseMenu.SETTINGS_PATH) == OK, "game time setting is saved to disk")
+	_check(is_equal_approx(float(saved.get_value(PauseMenu.SETTINGS_SECTION, PauseMenu.TIME_OF_DAY_KEY, -1.0)), 21.0), "saved game time matches the slider")
+	menu.set_time_of_day(start_time)
 	menu._auto_respawn_check.button_pressed = true
 	menu._auto_respawn_check.toggled.emit(true)
 	_check(_monster.auto_respawn, "settings can enable monster auto respawn")
