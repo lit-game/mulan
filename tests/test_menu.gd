@@ -360,6 +360,12 @@ func _test_mobile_controls() -> void:
 	var attack_button := controls.get_node_or_null(^"Mobileattack") as TouchScreenButton
 	_check(attack_button != null, "mobile controls have an attack button")
 	_check(attack_button.texture_normal != null and attack_button.texture_pressed != null, "mobile buttons have circular textures")
+	var start_time := _menu().time_of_day()
+	_menu().set_time_of_day(24.0)
+	_check(attack_button.self_modulate.r < 1.0, "mobile buttons darken with time")
+	var joystick_base := controls.get_node_or_null(^"Joystick/Base") as CanvasItem
+	_check(joystick_base != null and joystick_base.self_modulate.r < 1.0, "mobile joystick darkens with time")
+	_menu().set_time_of_day(start_time)
 
 	_player._unhandled_input(_action_event(&"attack", true))
 	_check(_player.get_state() == Player.State.CHARGING, "attack button presses attack")

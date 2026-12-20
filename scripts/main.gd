@@ -73,6 +73,7 @@ func _apply_time_of_day(hours: float) -> void:
 	_sun.light_energy = SUN_MAX_ENERGY * day_factor
 	_sun.light_color = SUN_HORIZON_COLOR.lerp(SUN_NOON_COLOR, smoothstep(0.0, 0.45, day_factor))
 	var brightness := lerpf(DUSK_BRIGHTNESS, 1.0, smoothstep(0.0, 0.45, sun_elevation)) if sun_elevation >= 0.0 else lerpf(DUSK_BRIGHTNESS, NIGHT_BRIGHTNESS, smoothstep(0.0, 1.0, -sun_elevation))
+	_mobile_controls.set_brightness(brightness)
 	if _environment != null:
 		_environment.background_color = NIGHT_BACKGROUND_COLOR.lerp(DAY_BACKGROUND_COLOR, brightness)
 		_environment.background_energy_multiplier = brightness

@@ -17,6 +17,7 @@ const GAP := 10.0
 const EDGE := 85.0
 const XEDGE := 125.0
 const DEADZONE := 0.18
+const DARKEN_WITH_LIT := 0.58
 
 var _player: Player
 var _menu: PauseMenu
@@ -27,6 +28,7 @@ var _built := false
 var _overlay_buttons := {}
 var _show_controls := false
 var _mouse_joystick := false
+var _brightness := 0.0
 
 
 func _ready() -> void:
@@ -49,6 +51,11 @@ func set_show_controls(show: bool) -> void:
 
 func is_showing_controls() -> bool:
 	return _show_controls
+
+
+func set_brightness(amount: float) -> void:
+	_brightness = clampf(amount, 0.0, 1.0)
+	_apply_brightness()
 
 
 func bind(player: Player, menu: PauseMenu, center: MonsterControlCenter) -> void:
@@ -165,6 +172,27 @@ func _rebuild() -> void:
 	_add_button("crouch", "CRH", "crouch", attack_center + Vector2(ATTACK_SIZE * 0.1 + SMALL_SIZE, SMALL_SIZE + 20.0) * s, TINY_SIZE)
 	_add_button("pause", "II", "ui_cancel", Vector2(right - BUTTON_SIZE*0.5, EDGE*0.5), BUTTON_SIZE)
 	_add_button("interact", "USE", "interact", size/2 + Vector2(BUTTON_SIZE, SMALL_SIZE * 0.5) * s, MEDIUM_SIZE)
+	_apply_brightness()
+
+
+func _lit_tint() -> Color:
+	var shade := DARKEN_WITH_LIT * _brightness
+	return Color(shade, shade, shade, 1.0)
+
+
+func _apply_brightness() -> void:
+	var tint := _lit_tint()
+	for id in _overlay_buttons:
+		var button := _overlay_buttons[id] as CanvasItem
+		if button != null:
+			button.self_modulate = tint
+	if _joystick != null:
+		var base := _joystick.get_node_or_null(^"Base") as CanvasItem
+		if base != null:
+			base.self_modulate = tint
+		var knob := _joystick.get_node_or_null(^"Knob") as CanvasItem
+		if knob != null:
+			knob.self_modulate = tint
 
 
 func _add_joystick() -> Control:
