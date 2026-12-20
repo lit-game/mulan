@@ -34,12 +34,16 @@ const T_COOLDOWN := 40.0
 
 const LE_THROW_SPEED := 22.0
 const LE_RANGE := 8.5
+const LE_THROW_OFFSET := 0.65
+const LE_THROW_HEIGHT := 1.15
 const LE_LIFETIME := 6.0
 const LE_TICK := 0.5
 const LE_HIT_RADIUS := 0.95
 const LE_INITIAL_DAMAGE := 20
 const LE_TICK_DAMAGE := 12
 const LE_ORBIT_RADIUS := 0.95
+const LE_ORBIT_HEIGHT := 1.25
+const LE_ORBIT_BOB := 0.12
 const LE_BLINK_MAX := 10.0
 
 ## Heavy E Rapid Bloom repeats one step-slash cycle (up to four times).

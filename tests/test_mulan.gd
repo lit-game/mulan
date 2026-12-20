@@ -6,6 +6,7 @@ func run() -> void:
 	await _test_mulan_default_hero()
 	await _test_mulan_light_basics_and_charge()
 	await _test_mulan_light_skills()
+	await _test_mulan_light_e_vertical_blink()
 	await _test_mulan_form_and_heavy_moves()
 	await _test_mulan_heavy_charged_follow_up()
 	await _test_mulan_heavy_e_sequence_control()
@@ -103,6 +104,26 @@ func _test_mulan_light_skills() -> void:
 	_check(await _wait_state(Player.State.FREE, 50), "Gathered Bloom returns to FREE")
 	_check(not _mulan().is_recast_ready(Hero.Slot.E), "E recast consumes the thrown blade")
 	_check(_mulan().get_cooldown(Hero.Slot.E) > 0.0, "E recast places Flower Dance on cooldown")
+
+func _test_mulan_light_e_vertical_blink() -> void:
+	await _fresh_monster(350)
+	_check(await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.E) <= 0.0, 500), "Flower Dance cooldown clears before the vertical blink test")
+	_player.global_position = Vector3(24.0, 4.5, 24.0)
+	_player.velocity = Vector3.ZERO
+	_player.set_facing(Vector3.RIGHT)
+	_player.press_slot(Hero.Slot.E)
+	_check(await _wait_move(MulanMoves.ID_LETHROW, 10), "light E starts Flower Dance in midair")
+	_check(await _wait_until(func() -> bool: return _mulan().is_recast_ready(Hero.Slot.E), 60), "midair thrown blade becomes ready for recast")
+	_check(await _wait_state(Player.State.FREE, 40), "midair Flower Dance throw returns to FREE")
+	await _wait_until(func() -> bool: return false, 6)
+	var recast_from := _player.global_position
+	var blade_ground_y: float = _mulan()._sword_anchor.y
+	_player.press_slot(Hero.Slot.E)
+	_check(await _wait_move(MulanMoves.ID_LERECAST, 10), "midair E recast starts Gathered Bloom")
+	_check(_player.global_position.y > recast_from.y + 0.5, "E recast blinks upward toward the thrown blade")
+	_check(absf(_player.global_position.y - blade_ground_y) <= 0.12, "E recast lands at the blade's height instead of keeping the old height")
+	_check(await _wait_state(Player.State.FREE, 50), "midair Gathered Bloom returns to FREE")
+	await _settle_at(2.0)
 
 func _test_mulan_form_and_heavy_moves() -> void:
 	await _fresh_monster(500)

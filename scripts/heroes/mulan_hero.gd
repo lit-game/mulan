@@ -14,6 +14,8 @@ const ULTIMATE_GOLD := Color(0.94, 0.72, 0.20)
 const HUD_INK := Color(0.11, 0.10, 0.09)
 const HUD_PAPER := Color(0.96, 0.93, 0.86)
 
+enum SwordPhase { NONE, FLYING, ATTACHED, LANDED }
+
 var form: int = MulanMoves.Form.LIGHT
 var resolve := 0.0
 var petals := 0.0
@@ -46,11 +48,9 @@ var _heavy_e_paid_cycle := -1
 var _heavy_e_refresh_pending := false
 var _pending_impacts: Array[Dictionary] = []
 
-var _sword_active := false
-var _sword_attached := false
-var _sword_landed := false
+var _sword_phase := SwordPhase.NONE
 var _sword_target: Node3D
-var _sword_pos := Vector3.ZERO
+var _sword_anchor := Vector3.ZERO
 var _sword_dir := Vector3.FORWARD
 var _sword_travel_left := 0.0
 var _sword_life := 0.0
@@ -287,7 +287,7 @@ func is_recast_ready(slot: int) -> bool:
 		Slot.Q:
 			return form == MulanMoves.Form.LIGHT and _light_q_recast_left > 0.0
 		Slot.E:
-			return form == MulanMoves.Form.LIGHT and _sword_active
+			return form == MulanMoves.Form.LIGHT and _has_sword()
 	return false
 
 
@@ -500,7 +500,7 @@ func _finish_action() -> void:
 		MulanMoves.ID_LQ2:
 			_light_q_recast_left = 0.0
 		MulanMoves.ID_LETHROW:
-			if _buffered_slot == Slot.E and _sword_active:
+			if _buffered_slot == Slot.E and _has_sword():
 				_buffered_slot = -1
 				_start_e_recast()
 				return
@@ -517,7 +517,7 @@ func _finish_action() -> void:
 	if _buffered_slot != -1:
 		var slot := _buffered_slot
 		_buffered_slot = -1
-		if slot == Slot.E and _sword_active:
+		if slot == Slot.E and _has_sword():
 			_start_e_recast()
 			return
 
@@ -669,7 +669,7 @@ func _press_e() -> void:
 	if form == MulanMoves.Form.LIGHT:
 		match player.get_state():
 			Player.State.FREE:
-				if _sword_active:
+				if _has_sword():
 					_start_e_recast()
 				elif _cooldowns[Slot.E] <= 0.0:
 					_start_action(MulanMoves.get_def(MulanMoves.ID_LETHROW))
@@ -728,7 +728,7 @@ func _on_form_changed() -> void:
 	if form == MulanMoves.Form.HEAVY:
 		_light_q_recast_left = 0.0
 		_buffered_slot = -1
-		if _sword_active:
+		if _has_sword():
 			_clear_sword(true)
 	else:
 		_heavy_q_pressing = false
@@ -801,60 +801,68 @@ func _emphasis(damage_type: int) -> int:
 
 # --- Light E: thrown sword, orbit ticks and blink recast --------------------
 
+func _has_sword() -> bool:
+	return _sword_phase != SwordPhase.NONE
+
+
 func _throw_light_sword() -> void:
 	_clear_sword(false)
-	_sword_active = true
-	_sword_attached = false
-	_sword_landed = false
-	_sword_target = null
+	_sword_phase = SwordPhase.FLYING
 	_sword_dir = player.get_facing()
-	_sword_pos = player.global_position + Vector3(0.0, 1.15, 0.0) + _sword_dir * 0.65
-	_sword_travel_left = maxf(0.0, MulanMoves.LE_RANGE - 0.65)
+	_sword_anchor = player.global_position + _sword_dir * MulanMoves.LE_THROW_OFFSET
+	_sword_travel_left = maxf(0.0, MulanMoves.LE_RANGE - MulanMoves.LE_THROW_OFFSET)
 	_sword_life = MulanMoves.LE_LIFETIME
 	_sword_tick_left = MulanMoves.LE_TICK
 	_sword_angle = 0.0
 	_sword_node = MulanFx.create_thrown_blade(player.get_parent())
-	if _sword_node != null:
-		_sword_node.global_position = _sword_pos
+	_update_sword_node()
 
 
 func _tick_sword(delta: float) -> void:
-	if not _sword_active:
+	if not _has_sword():
 		return
 	_sword_angle += delta * 9.0
 
-	if not _sword_attached and not _sword_landed:
-		var step := minf(MulanMoves.LE_THROW_SPEED * delta, _sword_travel_left)
-		_sword_pos += _sword_dir * step
-		_sword_travel_left -= step
-		var hit_target := _find_sword_target()
-		if hit_target != null:
-			_attach_sword(hit_target)
-		elif _sword_travel_left <= 0.0001:
-			_sword_landed = true
-			_sword_life = MulanMoves.LE_LIFETIME
-			_sword_tick_left = MulanMoves.LE_TICK
-	elif _sword_attached:
-		_sword_life -= delta
-		var target_pos := _sword_target.global_position if is_instance_valid(_sword_target) else _sword_pos
-		_sword_pos = Vector3(
-			target_pos.x + cos(_sword_angle * 1.6) * MulanMoves.LE_ORBIT_RADIUS,
-			target_pos.y + 1.25 + sin(_sword_angle * 3.2) * 0.12,
-			target_pos.z + sin(_sword_angle * 1.6) * MulanMoves.LE_ORBIT_RADIUS
-		)
-		_sword_tick_left -= delta
-		while _sword_tick_left <= 0.0 and _sword_life > 0.0:
-			_sword_tick_left += MulanMoves.LE_TICK
-			_sword_tick_damage()
-	elif _sword_landed:
-		_sword_life -= delta
+	match _sword_phase:
+		SwordPhase.FLYING:
+			var step := minf(MulanMoves.LE_THROW_SPEED * delta, _sword_travel_left)
+			_sword_anchor += _sword_dir * step
+			_sword_travel_left -= step
+			var hit_target := _find_sword_target()
+			if hit_target != null:
+				_attach_sword(hit_target)
+			elif _sword_travel_left <= 0.0001:
+				_sword_phase = SwordPhase.LANDED
+				_sword_life = MulanMoves.LE_LIFETIME
+		SwordPhase.ATTACHED:
+			_sword_life -= delta
+			if is_instance_valid(_sword_target):
+				var target_pos := _sword_target.global_position
+				_sword_anchor = Vector3(
+					target_pos.x + cos(_sword_angle * 1.6) * MulanMoves.LE_ORBIT_RADIUS,
+					target_pos.y,
+					target_pos.z + sin(_sword_angle * 1.6) * MulanMoves.LE_ORBIT_RADIUS
+				)
+			_sword_tick_left -= delta
+			while _sword_tick_left <= 0.0 and _sword_life > 0.0:
+				_sword_tick_left += MulanMoves.LE_TICK
+				_sword_tick_damage()
+		SwordPhase.LANDED:
+			_sword_life -= delta
 
-	if _sword_node != null and is_instance_valid(_sword_node):
-		_sword_node.global_position = _sword_pos
-		_sword_node.rotation = Vector3(0.0, _sword_angle * 2.2, 0.0)
-
+	_update_sword_node()
 	if _sword_life <= 0.0:
 		_clear_sword(true)
+
+
+func _update_sword_node() -> void:
+	if _sword_node == null or not is_instance_valid(_sword_node):
+		return
+	var hover := MulanMoves.LE_THROW_HEIGHT
+	if _sword_phase == SwordPhase.ATTACHED:
+		hover = MulanMoves.LE_ORBIT_HEIGHT + sin(_sword_angle * 3.2) * MulanMoves.LE_ORBIT_BOB
+	_sword_node.global_position = _sword_anchor + Vector3(0.0, hover, 0.0)
+	_sword_node.rotation = Vector3(0.0, _sword_angle * 2.2, 0.0)
 
 
 func _find_sword_target() -> Node3D:
@@ -869,8 +877,8 @@ func _find_sword_target() -> Node3D:
 		var prop: Variant = target.get(&"hit_radius")
 		if prop != null:
 			radius = float(prop)
-		var dx: float = target.global_position.x - _sword_pos.x
-		var dz: float = target.global_position.z - _sword_pos.z
+		var dx: float = target.global_position.x - _sword_anchor.x
+		var dz: float = target.global_position.z - _sword_anchor.z
 		var dist := sqrt(dx * dx + dz * dz)
 		if dist <= radius + MulanMoves.LE_HIT_RADIUS and dist < best_dist:
 			best = target
@@ -879,16 +887,16 @@ func _find_sword_target() -> Node3D:
 
 
 func _attach_sword(target: Node3D) -> void:
-	_sword_attached = true
+	_sword_phase = SwordPhase.ATTACHED
 	_sword_target = target
 	_sword_life = MulanMoves.LE_LIFETIME
 	_sword_tick_left = MulanMoves.LE_TICK
-	_sword_pos = target.global_position + Vector3(MulanMoves.LE_ORBIT_RADIUS, 1.25, 0.0)
+	_sword_anchor = target.global_position + Vector3(MulanMoves.LE_ORBIT_RADIUS, 0.0, 0.0)
 	_apply_direct_damage(target, MulanMoves.LE_INITIAL_DAMAGE, MulanMoves.DamageType.FLOW, target.global_position + Vector3(0.0, 1.1, 0.0), true)
 
 
 func _sword_tick_damage() -> void:
-	if not _sword_attached or not is_instance_valid(_sword_target):
+	if _sword_phase != SwordPhase.ATTACHED or not is_instance_valid(_sword_target):
 		return
 	_apply_direct_damage(
 		_sword_target, MulanMoves.LE_TICK_DAMAGE, MulanMoves.DamageType.FLOW,
@@ -897,23 +905,20 @@ func _sword_tick_damage() -> void:
 
 
 func _start_e_recast() -> void:
-	if not _sword_active:
+	if not _has_sword():
 		return
-	var target_pos := _sword_pos
-	var flat_to := target_pos - player.global_position
-	flat_to.y = 0.0
-	var dist := flat_to.length()
-	var dir := flat_to / dist if dist > 0.001 else player.get_facing()
-	var max_dist := minf(dist, MulanMoves.LE_BLINK_MAX)
-	var allowed := _resolve_blink_motion(dir * max_dist)
-	player.global_position += allowed
+	var to_target := _sword_anchor - player.global_position
+	var dist := to_target.length()
+	var dir := to_target / dist if dist > 0.001 else player.get_facing()
+	player.global_position += _resolve_blink_motion(dir * minf(dist, MulanMoves.LE_BLINK_MAX))
 	player.velocity.y = 0.0
-	if _sword_target != null and is_instance_valid(_sword_target):
-		var face_to: Vector3 = _sword_target.global_position - player.global_position
-		face_to.y = 0.0
-		player.set_facing(face_to.normalized() if face_to.length_squared() > 0.001 else dir)
-	else:
-		player.set_facing(dir)
+	var face_to := _sword_anchor
+	if _sword_phase == SwordPhase.ATTACHED and is_instance_valid(_sword_target):
+		face_to = _sword_target.global_position
+	face_to -= player.global_position
+	face_to.y = 0.0
+	if face_to.length_squared() > 0.001:
+		player.set_facing(face_to.normalized())
 	_clear_sword(false)
 	_cooldowns[Slot.E] = MulanMoves.LIGHT_E_COOLDOWN
 	_start_action(MulanMoves.get_def(MulanMoves.ID_LERECAST))
@@ -937,17 +942,18 @@ func _resolve_blink_motion(motion: Vector3) -> Vector3:
 
 
 func _clear_sword(start_cooldown: bool) -> void:
+	var had_sword := _has_sword()
 	if _sword_node != null and is_instance_valid(_sword_node):
 		_sword_node.queue_free()
 	_sword_node = null
-	var had_sword := _sword_active
-	_sword_active = false
-	_sword_attached = false
-	_sword_landed = false
+	_sword_phase = SwordPhase.NONE
 	_sword_target = null
+	_sword_anchor = Vector3.ZERO
+	_sword_dir = Vector3.FORWARD
 	_sword_life = 0.0
 	_sword_tick_left = 0.0
 	_sword_travel_left = 0.0
+	_sword_angle = 0.0
 	if start_cooldown and had_sword and _cooldowns[Slot.E] <= 0.0:
 		_cooldowns[Slot.E] = MulanMoves.LIGHT_E_COOLDOWN
 
@@ -1145,7 +1151,7 @@ func snapshot() -> Dictionary:
 		status_parts.append("CANGPO ASSAULT READY")
 	if _light_q_recast_left > 0.0:
 		status_parts.append("AIR SPLIT RECAST")
-	if _sword_active:
+	if _has_sword():
 		status_parts.append("BLADE RECALL READY")
 	var status := "  |  ".join(status_parts)
 	var charge := {}
@@ -1318,7 +1324,7 @@ func _slot_state(slot: int) -> String:
 			if form == MulanMoves.Form.LIGHT:
 				if action_id == MulanMoves.ID_LETHROW or action_id == MulanMoves.ID_LERECAST:
 					return "active"
-				if _sword_active:
+				if _has_sword():
 					return "recast"
 			else:
 				if action_id == MulanMoves.ID_HE_RAPID:
