@@ -73,6 +73,7 @@ func _test_mulan_tuning_data() -> void:
 	_check(is_equal_approx(MulanMoves.HEAVY_E_STEP_SPEED, MulanMoves.HEAVY_E_STEP_DISTANCE / MulanMoves.HEAVY_E_STEP_TIME), "Rapid Bloom step speed derives from step distance and time")
 	_check(MulanMoves.HEAVY_E_MAX_SLASHES == int(MulanMoves.MAX_RESOLVE / MulanMoves.RESOLVE_PER_HEAVY_E_SLASH), "Rapid Bloom slash budget derives from Resolve values")
 	_check(MulanMoves.LIGHT_Q2_WINDMILL_DIRECTION < 0.0 and MulanMoves.LIGHT_Q2_WINDMILL_TURNS > 0.0, "Skywheel Slash windmill direction and turn count are tunable constants")
+	_check(MulanMoves.LE_BLINK_MAX > MulanMoves.LE_RANGE, "light E recast teleport limit exceeds the thrown blade distance")
 	var slot_totals := {}
 	var initial_snapshot := _player.get_hero_snapshot()
 	for slot_variant in initial_snapshot.get("slots", []):
