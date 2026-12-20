@@ -452,11 +452,11 @@ func _test_mulan_heavy_e_sequence_control() -> void:
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before buffered Cangpo Advance")
 	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before Q is buffered")
 	_player.press_slot(Hero.Slot.Q)
+	var active := _player.active_skill()
+	_check(active != null and active.get(&"id") == MulanMoves.ID_HQ_RUSH, "Q during Rapid Bloom starts Cangpo Advance immediately")
 	await ctx._tree.physics_frame
 	_player.release_slot(Hero.Slot.Q)
-	var active := _player.active_skill()
-	_check(active != null and active.get(&"id") == MulanMoves.ID_HE_RAPID, "buffered Q waits for the current slash to finish")
-	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 120), "short Q fires Cangpo Advance after slash recovery without interrupting Rapid Bloom")
+	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 10), "Cangpo Advance continues after Q is released")
 	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 60), "the Cangpo Advance lands its slash")
 	_check(await _wait_health_at_most(before - 28 - 55, 90), "the short Q slash deals its damage")
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 120), "Rapid Bloom refreshes after the short Q")
@@ -495,6 +495,7 @@ func _test_mulan_heavy_e_short_q_refresh() -> void:
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before the refresh Q")
 	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before the refresh Q")
 	_player.press_slot(Hero.Slot.Q)
+	_check(_player.active_skill() != null and _player.active_skill().get(&"id") == MulanMoves.ID_HQ_RUSH, "Q interrupts Rapid Bloom immediately without waiting for slash recovery")
 	await ctx._tree.physics_frame
 	_player.release_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 120), "short Q starts Cangpo Advance during Rapid Bloom")

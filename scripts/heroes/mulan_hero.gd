@@ -670,6 +670,7 @@ func _press_q() -> void:
 	else:
 		if _is_heavy_e_active():
 			_buffered_slot = Slot.Q
+			_try_start_heavy_e_buffered_action()
 			return
 		_heavy_q_pressing = false
 		_heavy_q_hold = 0.0
