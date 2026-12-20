@@ -7,6 +7,7 @@ func run() -> void:
 	await _test_mulan_light_basics_and_charge()
 	await _test_mulan_light_skills()
 	await _test_mulan_light_e_vertical_blink()
+	await _test_mulan_skills_suspend_gravity()
 	await _test_mulan_form_and_heavy_moves()
 	await _test_mulan_heavy_charged_follow_up()
 	await _test_mulan_heavy_e_sequence_control()
@@ -115,14 +116,43 @@ func _test_mulan_light_e_vertical_blink() -> void:
 	_check(await _wait_move(MulanMoves.ID_LETHROW, 10), "light E starts Flower Dance in midair")
 	_check(await _wait_until(func() -> bool: return _mulan().is_recast_ready(Hero.Slot.E), 60), "midair thrown blade becomes ready for recast")
 	_check(await _wait_state(Player.State.FREE, 40), "midair Flower Dance throw returns to FREE")
-	await _wait_until(func() -> bool: return false, 6)
+	var free_y := _player.global_position.y
+	_check(await _wait_until(func() -> bool: return _player.global_position.y < free_y - 0.8 and _player.velocity.y < 0.0, 40), "thrown blade spin does not suspend gravity")
 	var recast_from := _player.global_position
 	var blade_ground_y: float = _mulan()._sword_anchor.y
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_LERECAST, 10), "midair E recast starts Gathered Bloom")
 	_check(_player.global_position.y > recast_from.y + 0.5, "E recast blinks upward toward the thrown blade")
 	_check(absf(_player.global_position.y - blade_ground_y) <= 0.12, "E recast lands at the blade's height instead of keeping the old height")
+	var recast_y := _player.global_position.y
+	var hovered := true
+	for i in 12:
+		await ctx._tree.physics_frame
+		if _player.get_state() != Player.State.ATTACK or not is_equal_approx(_player.global_position.y, recast_y) or not is_zero_approx(_player.velocity.y):
+			hovered = false
+	_check(hovered, "Gathered Bloom suspends gravity during the slash after teleport")
 	_check(await _wait_state(Player.State.FREE, 50), "midair Gathered Bloom returns to FREE")
+	_check(_player.velocity.y < 0.0, "gravity resumes after Gathered Bloom ends")
+	await _settle_at(2.0)
+
+
+func _test_mulan_skills_suspend_gravity() -> void:
+	await _settle_at(2.0)
+	_check(await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.Q) <= 0.0, 400), "Q cooldown clears before the gravity suspension test")
+	_player.global_position = Vector3(24.0, 8.0, 24.0)
+	_player.velocity = Vector3.ZERO
+	_player.set_facing(Vector3.RIGHT)
+	_player.press_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "midair light Q starts Air Split")
+	var skill_y := _player.global_position.y
+	var hovered := true
+	for i in 12:
+		await ctx._tree.physics_frame
+		if _player.get_state() != Player.State.ATTACK or not is_equal_approx(_player.global_position.y, skill_y) or not is_zero_approx(_player.velocity.y):
+			hovered = false
+	_check(hovered, "Air Split suspends gravity while discharging")
+	_check(await _wait_state(Player.State.FREE, 50), "midair Air Split returns to FREE")
+	_check(_player.velocity.y < 0.0, "gravity resumes after Air Split ends")
 	await _settle_at(2.0)
 
 func _test_mulan_form_and_heavy_moves() -> void:

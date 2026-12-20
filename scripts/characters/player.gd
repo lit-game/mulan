@@ -565,7 +565,7 @@ func _tick_roll(delta: float) -> void:
 
 
 func _apply_gravity(delta: float) -> void:
-	if _state == State.ROLL:
+	if _state == State.ROLL or (_hero != null and _hero.ignores_gravity()):
 		return
 	if is_on_floor() and velocity.y <= 0.0:
 		velocity.y = 0.0

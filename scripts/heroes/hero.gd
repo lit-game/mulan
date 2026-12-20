@@ -107,6 +107,11 @@ func is_rooted() -> bool:
 	return false
 
 
+## True while an active move is discharging; independent projectile effects do not count.
+func ignores_gravity() -> bool:
+	return active_move() != null
+
+
 func defense_against(_center: Vector3) -> int:
 	return Defense.NONE
 
