@@ -61,6 +61,8 @@ var _heavy_mat: StandardMaterial3D
 var _heavy_model: Node3D
 var _heavy_slash_spin := false
 var _heavy_desired_basis := Basis.IDENTITY
+var _windmill_active := false
+var _windmill_angle := 0.0
 
 
 func _ready() -> void:
@@ -258,7 +260,10 @@ func _build_heavy_blade(heavy: Node3D, red: Material, dark: Material, gold: Mate
 
 
 func _apply() -> void:
-	_spin.rotation.x = _roll_angle
+	if _windmill_active:
+		_spin.basis = Basis(Vector3(0.0, 0.0, 1.0), -PI * 0.5) * Basis(Vector3.UP, _windmill_angle)
+	else:
+		_spin.rotation = Vector3(_roll_angle, 0.0, 0.0)
 	_update_weapon_visibility()
 	var extra := _procedural_offsets()
 	for joint in RIG_JOINTS:
@@ -342,6 +347,11 @@ func _bone_basis(direction: Vector3) -> Basis:
 
 func set_heavy_slash_spin(on: bool) -> void:
 	_heavy_slash_spin = on
+
+
+func set_windmill_spin(active: bool, angle: float = 0.0) -> void:
+	_windmill_active = active
+	_windmill_angle = angle
 
 
 func _apply_heavy_grip(extra: Dictionary) -> void:
@@ -600,13 +610,10 @@ static func _build_mulan_poses() -> Dictionary:
 			&"leg_l": Vector3(42.0, 0.0, -7.0), &"knee_l": Vector3(-40.0, 0.0, 0.0),
 			&"leg_r": Vector3(-34.0, 0.0, 7.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
 		}),
-		_mp(&"light_q_leap", {
-			&"hips_pos": Vector3(0.0, 0.06, 0.0),
-			&"chest": Vector3(-8.0, 18.0, 0.0), &"head": Vector3(2.0, -8.0, 0.0),
-			&"arm_r": Vector3(105.0, 0.0, 50.0), &"elbow_r": Vector3(12.0, 0.0, 0.0), &"weapon": Vector3(-16.0, 0.0, 0.0),
-			&"arm_l": Vector3(105.0, 0.0, -50.0), &"elbow_l": Vector3(12.0, 0.0, 0.0), &"weapon_l": Vector3(-16.0, 0.0, 0.0),
-			&"leg_l": Vector3(68.0, 0.0, -10.0), &"knee_l": Vector3(-104.0, 0.0, 0.0),
-			&"leg_r": Vector3(52.0, 0.0, 10.0), &"knee_r": Vector3(-96.0, 0.0, 0.0),
+		_mp(&"light_q_windmill", {
+			&"hips_pos": Vector3.ZERO,
+			&"arm_r": Vector3(0.0, 0.0, 90.0), &"elbow_r": Vector3.ZERO,
+			&"arm_l": Vector3(0.0, 0.0, -90.0), &"elbow_l": Vector3.ZERO,
 		}),
 		_mp(&"light_throw", {
 			&"hips_pos": Vector3(0.0, -0.08, -0.03),

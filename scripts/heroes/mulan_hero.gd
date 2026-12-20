@@ -457,8 +457,9 @@ func _start_action(def: MulanMoves.Def) -> void:
 	player.set_crouched(false)
 	if def.lunge_distance <= 0.0:
 		player.set_horizontal_velocity(Vector3.ZERO)
+	player.velocity.y = 0.0
 	if def.vertical_impulse > 0.0:
-		player.velocity.y = maxf(player.velocity.y, def.vertical_impulse)
+		player.velocity.y = def.vertical_impulse
 	player.set_state(Player.State.ATTACK)
 
 
@@ -1058,6 +1059,7 @@ func update_rig() -> void:
 	if _rig == null:
 		return
 	_rig.set_roll_angle(0.0)
+	_rig.set_windmill_spin(false)
 	var state := player.get_state()
 	if state == Player.State.ROLL:
 		_apply_rig_form(form)
@@ -1084,7 +1086,12 @@ func update_rig() -> void:
 			_apply_rig_form(MulanMoves.Form.HEAVY)
 		else:
 			_apply_rig_form(form)
-		if _action.id == MulanMoves.ID_HE_RAPID:
+		if _action.id == MulanMoves.ID_LQ2:
+			var progress := clampf(_action_time / maxf(_action.duration, 0.001), 0.0, 1.0)
+			_rig.set_heavy_slash_spin(false)
+			_rig.set_windmill_spin(true, -TAU * 2.0 * progress)
+			_rig.set_pose(&"light_q_windmill")
+		elif _action.id == MulanMoves.ID_HE_RAPID:
 			var slash_cycle := mini(_action.hit_times.size() - 1, int(floor((_action_time + 0.0001) / MulanMoves.HEAVY_E_CYCLE_TIME)))
 			var local := _action_time - float(slash_cycle) * MulanMoves.HEAVY_E_CYCLE_TIME
 			_rig.set_heavy_slash_spin(slash_cycle > 0)

@@ -26,6 +26,8 @@ const DAMAGE_REDUCTION := 0.5
 
 const CHARGE_HOLD := 0.22
 const LIGHT_Q_RECAST_WINDOW := 2.5
+## the windmill spin duration:
+const LIGHT_Q2_RELEASE_TIME := 0.5
 const LIGHT_Q_COOLDOWN := 5.0
 const LIGHT_E_COOLDOWN := 7.0
 const LIGHT_R_COOLDOWN := 1.0
@@ -201,6 +203,9 @@ static func damage_type_name(damage_type: int) -> String:
 
 
 static func _build_defs() -> Dictionary:
+	var lq2_hit_times: Array = []
+	for fraction in [3.0 / 14.0, 5.0 / 14.0, 0.5, 2.0 / 3.0]:
+		lq2_hit_times.append(fraction * LIGHT_Q2_RELEASE_TIME)
 	var list: Array[Def] = [
 		# --- Light form: dual-blade basics (5-hit chain, each hit builds Resolve)
 		_def(ID_L1, "Twin Fang I", Form.LIGHT, &"light_slash_a", DamageType.NORMAL, 18, [0.10], 2.3, 75.0, 0.32, {
@@ -245,10 +250,10 @@ static func _build_defs() -> Dictionary:
 				"windup": 0.12, "roll_from": 0.18, "lunge_distance": 2.0, "lunge_time": 0.30,
 				"resolve_gain": RESOLVE_ON_SKILL_HIT, "shake": 0.15, "hit_stop": 0.018,
 			}),
-		_def(ID_LQ2, "Skywheel Slash", Form.LIGHT, &"light_q_leap", DamageType.FLOW, 24,
-			[0.18, 0.30, 0.42, 0.56], 2.6, 360.0, 0.84, {
-				"windup": 0.18, "roll_from": 0.24, "lunge_distance": 1.8, "lunge_time": 0.35,
-				"vertical_impulse": 5.4, "hover_from": 0.10, "hover_to": 0.48, "hover_min_vy": 1.2,
+		_def(ID_LQ2, "Skywheel Slash", Form.LIGHT, &"light_q_windmill", DamageType.FLOW, 24,
+			lq2_hit_times, 2.6, 360.0, LIGHT_Q2_RELEASE_TIME, {
+				"roll_from": LIGHT_Q2_RELEASE_TIME * (2.0 / 7.0), "lunge_distance": 1.8,
+				"lunge_time": LIGHT_Q2_RELEASE_TIME * (5.0 / 12.0),
 				"resolve_gain": RESOLVE_ON_SKILL_HIT, "shake": 0.18, "hit_stop": 0.020,
 			}),
 		_def(ID_LETHROW, "Dance of Flowers", Form.LIGHT, &"light_throw", DamageType.FLOW, 0,

@@ -6,6 +6,7 @@ func run() -> void:
 	await _test_mulan_default_hero()
 	await _test_mulan_light_basics_and_charge()
 	await _test_mulan_light_skills()
+	await _test_mulan_light_q_windmill()
 	await _test_mulan_light_e_vertical_blink()
 	await _test_mulan_skills_suspend_gravity()
 	await _test_mulan_form_and_heavy_moves()
@@ -106,6 +107,78 @@ func _test_mulan_light_skills() -> void:
 	_check(not _mulan().is_recast_ready(Hero.Slot.E), "E recast consumes the thrown blade")
 	_check(_mulan().get_cooldown(Hero.Slot.E) > 0.0, "E recast places Flower Dance on cooldown")
 
+func _test_mulan_light_q_windmill() -> void:
+	await _fresh_monster(360)
+	await _settle_at(2.0)
+	_check(await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.Q) <= 0.0, 300), "Q cooldown clears before Skywheel Slash windmill test")
+	var rig := _player.get_node_or_null("Rig/HeroRig") as MulanRig
+	_player.press_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "light Q starts Air Split before recast")
+	_check(await _wait_until(func() -> bool: return _mulan().is_recast_ready(Hero.Slot.Q), 90), "Air Split opens the recast window")
+	_player.press_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_LQ2, 10), "light Q recast starts Skywheel Slash")
+	var def := MulanMoves.get_def(MulanMoves.ID_LQ2)
+	_check(is_zero_approx(def.vertical_impulse) and def.hover_from < 0.0, "Skywheel Slash has no jump impulse or hover")
+	_check(def.anim == &"light_q_windmill" and MulanRig.MULAN_POSES.has(&"light_q_windmill"), "Skywheel Slash uses the windmill pose")
+	_check(MulanMoves.LIGHT_Q_RECAST_WINDOW > 0.0 and MulanMoves.LIGHT_Q2_RELEASE_TIME > 0.0, "light Q recast window and second-stage release time are separate tuning constants")
+	_check(is_equal_approx(def.duration, MulanMoves.LIGHT_Q2_RELEASE_TIME), "Skywheel Slash duration follows LIGHT_Q2_RELEASE_TIME")
+	_check(def.hit_times.size() == 4 and float(def.hit_times[-1]) < def.duration and float(def.hit_times[0]) > 0.0, "Skywheel Slash hit timings stay inside its tunable duration")
+	_check(is_equal_approx(def.lunge_time, MulanMoves.LIGHT_Q2_RELEASE_TIME * (5.0 / 12.0)) and def.lunge_time < def.duration, "Skywheel Slash lunge timing scales with its tunable duration")
+	var recast_y := _player.global_position.y
+	if rig != null:
+		_mulan().update_rig()
+		rig._apply()
+		var windmill_pose: Dictionary = MulanRig.MULAN_POSES[&"light_q_windmill"]
+		_check(rig._active_pose == &"light_q_windmill" and rig._windmill_active, "Skywheel Slash activates the windmill rig spin")
+		_check(is_equal_approx((windmill_pose[&"arm_r"] as Vector3).z, 90.0) and is_equal_approx((windmill_pose[&"arm_l"] as Vector3).z, -90.0), "windmill pose stretches both arms straight out to the body sides")
+		_check(is_zero_approx((windmill_pose[&"elbow_r"] as Vector3).length()) and is_zero_approx((windmill_pose[&"elbow_l"] as Vector3).length()), "windmill pose keeps both elbows straight")
+		var first_spin := rig._windmill_angle
+		var axis_stable := rig._spin.basis.y.dot(Vector3.RIGHT) > 0.999
+		var arms_rotate_about_axis := absf(rig._spin.basis.x.x) < 0.001
+		var spun := false
+		var min_spin := first_spin
+		var reversed := true
+		var jumped := false
+		for i in 90:
+			await ctx._tree.physics_frame
+			var move := _player.active_skill()
+			if move == null or move.get(&"id") != MulanMoves.ID_LQ2:
+				break
+			if _player.velocity.y > 0.001:
+				jumped = true
+			_mulan().update_rig()
+			rig._apply()
+			min_spin = minf(min_spin, rig._windmill_angle)
+			if rig._windmill_angle > first_spin + 0.0001:
+				reversed = false
+			if rig._spin.basis.y.dot(Vector3.RIGHT) < 0.999 or rig._active_pose != &"light_q_windmill":
+				axis_stable = false
+			if absf(rig._spin.basis.x.x) > 0.001:
+				arms_rotate_about_axis = false
+			if rig._windmill_angle < first_spin - 0.5:
+				spun = true
+		_check(axis_stable, "Skywheel Slash keeps the transformed head-foot line as a fixed axis")
+		_check(arms_rotate_about_axis, "Skywheel Slash rotates the spread arms around the head-foot axis")
+		_check(spun, "Skywheel Slash spins through the slash action")
+		_check(reversed, "Skywheel Slash spins in the reversed direction")
+		_check(min_spin < -TAU * 1.9, "Skywheel Slash completes two full reversed rotations before the skill ends")
+		_check(not jumped and _player.global_position.y - recast_y < 0.05, "Skywheel Slash recast does not jump or rise off the floor")
+	_check(await _wait_state(Player.State.FREE, 90), "Skywheel Slash windmill recast returns to FREE")
+	if rig != null:
+		_mulan().update_rig()
+		_check(not rig._windmill_active, "windmill spin resets after Skywheel Slash ends")
+	_mulan()._cooldowns[Hero.Slot.Q] = 0.0
+	_player.press_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "light Q starts Air Split for the recast-window test")
+	_check(await _wait_until(func() -> bool: return _mulan().is_recast_ready(Hero.Slot.Q), 90), "Air Split opens the tunable Q recast window")
+	var window_frames := 0
+	while _mulan().is_recast_ready(Hero.Slot.Q) and window_frames < 300:
+		await ctx._tree.physics_frame
+		window_frames += 1
+	_check(not _mulan().is_recast_ready(Hero.Slot.Q), "light Q recast window closes after its tuned duration")
+	_check(absf(float(window_frames) / 60.0 - MulanMoves.LIGHT_Q_RECAST_WINDOW) <= 0.08, "light Q recast window matches LIGHT_Q_RECAST_WINDOW without other changes")
+
+
 func _test_mulan_light_e_vertical_blink() -> void:
 	await _fresh_monster(350)
 	_check(await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.E) <= 0.0, 500), "Flower Dance cooldown clears before the vertical blink test")
@@ -140,10 +213,11 @@ func _test_mulan_skills_suspend_gravity() -> void:
 	await _settle_at(2.0)
 	_check(await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.Q) <= 0.0, 400), "Q cooldown clears before the gravity suspension test")
 	_player.global_position = Vector3(24.0, 8.0, 24.0)
-	_player.velocity = Vector3.ZERO
+	_player.velocity = Vector3(0.0, 4.0, 0.0)
 	_player.set_facing(Vector3.RIGHT)
 	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "midair light Q starts Air Split")
+	_check(is_zero_approx(_player.velocity.y), "Air Split resets inherited vertical velocity at action start")
 	var skill_y := _player.global_position.y
 	var hovered := true
 	for i in 12:
