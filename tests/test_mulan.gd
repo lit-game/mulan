@@ -755,14 +755,43 @@ func _test_mulan_guardian_and_pursuit() -> void:
 	await _settle_at(2.0)
 	var before := _monster.health
 	var petals_before := _mulan().get_petals()
+	var camera := _player.get_parent().get_node("OrbitCamera") as OrbitCamera
+	var rig := _player.get_node("Rig/HeroRig")
 	_player.press_slot(Hero.Slot.T)
-	_check(await _wait_move(MulanMoves.ID_T_GUARDIAN, 10), "T starts Guardian Blade")
-	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.T), MulanMoves.T_COOLDOWN), "Guardian Blade starts its cooldown")
+	_check(_mulan().get_form() == MulanMoves.Form.HEAVY, "T switches Mulan to heavy form immediately on press")
+	_check(rig != null and rig.get(&"_form") == &"heavy", "T charging shows the heavy form rig immediately")
+	_check(_player.active_skill() == null, "Guardian Blade waits for the close-up to finish")
+	_check(_mulan().is_action_invulnerable(), "Guardian Blade makes Mulan invulnerable as soon as T is pressed")
+	_check(_player.resolve_enemy_attack(_player.global_position), "enemy attack cannot hit Mulan during the T close-up")
+	_check(is_zero_approx(_mulan().get_cooldown(Hero.Slot.T)), "Guardian Blade cooldown waits for the skill to finish")
+	_check(camera.is_closeup_active(), "Guardian Blade starts a close-up shot")
+	_check(await _wait_until(func() -> bool: return rig != null and rig.get(&"_active_pose") == &"heavy_q_charge", 12), "Mulan holds the heavy Q charging pose during the T close-up")
+	_check(await _wait_until(func() -> bool: return camera.closeup_blend() > 0.75, 20), "Guardian Blade close-up moves the camera in")
+	_check(camera.global_position.distance_to(_player.global_position + Vector3(0.0, 1.32, 0.0)) < 2.8, "Guardian Blade close-up frames Mulan closely")
+	_check(_player.active_skill() == null, "Guardian Blade still waits while the close-up is active")
+	_check(await _wait_move(MulanMoves.ID_T_GUARDIAN, int(ceil(Hero.T_CLOSEUP_TIME * 60.0)) + 20), "T starts Guardian Blade after the close-up")
+	_check(not camera.is_closeup_active(), "close-up ends before Guardian Blade starts")
+	var behind := -_player.get_facing()
+	behind.y = 0.0
+	var to_camera := camera.global_position - _player.global_position
+	to_camera.y = 0.0
+	_check(to_camera.normalized().dot(behind.normalized()) > 0.99, "after T charging the camera sits behind Mulan")
+	var to_hero := _player.global_position + Vector3(0.0, camera.target_height, 0.0) - camera.global_position
+	_check((-camera.global_basis.z).normalized().dot(to_hero.normalized()) > 0.98, "after T charging the camera looks toward Mulan")
+	_check(is_zero_approx(_mulan().get_cooldown(Hero.Slot.T)), "Guardian Blade cooldown does not start with the action")
 	_check(_mulan().is_action_invulnerable(), "Guardian Blade makes Mulan untargetable while casting")
 	_check(_player.resolve_enemy_attack(_player.global_position), "enemy attack cannot hit casting Mulan")
-	_check(_mulan().get_cooldown(Hero.Slot.T) <= MulanMoves.T_COOLDOWN, "Guardian Blade casting does not extend its cooldown")
+	var past_iframe := await _wait_until(func() -> bool:
+		var move := _player.active_skill()
+		return move != null and move.get(&"id") == MulanMoves.ID_T_GUARDIAN and _mulan()._action_time > MulanMoves.GUARDIAN_IFRAME_TIME, 90)
+	_check(past_iframe, "Guardian Blade reaches the end of its action past the normal i-frame window")
+	_check(_mulan().is_action_invulnerable(), "Guardian Blade stays invulnerable through the whole T release")
+	_check(_player.resolve_enemy_attack(_player.global_position), "enemy attack cannot hit Mulan late in the T release")
 	_check(await _wait_health_at_most(before - 230, 110), "Guardian Blade lands five ultimate hits for 230")
 	_check(await _wait_state(Player.State.FREE, 60), "Guardian Blade returns to FREE")
+	_check(not _mulan().is_action_invulnerable(), "Mulan is vulnerable again after the T release finishes")
+	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.T), MulanMoves.T_COOLDOWN), "Guardian Blade starts cooldown after finishing")
+	_check(not camera.is_closeup_active(), "Guardian Blade close-up ends before returning to FREE")
 	_check(_mulan().get_form() == MulanMoves.Form.HEAVY, "Guardian Blade leaves Mulan in heavy form")
 	_check(is_equal_approx(_mulan().get_resolve(), MulanMoves.MAX_RESOLVE), "Guardian Blade completion fills Resolve to 1000")
 	_check(_mulan().free_pursuit_ready, "Guardian Blade completion prepares a free Cangpo Assault")
@@ -792,7 +821,7 @@ func _test_mulan_guardian_knockback() -> void:
 	var start := roaming.global_position
 	var before := roaming.health
 	_player.press_slot(Hero.Slot.T)
-	_check(await _wait_move(MulanMoves.ID_T_GUARDIAN, 10), "T starts Guardian Blade on the roaming monster")
+	_check(await _wait_move(MulanMoves.ID_T_GUARDIAN, int(ceil(Hero.T_CLOSEUP_TIME * 60.0)) + 20), "T starts Guardian Blade on the roaming monster after the close-up")
 	_check(await _wait_until(func() -> bool: return roaming.health < before, 60), "Guardian Blade hits the movable monster")
 	_check(await _wait_state(Player.State.FREE, 90), "Guardian Blade knockback test returns to FREE")
 	_check(roaming.global_position.z < start.z - 0.5, "Guardian Blade knocks the movable monster away")

@@ -64,6 +64,8 @@ var _roll_time := 0.0
 var _roll_dir := Vector3.FORWARD
 var _buffered_roll := false
 var _charge_feedback_active := false
+var _t_closeup_left := 0.0
+var _t_closeup_duration := 0.0
 var _hitstop_token := 0
 var _fall_death := false
 
@@ -188,6 +190,7 @@ func get_hero_snapshot() -> Dictionary:
 
 
 func _cancel_combat_state() -> void:
+	stop_t_closeup()
 	_hitstop_token += 1
 	Engine.time_scale = 1.0
 	_roll = null
@@ -200,7 +203,7 @@ func _cancel_combat_state() -> void:
 # --- Public input API (also driven directly by tests) ----------------------
 
 func press_attack() -> void:
-	if _state == State.DEAD:
+	if _state == State.DEAD or _t_closeup_left > 0.0:
 		return
 	if _hero != null:
 		_hero.on_attack_pressed()
@@ -214,7 +217,7 @@ func release_attack() -> void:
 
 
 func press_slot(slot: int) -> void:
-	if _state == State.DEAD:
+	if _state == State.DEAD or _t_closeup_left > 0.0:
 		return
 	if _hero != null:
 		_hero.on_slot_pressed(slot)
@@ -227,8 +230,31 @@ func release_slot(slot: int) -> void:
 		_hero.on_slot_released(slot)
 
 
+func start_t_closeup(duration: float = Hero.T_CLOSEUP_TIME) -> void:
+	if _state == State.DEAD or duration <= 0.0:
+		return
+	_t_closeup_duration = duration
+	_t_closeup_left = duration
+	if is_inside_tree():
+		var camera := get_viewport().get_camera_3d()
+		if camera != null and camera.has_method(&"play_closeup"):
+			camera.play_closeup(duration)
+
+
+func stop_t_closeup() -> void:
+	_t_closeup_left = 0.0
+	if is_inside_tree():
+		var camera := get_viewport().get_camera_3d()
+		if camera != null and camera.has_method(&"stop_closeup"):
+			camera.stop_closeup()
+
+
+func is_t_closeup_active() -> bool:
+	return _t_closeup_left > 0.0
+
+
 func press_dodge() -> void:
-	if _state == State.DEAD:
+	if _state == State.DEAD or _t_closeup_left > 0.0:
 		return
 	match _state:
 		State.FREE, State.CHARGING:
@@ -245,7 +271,7 @@ func press_dodge() -> void:
 
 ## Space jumps in FREE. Heroes may consume the press (e.g. Tackle).
 func press_jump() -> void:
-	if _state == State.DEAD:
+	if _state == State.DEAD or _t_closeup_left > 0.0:
 		return
 	if _hero != null and _hero.on_jump_pressed():
 		return
@@ -254,7 +280,7 @@ func press_jump() -> void:
 
 
 func toggle_crouch() -> void:
-	if _state == State.DEAD:
+	if _state == State.DEAD or _t_closeup_left > 0.0:
 		return
 	if _state == State.FREE:
 		set_crouched(not _crouched)
@@ -349,6 +375,8 @@ func active_skill() -> Object:
 
 
 func is_invulnerable() -> bool:
+	if _t_closeup_left > 0.0:
+		return true
 	if _state == State.ROLL and _roll != null:
 		return _roll.invulnerable_at(_roll_time)
 	if _hero != null and _state == State.ATTACK:
@@ -422,7 +450,7 @@ func push_charge_feedback(active: bool, level: int, progress: float, title: Stri
 ## windows Deflect or Counter the hit; otherwise the player is knocked back
 ## unless the active hero has super armor.
 func resolve_enemy_attack(attack_center: Vector3) -> bool:
-	if _state == State.DEAD:
+	if _state == State.DEAD or _t_closeup_left > 0.0:
 		return true
 	if _state == State.ROLL and _roll != null and _roll.invulnerable_at(_roll_time):
 		perfect_dodges += 1
@@ -493,6 +521,7 @@ func apply_knockback(direction: Vector3, distance: float) -> void:
 
 
 func _enter_dead_state() -> void:
+	stop_t_closeup()
 	_hitstop_token += 1
 	Engine.time_scale = 1.0
 	if _hero != null:
@@ -523,6 +552,8 @@ func _shake_camera(amount: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_state_time += delta
+	if _t_closeup_left > 0.0:
+		_t_closeup_left = maxf(0.0, _t_closeup_left - delta)
 	match _state:
 		State.FREE:
 			_tick_free(delta)
@@ -537,6 +568,7 @@ func _physics_process(delta: float) -> void:
 
 	if _state != State.DEAD and _hero != null:
 		_hero.tick(delta)
+		_hero.tick_t_release()
 
 	if _buffered_roll and _hero != null and _hero.can_start_buffered_roll():
 		_buffered_roll = false
@@ -549,10 +581,16 @@ func _physics_process(delta: float) -> void:
 	_check_fall_death()
 	if _hero != null:
 		_hero.update_rig()
+	if _t_closeup_left > 0.0 and _hero != null and _rig != null:
+		if _rig.has_method(&"set_charge"):
+			var progress := 1.0 - clampf(_t_closeup_left / maxf(_t_closeup_duration, 0.001), 0.0, 1.0)
+			_rig.set_charge(2, progress)
+		if _rig.has_method(&"set_pose"):
+			_rig.set_pose(_hero.t_closeup_pose())
 
 
 func _tick_free(_delta: float) -> void:
-	if _hero != null and _hero.is_rooted():
+	if _t_closeup_left > 0.0 or (_hero != null and _hero.is_rooted()):
 		_accelerate(Vector3.ZERO, _delta)
 		return
 	var dir := _move_input()
@@ -635,6 +673,7 @@ func _try_start_roll(direction: Vector3) -> bool:
 
 
 func _start_roll(direction: Vector3) -> void:
+	stop_t_closeup()
 	set_crouched(false)
 	_emit_charge(false, 0, 0.0, "")
 	_buffered_roll = false

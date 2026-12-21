@@ -20,6 +20,15 @@ extends Camera3D
 @export var zoom_step := 0.55
 @export var follow_speed := 13.0
 
+const CLOSEUP_DISTANCE := 2.8
+const CLOSEUP_SIDE_START := 0.82
+const CLOSEUP_SIDE_END := 0.44
+const CLOSEUP_FOCUS_HEIGHT := 1.32
+const CLOSEUP_RISE := -0.34
+const CLOSEUP_FOV := 41.0
+const CLOSEUP_BLEND_IN := 0.12
+const CLOSEUP_BLEND_OUT := 0.22
+
 var _target: Node3D
 var _yaw := 0.0
 var _elevation := 0.0
@@ -28,9 +37,14 @@ var _focus := Vector3.ZERO
 var _trauma := 0.0
 var _time := 0.0
 var _alt_uncaptured := false
+var _base_fov := 52.0
+var _closeup_left := 0.0
+var _closeup_duration := 0.0
+var _closeup_blend := 0.0
 
 
 func _ready() -> void:
+	_base_fov = fov
 	_yaw = deg_to_rad(start_yaw_deg)
 	_elevation = deg_to_rad(elevation_deg)
 	_distance = distance
@@ -72,6 +86,10 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_trauma = maxf(0.0, _trauma - delta * 2.4)
+	if _closeup_left > 0.0:
+		_closeup_left = maxf(0.0, _closeup_left - delta)
+		if _closeup_left <= CLOSEUP_BLEND_OUT:
+			_yaw = _behind_target_yaw()
 	_update_alt_capture()
 	if _target == null or not is_instance_valid(_target):
 		return
@@ -86,8 +104,31 @@ func _process(delta: float) -> void:
 
 	var cos_e := cos(_elevation)
 	var offset := Vector3(sin(_yaw) * cos_e, sin(_elevation), cos(_yaw) * cos_e) * effective_distance
-	global_position = _focus + offset
-	look_at(_focus, Vector3.UP)
+	var camera_pos := _focus + offset
+	var look_target := _focus
+	var target_fov := _base_fov
+	if _closeup_left > 0.0:
+		if _closeup_left > CLOSEUP_BLEND_OUT:
+			_closeup_blend = minf(1.0, _closeup_blend + delta / CLOSEUP_BLEND_IN)
+		else:
+			var countdown := smoothstep(0.0, 1.0, _closeup_left / CLOSEUP_BLEND_OUT)
+			_closeup_blend = minf(_closeup_blend, countdown)
+	else:
+		_closeup_blend = 0.0
+	if _closeup_left > 0.0 or _closeup_blend > 0.0:
+		var close_focus := Vector3(
+			_target.global_position.x,
+			_target.global_position.y + CLOSEUP_FOCUS_HEIGHT,
+			_target.global_position.z
+		)
+		var close_pos := _closeup_position(close_focus)
+		var weight := smoothstep(0.0, 1.0, _closeup_blend)
+		camera_pos = camera_pos.lerp(close_pos, weight)
+		look_target = _focus.lerp(close_focus, weight)
+		target_fov = lerpf(_base_fov, CLOSEUP_FOV, weight)
+	global_position = camera_pos
+	look_at(look_target, Vector3.UP)
+	fov = target_fov
 
 	var shake := _trauma * _trauma
 	if shake > 0.0001:
@@ -100,6 +141,58 @@ func _process(delta: float) -> void:
 
 func add_shake(amount: float) -> void:
 	_trauma = clampf(_trauma + amount, 0.0, 1.2)
+
+
+func play_closeup(duration: float) -> void:
+	if duration <= 0.0:
+		return
+	_closeup_duration = duration
+	_closeup_left = duration
+	_yaw = deg_to_rad(start_yaw_deg)
+	_elevation = deg_to_rad(elevation_deg)
+	_distance = distance
+
+
+func stop_closeup() -> void:
+	_closeup_left = 0.0
+
+
+func is_closeup_active() -> bool:
+	return _closeup_left > 0.0 or _closeup_blend > 0.0
+
+
+func closeup_blend() -> float:
+	return _closeup_blend
+
+
+func _behind_target_yaw() -> float:
+	if _target is Player and is_instance_valid(_target):
+		var facing := (_target as Player).get_facing()
+		facing.y = 0.0
+		if facing.length_squared() >= 0.0001:
+			facing = facing.normalized()
+			return atan2(-facing.x, -facing.z)
+	return deg_to_rad(start_yaw_deg)
+
+
+## Builds the close-up framing from the CLOSEUP_* constants. The focus point
+## is raised by CLOSEUP_FOCUS_HEIGHT; from it, the camera sits CLOSEUP_DISTANCE
+## along the player's facing, CLOSEUP_SIDE_START -> CLOSEUP_SIDE_END to the
+## right (eased over the shot), and CLOSEUP_RISE up. Looking back at the focus
+## sets the angle, and CLOSEUP_FOV controls the lens. Non-player targets use
+## the fixed forward/up fallback.
+func _closeup_position(focus: Vector3) -> Vector3:
+	if _target is Player:
+		var facing := (_target as Player).get_facing()
+		facing.y = 0.0
+		if facing.length_squared() < 0.0001:
+			facing = Vector3.FORWARD
+		facing = facing.normalized()
+		var right := facing.cross(Vector3.UP).normalized()
+		var progress := 1.0 - clampf(_closeup_left / maxf(_closeup_duration, 0.001), 0.0, 1.0)
+		var side := lerpf(CLOSEUP_SIDE_START, CLOSEUP_SIDE_END, smoothstep(0.0, 1.0, progress))
+		return focus + facing * CLOSEUP_DISTANCE + right * side + Vector3.UP * CLOSEUP_RISE
+	return focus + Vector3(0.0, CLOSEUP_RISE, CLOSEUP_DISTANCE)
 
 
 ## While LALT is held the cursor is released (visible, free to move over the UI);

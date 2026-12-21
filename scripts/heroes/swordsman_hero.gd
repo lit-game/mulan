@@ -36,6 +36,10 @@ func create_rig() -> Node3D:
 	return StickmanRig.new()
 
 
+func t_closeup_pose() -> StringName:
+	return &"charged_windup"
+
+
 func on_equip(rig: Node3D) -> void:
 	_rig = rig
 	_reset_combat()
@@ -252,6 +256,7 @@ func _reset_to_free() -> void:
 
 
 func _reset_combat() -> void:
+	finish_t_release()
 	_attack = null
 	_attack_time = 0.0
 	_attack_level = 0

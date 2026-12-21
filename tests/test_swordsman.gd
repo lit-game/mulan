@@ -4,6 +4,7 @@ extends "res://tests/test_suite.gd"
 
 func run() -> void:
 	await _test_tap_overhead()
+	await _test_t_closeup_pose()
 	await _test_full_charge()
 	await _test_chain_combo()
 	await _test_tackle_keeps_charge()
@@ -25,6 +26,36 @@ func _test_tap_overhead() -> void:
 	_check(await _wait_health_at_most(before - 26), "Overhead Slash deals 26")
 	_check(await _wait_state(Player.State.FREE, 20), "Overhead Slash recovers to FREE quickly")
 	_check(_monster.health == before - 26, "no extra hits after Overhead Slash")
+
+func _test_t_closeup_pose() -> void:
+	await _settle_at(2.0)
+	var camera := _player.get_parent().get_node("OrbitCamera") as OrbitCamera
+	var rig := _player.get_node("Rig/HeroRig")
+	_player.press_slot(Hero.Slot.T)
+	_check(camera.is_closeup_active(), "swordsman T starts a close-up shot")
+	_check(_player.is_invulnerable(), "swordsman is invulnerable during the T close-up")
+	_check(_player.get_hero().is_action_invulnerable(), "all heroes are invulnerable during the T close-up")
+	_check(_player.resolve_enemy_attack(_player.global_position), "enemy attack cannot hit the swordsman during the T close-up")
+	_check(await _wait_until(func() -> bool: return rig != null and rig.get(&"_active_pose") == &"charged_windup", 12), "swordsman holds a charging pose during the T close-up")
+	_check(await _wait_until(func() -> bool: return camera.closeup_blend() > 0.75, 20), "swordsman T close-up moves the camera in")
+	_check(camera.global_position.distance_to(_player.global_position + Vector3(0.0, 1.32, 0.0)) < 3.0, "swordsman T close-up frames the hero closely")
+	_check(await _wait_until(func() -> bool: return not camera.is_closeup_active(), 90), "swordsman T close-up ends")
+	_check(not _player.get_hero().is_action_invulnerable(), "swordsman is vulnerable again after the T release")
+	_check(_player.get_state() == Player.State.FREE, "swordsman T close-up does not lock the hero in an attack")
+	camera._yaw = 2.0
+	camera._elevation = 0.9
+	camera._distance = 8.0
+	_player.press_slot(Hero.Slot.T)
+	for i in int(ceil(Hero.T_CLOSEUP_TIME * 60.0)) + 1:
+		await ctx._tree.physics_frame
+	_check(not camera.is_closeup_active() and is_zero_approx(camera.closeup_blend()), "camera restores after T_CLOSEUP_TIME")
+	_check(is_equal_approx(camera.fov, float(camera.get(&"_base_fov"))), "camera restores its normal FOV after T_CLOSEUP_TIME")
+	_check(camera.global_position.distance_to(_player.global_position + Vector3(0.0, camera.target_height, 0.0)) > 4.5, "camera restores its normal distance after T_CLOSEUP_TIME")
+	var behind_yaw := atan2(-_player.get_facing().x, -_player.get_facing().z)
+	_check(is_equal_approx(camera._yaw, behind_yaw), "camera moves behind the hero after T_CLOSEUP_TIME")
+	_check(is_equal_approx(camera._elevation, deg_to_rad(camera.elevation_deg)), "camera restores its default back elevation after T_CLOSEUP_TIME")
+	_check(is_equal_approx(camera._distance, camera.distance), "camera restores its default back distance after T_CLOSEUP_TIME")
+
 
 func _test_full_charge() -> void:
 	await _settle_at(2.0)

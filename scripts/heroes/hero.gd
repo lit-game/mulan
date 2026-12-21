@@ -8,11 +8,15 @@ extends RefCounted
 ## behavior for that character. Adding a hero means adding a kit plus a row in
 ## HeroRegistry, without touching Player, HUD or the input map.
 
+const T_CLOSEUP_TIME := 1.0
+
 enum Defense { NONE, PERFECT_DODGE, DEFLECT, COUNTER }
 enum Slot { Q = 0, E = 1, R = 2, T = 3 }
 
 var player: Player
 var _rig: Node3D
+var _t_release_active := false
+var _t_release_charging := false
 
 
 func hero_id() -> StringName:
@@ -60,12 +64,80 @@ func on_jump_pressed() -> bool:
 	return false
 
 
-func on_slot_pressed(_slot: int) -> void:
+func on_slot_pressed(slot: int) -> void:
+	match slot:
+		Slot.Q:
+			_press_q()
+		Slot.E:
+			_press_e()
+		Slot.R:
+			_press_r()
+		Slot.T:
+			press_t()
+
+
+func _press_q() -> void:
 	pass
+
+
+func _press_e() -> void:
+	pass
+
+
+func _press_r() -> void:
+	pass
+
+
+func press_t() -> void:
+	if player != null and player.get_state() == Player.State.FREE:
+		start_t_release()
 
 
 func on_slot_released(_slot: int) -> void:
 	pass
+
+
+func t_closeup_pose() -> StringName:
+	return &"charging"
+
+
+func start_t_release() -> void:
+	if _t_release_active:
+		return
+	_t_release_active = true
+	_t_release_charging = true
+	_on_t_release_started()
+	if player != null:
+		player.start_t_closeup()
+
+
+func finish_t_release() -> void:
+	_t_release_active = false
+	_t_release_charging = false
+
+
+func is_t_release_active() -> bool:
+	return _t_release_active
+
+
+func is_t_release_charging() -> bool:
+	return _t_release_charging
+
+
+func tick_t_release() -> void:
+	if not _t_release_charging or player == null or player.is_t_closeup_active():
+		return
+	_t_release_charging = false
+	if player.get_state() != Player.State.FREE or not _start_t_release_action():
+		finish_t_release()
+
+
+func _on_t_release_started() -> void:
+	pass
+
+
+func _start_t_release_action() -> bool:
+	return false
 
 
 func on_roll_buffered() -> void:
@@ -99,7 +171,7 @@ func can_buffer_roll() -> bool:
 
 
 func is_action_invulnerable() -> bool:
-	return false
+	return _t_release_active or (player != null and player.is_t_closeup_active())
 
 
 ## True while the hero holds the player in place (e.g. charging a heavy Q).

@@ -76,6 +76,10 @@ func create_rig() -> Node3D:
 	return MulanRig.new()
 
 
+func t_closeup_pose() -> StringName:
+	return &"heavy_q_charge"
+
+
 func on_equip(rig: Node3D) -> void:
 	_rig = rig
 	_reset_transient()
@@ -143,18 +147,6 @@ func on_attack_released() -> void:
 		_start_basic_stage(0)
 
 
-func on_slot_pressed(slot: int) -> void:
-	match slot:
-		Slot.Q:
-			_press_q()
-		Slot.E:
-			_press_e()
-		Slot.R:
-			_press_r()
-		Slot.T:
-			_press_t()
-
-
 func on_slot_released(slot: int) -> void:
 	if slot != Slot.Q:
 		return
@@ -203,6 +195,8 @@ func can_buffer_roll() -> bool:
 
 
 func is_action_invulnerable() -> bool:
+	if super.is_action_invulnerable():
+		return true
 	if _action == null:
 		return false
 	return _action.invulnerable_at(_action_time) or _action.defense_at(_action_time) != Defense.NONE
@@ -526,11 +520,10 @@ func _finish_action() -> void:
 				_start_e_recast()
 				return
 		MulanMoves.ID_T_GUARDIAN:
+			finish_t_release()
+			_set_cooldown(Slot.T, MulanMoves.T_COOLDOWN)
 			_add_resolve(MulanMoves.RESOLVE_ON_LIGHT_T)
 			free_pursuit_ready = true
-			if form != MulanMoves.Form.HEAVY:
-				form = MulanMoves.Form.HEAVY
-				_on_form_changed()
 		MulanMoves.ID_HQ_SLASH, MulanMoves.ID_HQ_PURSUIT:
 			if _refresh_heavy_e():
 				return
@@ -567,6 +560,7 @@ func _cancel_action_for_roll() -> void:
 	_heavy_q_hold = 0.0
 	_heavy_q_consumed = false
 	_queued_pursuit = false
+	finish_t_release()
 
 
 func _reset_transient() -> void:
@@ -602,9 +596,10 @@ func _try_start_heavy_e_buffered_action() -> bool:
 				if _start_form_switch():
 					return true
 			Slot.T:
-				if _cooldowns[Slot.T] <= 0.0:
-					_set_cooldown(Slot.T, MulanMoves.T_COOLDOWN)
-					_start_action(MulanMoves.get_def(MulanMoves.ID_T_GUARDIAN))
+				if _cooldowns[Slot.T] <= 0.0 and not is_t_release_active():
+					_cancel_action_for_roll()
+					player.set_state(Player.State.FREE)
+					start_t_release()
 					return true
 	if _buffered_attack:
 		_buffered_attack = false
@@ -738,17 +733,25 @@ func _start_form_switch() -> bool:
 	return true
 
 
-func _press_t() -> void:
+func press_t() -> void:
 	if _is_heavy_e_active():
 		if _cooldowns[Slot.T] <= 0.0:
 			_buffered_slot = Slot.T
 		return
-	if player.get_state() != Player.State.FREE:
+	if _cooldowns[Slot.T] > 0.0 or is_t_release_active():
 		return
-	if _cooldowns[Slot.T] > 0.0:
-		return
-	_set_cooldown(Slot.T, MulanMoves.T_COOLDOWN)
+	super.press_t()
+
+
+func _on_t_release_started() -> void:
+	if form != MulanMoves.Form.HEAVY:
+		form = MulanMoves.Form.HEAVY
+		_on_form_changed()
+
+
+func _start_t_release_action() -> bool:
 	_start_action(MulanMoves.get_def(MulanMoves.ID_T_GUARDIAN))
+	return true
 
 
 func _on_form_changed() -> void:
@@ -1376,6 +1379,8 @@ func _slot_state(slot: int) -> String:
 			if action_id == MulanMoves.ID_LR_SWITCH or action_id == MulanMoves.ID_HR_SWITCH or action_id == MulanMoves.ID_AIR_R:
 				return "active"
 		Slot.T:
+			if is_t_release_charging():
+				return "charging"
 			if action_id == MulanMoves.ID_T_GUARDIAN:
 				return "active"
 	if _slot_cooldown(slot) > 0.0:
