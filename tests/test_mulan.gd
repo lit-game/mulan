@@ -18,6 +18,7 @@ func run() -> void:
 	await _test_mulan_heavy_e_short_q_refresh()
 	await _test_mulan_heavy_e_long_q_interrupt()
 	await _test_mulan_guardian_and_pursuit()
+	await _test_mulan_guardian_knockback()
 	await _test_mulan_counter_and_heavy_deflect()
 	await _test_mulan_heavy_q_charge_release()
 	await _test_mulan_long_q_and_switch_persistence()
@@ -777,6 +778,31 @@ func _test_mulan_guardian_and_pursuit() -> void:
 	_check(await _wait_state(Player.State.FREE, 60), "Cangpo Assault returns to FREE")
 	_check(_monster.health == before - expected_swords * 46, "Cangpo Assault giant swords deal exact damage")
 	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.Q), 0.0), "free pursuit does not start Q cooldown")
+
+func _test_mulan_guardian_knockback() -> void:
+	_check(is_equal_approx(MulanMoves.get_def(MulanMoves.ID_T_GUARDIAN).knockback, MulanMoves.GUARDIAN_KNOCKBACK), "Guardian Blade carries the Knockback attribute")
+	var center := _player.get_parent().get_node("MonsterControlCenter") as MonsterControlCenter
+	var roaming := _player.get_parent().get_node("RoamingMonster") as RoamingMonster
+	center.select_index(1)
+	roaming.attacks_enabled = false
+	roaming.respawn()
+	await _settle_at(2.0)
+	roaming.global_position = _player.global_position + Vector3(0.0, 0.0, -2.0)
+	_mulan()._cooldowns[Hero.Slot.T] = 0.0
+	var start := roaming.global_position
+	var before := roaming.health
+	_player.press_slot(Hero.Slot.T)
+	_check(await _wait_move(MulanMoves.ID_T_GUARDIAN, 10), "T starts Guardian Blade on the roaming monster")
+	_check(await _wait_until(func() -> bool: return roaming.health < before, 60), "Guardian Blade hits the movable monster")
+	_check(await _wait_state(Player.State.FREE, 90), "Guardian Blade knockback test returns to FREE")
+	_check(roaming.global_position.z < start.z - 0.5, "Guardian Blade knocks the movable monster away")
+	center.select_index(0)
+	roaming.attacks_enabled = false
+	roaming.respawn()
+	roaming.global_position = Vector3.ZERO
+	_mulan().free_pursuit_ready = false
+	_mulan()._cooldowns[Hero.Slot.T] = 0.0
+
 
 func _test_mulan_counter_and_heavy_deflect() -> void:
 	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.R) <= 0.0, 120)

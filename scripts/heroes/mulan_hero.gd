@@ -785,6 +785,12 @@ func _perform_action_hit(def: MulanMoves.Def, _index: int) -> void:
 	for target in targets:
 		var hit_pos: Vector3 = target.global_position + Vector3(0.0, 1.1, 0.0)
 		target.take_damage(def.damage, hit_pos, emphasis)
+		if def.knockback > 0.0 and target.has_method(&"apply_knockback"):
+			var away: Vector3 = target.global_position - player.global_position
+			away.y = 0.0
+			if away.length_squared() < 0.0001:
+				away = _action_dir
+			target.apply_knockback(away.normalized(), def.knockback)
 		CombatFx.hit_ring(player.get_parent(), hit_pos, color, emphasis)
 		landed = true
 

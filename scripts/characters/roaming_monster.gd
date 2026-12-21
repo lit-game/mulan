@@ -66,6 +66,16 @@ func _physics_process(delta: float) -> void:
 				_attack_clock = ATTACK_COOLDOWN / attack_frequency
 
 
+func apply_knockback(direction: Vector3, distance: float) -> void:
+	if not _alive or distance <= 0.0:
+		return
+	direction.y = 0.0
+	if direction.length_squared() < 0.0001:
+		return
+	global_position += direction.normalized() * distance
+	_cancel_attack()
+
+
 func _process(delta: float) -> void:
 	if not _alive:
 		super._process(delta)

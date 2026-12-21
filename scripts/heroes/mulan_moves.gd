@@ -83,6 +83,7 @@ const HEAVY_Q_PURSUIT_DAMAGE := 46
 const HEAVY_Q_PURSUIT_HIT_BLEND := 0.25
 const GUARDIAN_LUNGE_DISTANCE := 1.2
 const GUARDIAN_LUNGE_TIME := 0.30
+const GUARDIAN_KNOCKBACK := 1.0
 
 const LE_THROW_SPEED := 22.0
 const LE_RANGE := 8.5
@@ -176,6 +177,7 @@ class Def:
 	var lunge_distance: float = 0.0
 	var lunge_time: float = 0.0
 	var vertical_impulse: float = 0.0
+	var knockback: float = 0.0
 	var hover_from: float = -1.0
 	var hover_to: float = -1.0
 	var hover_min_vy: float = 0.0
@@ -405,7 +407,7 @@ static func _build_defs() -> Dictionary:
 		_def(ID_T_GUARDIAN, "Guardian Blade", Form.LIGHT, &"guardian_leap", DamageType.ULTIMATE, 46,
 			[0.28, 0.44, 0.60, 0.76, 0.94], 3.6, 360.0, GUARDIAN_TIME, {
 				"roll_from": 0.36, "lunge_distance": GUARDIAN_LUNGE_DISTANCE, "lunge_time": GUARDIAN_LUNGE_TIME,
-				"vertical_impulse": 5.8, "hover_from": 0.08, "hover_to": 0.58, "hover_min_vy": 0.9,
+				"vertical_impulse": 5.8, "knockback": GUARDIAN_KNOCKBACK, "hover_from": 0.08, "hover_to": 0.58, "hover_min_vy": 0.9,
 				"shake": 0.35, "hit_stop": 0.035,
 				"iframe_from": 0.0, "iframe_to": GUARDIAN_IFRAME_TIME,
 				"defense_from": 0.0, "defense_to": GUARDIAN_IFRAME_TIME, "defense_kind": Hero.Defense.COUNTER,

@@ -30,6 +30,7 @@ const CROUCH_HEIGHT := 1.2
 const STAND_HEIGHT := 1.8
 const RUN_ANIM_THRESHOLD := 0.6
 const ENEMY_KNOCKBACK := 8.0
+const KNOCKBACK_TIME := 0.18
 const MAX_HEALTH := 100
 const ENEMY_HIT_DAMAGE := 25
 
@@ -475,6 +476,20 @@ func resolve_enemy_attack(attack_center: Vector3) -> bool:
 		_fall_death = false
 		_enter_dead_state()
 	return false
+
+
+func apply_knockback(direction: Vector3, distance: float) -> void:
+	if _state == State.DEAD or distance <= 0.0:
+		return
+	if _hero != null and _hero.has_super_armor():
+		return
+	direction.y = 0.0
+	if direction.length_squared() < 0.0001:
+		return
+	var away := direction.normalized()
+	var speed := distance / KNOCKBACK_TIME
+	velocity.x = away.x * speed
+	velocity.z = away.z * speed
 
 
 func _enter_dead_state() -> void:
