@@ -12,16 +12,17 @@ const MAX_RESOLVE := 1000.0
 const MAX_PETALS := 4.0
 const RESOLVE_ON_BASIC_HIT := 25
 const RESOLVE_ON_SKILL_HIT := 125
-const RESOLVE_ON_HEAVY_R := 250.0
 const RESOLVE_ON_LIGHT_T := MAX_RESOLVE
 const RESOLVE_PER_HEAVY_E_SLASH := 250.0
 const RESOLVE_ON_DEFLECT := 500.0
 const PETALS_ON_DEFLECT := 2.0
+const RESOLVE_ON_HEAVY_R := RESOLVE_ON_DEFLECT
 const PETALS_PER_HEAVY_E_SLASH := 0.5
 const HEAVY_OBSERVE_Q_FULL := 3.3
 const HEAVY_Q_RUSH_TIME := 0.30
 const HEAVY_Q_SLASH_TIME := 0.78
 const HEAVY_Q_SLASH_DEFLECT_TIME := 0.34
+const R_DEFLECT_TIME := 0.24
 const DAMAGE_REDUCTION := 0.5
 
 const CHARGE_HOLD := 0.22
@@ -320,8 +321,9 @@ static func _build_defs() -> Dictionary:
 		_def(ID_LR_SWITCH, "Blooming Edge", Form.LIGHT, &"light_switch", DamageType.FLOW, 44,
 			[0.20], 3.0, 130.0, 0.48, {
 				"roll_from": 0.27, "lunge_distance": LIGHT_R_LUNGE_DISTANCE, "lunge_time": LIGHT_R_LUNGE_TIME,
-				"resolve_gain": RESOLVE_ON_SKILL_HIT, "shake": 0.30, "hit_stop": 0.040,
-				"defense_from": 0.0, "defense_to": 0.38, "defense_kind": Hero.Defense.DEFLECT,
+				"resolve_gain": int(RESOLVE_ON_HEAVY_R), "petals_per_hit": PETALS_ON_DEFLECT,
+				"shake": 0.30, "hit_stop": 0.040,
+				"defense_from": 0.0, "defense_to": R_DEFLECT_TIME, "defense_kind": Hero.Defense.DEFLECT,
 			}),
 
 		# --- Heavy form: great-sword basics (4-hit chain)
@@ -384,8 +386,9 @@ static func _build_defs() -> Dictionary:
 		_def(ID_HR_SWITCH, "Blooming Return", Form.HEAVY, &"heavy_switch", DamageType.FLOW, 38,
 			[0.16], 3.1, 360.0, 0.44, {
 				"roll_from": 0.25,
+				"resolve_gain": int(RESOLVE_ON_HEAVY_R), "petals_per_hit": PETALS_ON_DEFLECT,
 				"shake": 0.28, "hit_stop": 0.035,
-				"defense_from": 0.0, "defense_to": 0.35, "defense_kind": Hero.Defense.DEFLECT,
+				"defense_from": 0.0, "defense_to": R_DEFLECT_TIME, "defense_kind": Hero.Defense.DEFLECT,
 			}),
 		_def(ID_T_GUARDIAN, "Guardian Blade", Form.LIGHT, &"guardian_leap", DamageType.ULTIMATE, 46,
 			[0.28, 0.44, 0.60, 0.76, 0.94], 3.6, 360.0, GUARDIAN_TIME, {

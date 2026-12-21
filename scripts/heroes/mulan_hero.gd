@@ -732,7 +732,6 @@ func _start_form_switch() -> bool:
 	else:
 		form = MulanMoves.Form.LIGHT
 		_on_form_changed()
-		_add_resolve(MulanMoves.RESOLVE_ON_HEAVY_R)
 		_set_cooldown(Slot.R, MulanMoves.HEAVY_R_COOLDOWN)
 		_start_action(MulanMoves.get_def(MulanMoves.ID_HR_SWITCH))
 	return true
@@ -777,9 +776,6 @@ func _perform_action_hit(def: MulanMoves.Def, _index: int) -> void:
 			def.hit_range * 0.86, def.hit_arc, color, emphasis
 		)
 
-	if def.petals_per_hit > 0.0:
-		_add_petals(def.petals_per_hit)
-
 	if def.damage <= 0:
 		return
 
@@ -794,6 +790,8 @@ func _perform_action_hit(def: MulanMoves.Def, _index: int) -> void:
 	if landed:
 		if def.resolve_gain > 0:
 			_add_resolve(float(def.resolve_gain) * float(targets.size()))
+		if def.petals_per_hit > 0.0:
+			_add_petals(def.petals_per_hit)
 		player.hit_feedback(def.shake, def.hit_stop)
 
 

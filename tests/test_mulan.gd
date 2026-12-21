@@ -5,6 +5,7 @@ extends "res://tests/test_suite.gd"
 func run() -> void:
 	await _test_mulan_default_hero()
 	await _test_mulan_tuning_data()
+	await _test_mulan_r_resolve_requires_hit()
 	await _test_mulan_light_basics_and_charge()
 	await _test_mulan_light_skills()
 	await _test_mulan_light_q_windmill()
@@ -74,6 +75,15 @@ func _test_mulan_tuning_data() -> void:
 	_check(MulanMoves.HEAVY_E_MAX_SLASHES == int(MulanMoves.MAX_RESOLVE / MulanMoves.RESOLVE_PER_HEAVY_E_SLASH), "Rapid Bloom slash budget derives from Resolve values")
 	_check(MulanMoves.LIGHT_Q2_WINDMILL_DIRECTION < 0.0 and MulanMoves.LIGHT_Q2_WINDMILL_TURNS > 0.0, "Skywheel Slash windmill direction and turn count are tunable constants")
 	_check(MulanMoves.LE_BLINK_MAX > MulanMoves.LE_RANGE, "light E recast teleport limit exceeds the thrown blade distance")
+	var lr_def := MulanMoves.get_def(MulanMoves.ID_LR_SWITCH)
+	var hr_def := MulanMoves.get_def(MulanMoves.ID_HR_SWITCH)
+	var rush_def := MulanMoves.get_def(MulanMoves.ID_HQ_RUSH)
+	var slash_def := MulanMoves.get_def(MulanMoves.ID_HQ_SLASH)
+	_check(lr_def.defense_kind == Hero.Defense.DEFLECT and hr_def.defense_kind == Hero.Defense.DEFLECT, "both R forms retain deflect")
+	_check(lr_def.defense_to > lr_def.defense_from and lr_def.defense_to < rush_def.defense_to and lr_def.defense_to < slash_def.defense_to, "light R deflects for a shorter window than heavy Q")
+	_check(hr_def.defense_to > hr_def.defense_from and hr_def.defense_to < rush_def.defense_to and hr_def.defense_to < slash_def.defense_to, "heavy R deflects for a shorter window than heavy Q")
+	_check(lr_def.resolve_gain == int(MulanMoves.RESOLVE_ON_DEFLECT) and hr_def.resolve_gain == int(MulanMoves.RESOLVE_ON_DEFLECT), "both R forms grant Cangpo-level Swift Blade Will on hit")
+	_check(is_equal_approx(lr_def.petals_per_hit, MulanMoves.PETALS_ON_DEFLECT) and is_equal_approx(hr_def.petals_per_hit, MulanMoves.PETALS_ON_DEFLECT), "both R forms grant Cangpo-level petals on hit")
 	var slot_totals := {}
 	var initial_snapshot := _player.get_hero_snapshot()
 	for slot_variant in initial_snapshot.get("slots", []):
@@ -105,6 +115,65 @@ func _test_mulan_tuning_data() -> void:
 	_check(await _wait_state(Player.State.FREE, 50), "Blooming Return returns to FREE during tuning checks")
 	_mulan()._cooldowns[Hero.Slot.R] = 0.0
 	_mulan()._cooldown_totals[Hero.Slot.R] = 0.0
+
+
+func _test_mulan_r_resolve_requires_hit() -> void:
+	var mulan := _mulan()
+	await _fresh_monster(600)
+	await _settle_at(10.0)
+	mulan.resolve = 0.0
+	mulan.petals = 0.0
+	_player.press_slot(Hero.Slot.R)
+	_check(await _wait_move(MulanMoves.ID_LR_SWITCH, 10), "light R starts Blooming Edge for the whiff check")
+	_check(await _wait_state(Player.State.FREE, 60), "Blooming Edge whiff returns to FREE")
+	_check(is_equal_approx(mulan.get_resolve(), 0.0), "light R grants no Swift Blade Will when it hits no enemy")
+	_check(is_equal_approx(mulan.get_petals(), 0.0), "light R grants no Cangpo petals when it hits no enemy")
+
+	mulan._cooldowns[Hero.Slot.R] = 0.0
+	mulan._cooldown_totals[Hero.Slot.R] = 0.0
+	var before_whiff := _monster.health
+	_player.press_slot(Hero.Slot.R)
+	_check(await _wait_move(MulanMoves.ID_HR_SWITCH, 10), "heavy R starts Blooming Return for the whiff check")
+	_check(is_equal_approx(mulan.get_resolve(), 0.0), "starting heavy R grants no Swift Blade Will before its hit")
+	_check(is_equal_approx(mulan.get_petals(), 0.0), "starting heavy R grants no Cangpo petals before its hit")
+	_check(await _wait_state(Player.State.FREE, 60), "Blooming Return whiff returns to FREE")
+	_check(_monster.health == before_whiff, "Blooming Return whiff deals no damage")
+	_check(is_equal_approx(mulan.get_resolve(), 0.0), "heavy R grants no Swift Blade Will when it hits no enemy")
+	_check(is_equal_approx(mulan.get_petals(), 0.0), "heavy R grants no Cangpo petals when it hits no enemy")
+
+	await _settle_at(2.0)
+	mulan._cooldowns[Hero.Slot.R] = 0.0
+	mulan._cooldown_totals[Hero.Slot.R] = 0.0
+	mulan.petals = 0.0
+	var before_light_hit := _monster.health
+	_player.press_slot(Hero.Slot.R)
+	_check(await _wait_move(MulanMoves.ID_LR_SWITCH, 10), "light R starts Blooming Edge to enter heavy form")
+	_check(await _wait_health_at_most(before_light_hit - 44, 60), "Blooming Edge lands its hit")
+	_check(is_equal_approx(mulan.get_resolve(), MulanMoves.RESOLVE_ON_DEFLECT), "Blooming Edge grants Cangpo-level Swift Blade Will when it hits an enemy")
+	_check(is_equal_approx(mulan.get_petals(), MulanMoves.PETALS_ON_DEFLECT), "Blooming Edge grants Cangpo-level petals when it hits an enemy")
+	_check(await _wait_state(Player.State.FREE, 60), "Blooming Edge returns to FREE before the heavy R hit check")
+	mulan._cooldowns[Hero.Slot.R] = 0.0
+	mulan._cooldown_totals[Hero.Slot.R] = 0.0
+	mulan.resolve = 0.0
+	mulan.petals = MulanMoves.PETALS_ON_DEFLECT
+	var before_hit := _monster.health
+	_player.press_slot(Hero.Slot.R)
+	_check(await _wait_move(MulanMoves.ID_HR_SWITCH, 10), "heavy R starts Blooming Return for the hit check")
+	_check(is_equal_approx(mulan.get_resolve(), 0.0), "heavy R does not grant Swift Blade Will before landing")
+	_check(is_equal_approx(mulan.get_petals(), MulanMoves.PETALS_ON_DEFLECT), "heavy R does not grant Cangpo petals before landing")
+	_check(await _wait_health_at_most(before_hit - 38, 60), "Blooming Return lands its hit")
+	_check(is_equal_approx(mulan.get_resolve(), MulanMoves.RESOLVE_ON_DEFLECT), "Blooming Return grants Cangpo-level Swift Blade Will when it hits an enemy")
+	_check(is_equal_approx(mulan.get_petals(), MulanMoves.MAX_PETALS), "Blooming Return grants Cangpo-level petals when it hits an enemy")
+	_check(_player.active_skill() != null and _player.active_skill().id == MulanMoves.ID_HR_SWITCH, "Blooming Return hit does not trigger Cangpo Assault")
+	_check(await _wait_state(Player.State.FREE, 60), "Blooming Return hit returns to FREE")
+	for i in 10:
+		await ctx._tree.physics_frame
+	_check(is_equal_approx(mulan.get_petals(), MulanMoves.MAX_PETALS), "full-petal R hit never consumes petals for Cangpo Assault")
+	_check(_player.active_skill() == null, "full-petal R hit never starts Cangpo Assault")
+	mulan.resolve = 0.0
+	mulan.petals = 0.0
+	mulan._cooldowns[Hero.Slot.R] = 0.0
+	mulan._cooldown_totals[Hero.Slot.R] = 0.0
 
 
 func _test_mulan_light_basics_and_charge() -> void:
@@ -648,10 +717,12 @@ func _test_mulan_counter_and_heavy_deflect() -> void:
 	_check(_deflected_count == 1, "heavy R deflect emits the deflected signal")
 	_check(_player.hits_taken == first_r_hits_before, "heavy R deflect negates the enemy hit")
 	_check(_hud.get_callout() == "DEFLECT", "heavy R deflect shows the DEFLECT callout")
-	_check(is_equal_approx(_mulan().get_resolve(), 250.0 + MulanMoves.RESOLVE_ON_DEFLECT), "heavy R deflect grants Swift Blade Will immediately")
+	_check(is_equal_approx(_mulan().get_resolve(), MulanMoves.RESOLVE_ON_DEFLECT), "heavy R deflect grants Swift Blade Will from the deflect")
 	_check(is_equal_approx(_mulan().get_petals(), MulanMoves.PETALS_ON_DEFLECT), "heavy R deflect grants Cangpo petals immediately")
 	_check(_player.active_skill() != null and _player.active_skill().id == MulanMoves.ID_HR_SWITCH, "heavy R deflect keeps Blooming Return active")
 	_check(await _wait_state(Player.State.FREE, 50), "Blooming Return returns to FREE")
+	_check(is_equal_approx(_mulan().get_resolve(), MulanMoves.RESOLVE_ON_DEFLECT + MulanMoves.RESOLVE_ON_HEAVY_R), "Blooming Return grants its hit Swift Blade Will after deflecting")
+	_check(is_equal_approx(_mulan().get_petals(), MulanMoves.MAX_PETALS), "Blooming Return grants its hit petals after deflecting")
 
 	await _settle_at(2.0)
 	_perfect_dodge_count = 0
