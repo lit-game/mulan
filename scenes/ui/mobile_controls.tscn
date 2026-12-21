@@ -1,0 +1,109 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/mobile_controls.gd" id="1"]
+
+[node name="Root" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Joystick" type="Control" parent="."]
+layout_mode = 0
+offset_left = 125.0
+offset_top = 275.0
+offset_right = 485.0
+offset_bottom = 635.0
+
+[node name="Mobileattack" type="Button" parent="."]
+layout_mode = 0
+offset_left = 943.000000
+offset_top = 423.000000
+offset_right = 1155.000000
+offset_bottom = 635.000000
+theme_override_font_sizes/font_size = 50
+text = "ATK"
+
+[node name="Mobileskill_q" type="Button" parent="."]
+layout_mode = 0
+offset_left = 769.000000
+offset_top = 513.000000
+offset_right = 917.000000
+offset_bottom = 661.000000
+theme_override_font_sizes/font_size = 35
+text = "Q"
+
+[node name="Mobileskill_e" type="Button" parent="."]
+layout_mode = 0
+offset_left = 795.000000
+offset_top = 376.000000
+offset_right = 943.000000
+offset_bottom = 524.000000
+theme_override_font_sizes/font_size = 35
+text = "E"
+
+[node name="Mobileskill_r" type="Button" parent="."]
+layout_mode = 0
+offset_left = 922.000000
+offset_top = 268.000000
+offset_right = 1070.000000
+offset_bottom = 416.000000
+theme_override_font_sizes/font_size = 35
+text = "R"
+
+[node name="Mobileskill_t" type="Button" parent="."]
+layout_mode = 0
+offset_left = 1070.000000
+offset_top = 256.000000
+offset_right = 1218.000000
+offset_bottom = 404.000000
+theme_override_font_sizes/font_size = 35
+text = "T"
+
+[node name="Mobiledodge" type="Button" parent="."]
+layout_mode = 0
+offset_left = 884.000000
+offset_top = 628.000000
+offset_right = 992.000000
+offset_bottom = 736.000000
+theme_override_font_sizes/font_size = 25
+text = "DGE"
+
+[node name="Mobilejump" type="Button" parent="."]
+layout_mode = 0
+offset_left = 1177.000000
+offset_top = 367.000000
+offset_right = 1285.000000
+offset_bottom = 475.000000
+theme_override_font_sizes/font_size = 25
+text = "JMP"
+
+[node name="Mobilecrouch" type="Button" parent="."]
+layout_mode = 0
+offset_left = 1142.000000
+offset_top = 621.000000
+offset_right = 1226.000000
+offset_bottom = 705.000000
+theme_override_font_sizes/font_size = 20
+text = "CRH"
+
+[node name="Mobilepause" type="Button" parent="."]
+layout_mode = 0
+offset_left = 1081.000000
+offset_top = 42.000000
+offset_right = 1229.000000
+offset_bottom = 190.000000
+theme_override_font_sizes/font_size = 35
+text = "II"
+
+[node name="Mobileinteract" type="Button" parent="."]
+layout_mode = 0
+offset_left = 788.000000
+offset_top = 396.000000
+offset_right = 896.000000
+offset_bottom = 504.000000
+theme_override_font_sizes/font_size = 25
+text = "USE"

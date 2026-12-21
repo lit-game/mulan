@@ -1,3 +1,4 @@
+@tool
 class_name Hud
 extends Control
 ## Minimal ink-style HUD: target health, hero identity and resources, skill
@@ -20,8 +21,10 @@ var stamina_blue := STAMINA_BLUE
 var stamina_track := STAMINA_TRACK
 var hero_health_fill := HERO_HEALTH_FILL
 const DEFAULT_THEME_PATH := "res://resources/ui/ink_theme.tres"
+const DEFAULT_UI_LAYOUT_PATH := "res://resources/ui/hud_layout.tres"
 
 @export var ui_theme: UiThemeDef
+@export var ui_layout: UiLayout
 
 var _player: Player
 var _monster: TrainingMonster
@@ -43,6 +46,36 @@ var _callout_text := ""
 var _callout_color := Color.WHITE
 var _callout_time := 0.0
 var _callout_duration := 1.0
+
+
+func _layout() -> UiLayout:
+	if ui_layout != null:
+		return ui_layout
+	var loaded: Variant = load(DEFAULT_UI_LAYOUT_PATH) if ResourceLoader.exists(DEFAULT_UI_LAYOUT_PATH) else UiLayout.new()
+	ui_layout = loaded as UiLayout
+	return ui_layout
+
+
+func _layout_path() -> String:
+	var path := ui_layout.resource_path if ui_layout != null else ""
+	return path if path != "" else DEFAULT_UI_LAYOUT_PATH
+
+
+func _layout_paths() -> Array[NodePath]:
+	return [NodePath("RebornButton")]
+
+
+func _apply_ui_layout() -> void:
+	_layout().apply(self)
+
+
+func _capture_ui_layout() -> bool:
+	return _layout().capture(self, _layout_paths())
+
+
+func _sync_ui_layout_editor() -> void:
+	if _capture_ui_layout():
+		ResourceSaver.save(_layout(), _layout_path())
 
 
 func _theme() -> UiThemeDef:
@@ -73,6 +106,7 @@ func _ready() -> void:
 	_reborn_button.add_theme_color_override("font_pressed_color", ink)
 	_reborn_button.pressed.connect(_on_reborn_pressed)
 	add_child(_reborn_button)
+	_apply_ui_layout()
 
 
 ## Wires HUD to gameplay signals; call once after both nodes are ready.
@@ -115,6 +149,8 @@ func get_target_name() -> String:
 
 
 func _process(delta: float) -> void:
+	if Engine.is_editor_hint():
+		_sync_ui_layout_editor()
 	if _stamina_flash > 0.0:
 		_stamina_flash = maxf(0.0, _stamina_flash - delta)
 	if _callout_time > 0.0:

@@ -14,6 +14,12 @@
 [ext_resource type="Resource" path="res://resources/worlds/ink_arena.tres" id="12_arena"]
 [ext_resource type="Resource" path="res://resources/monsters/roaming_monster.tres" id="13_roam"]
 [ext_resource type="Resource" path="res://resources/ui/ink_theme.tres" id="14_theme"]
+[ext_resource type="Resource" path="res://resources/ui/hud_layout.tres" id="15_hudlayout"]
+
+[ext_resource type="Resource" path="res://resources/ui/pause_menu_layout.tres" id="16_menulayout"]
+
+[ext_resource type="Resource" path="res://resources/ui/mobile_controls_layout.tres" id="17_mobilelayout"]
+[ext_resource type="PackedScene" path="res://scenes/ui/mobile_controls.tscn" id="18_mobile"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -83,14 +89,7 @@ ui_theme = ExtResource("14_theme")
 [node name="MobileControls" type="CanvasLayer" parent="." unique_id=1047396209]
 layer = 25
 
-[node name="Root" type="Control" parent="MobileControls" unique_id=1540704500]
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-script = ExtResource("10_mobile")
+[node name="Root" parent="MobileControls" instance=ExtResource("18_mobile")]
 ui_theme = ExtResource("14_theme")
 
 [node name="Hud" type="CanvasLayer" parent="." unique_id=898741857]

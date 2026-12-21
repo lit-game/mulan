@@ -1,3 +1,4 @@
+@tool
 class_name StickmanRig
 extends Node3D
 ## Procedural ink stickman rig.

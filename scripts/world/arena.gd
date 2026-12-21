@@ -1,3 +1,4 @@
+@tool
 class_name Arena
 extends Node3D
 ## Builds the minimal ink-wash training ground: paper floor, painted rings,

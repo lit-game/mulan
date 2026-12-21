@@ -1,3 +1,4 @@
+@tool
 class_name PauseMenu
 extends CanvasLayer
 ## ESC pause menu: main page with Settings/Exit, settings page with training
@@ -21,8 +22,10 @@ var paper := PAPER
 var dim := DIM
 var accent := ACCENT
 const DEFAULT_THEME_PATH := "res://resources/ui/ink_theme.tres"
+const DEFAULT_UI_LAYOUT_PATH := "res://resources/ui/pause_menu_layout.tres"
 
 @export var ui_theme: UiThemeDef
+@export var ui_layout: UiLayout
 
 signal time_of_day_changed(hours: float)
 
@@ -50,6 +53,56 @@ var _hero_option: OptionButton
 var _controls_check: CheckButton
 
 
+func _layout() -> UiLayout:
+	if ui_layout != null:
+		return ui_layout
+	var loaded: Variant = load(DEFAULT_UI_LAYOUT_PATH) if ResourceLoader.exists(DEFAULT_UI_LAYOUT_PATH) else UiLayout.new()
+	ui_layout = loaded as UiLayout
+	return ui_layout
+
+
+func _layout_path() -> String:
+	var path := ui_layout.resource_path if ui_layout != null else ""
+	return path if path != "" else DEFAULT_UI_LAYOUT_PATH
+
+
+func _layout_paths() -> Array[NodePath]:
+	return [
+		NodePath("PauseMenuRoot/Center/MainPanel/Content/SettingsButton"),
+		NodePath("PauseMenuRoot/Center/MainPanel/Content/MainBackButton"),
+		NodePath("PauseMenuRoot/Center/MainPanel/Content/ExitButton"),
+		NodePath("PauseMenuRoot/Center/MonsterPanel/Content/MonsterOptions"),
+		NodePath("PauseMenuRoot/Center/MonsterPanel/Content/RespawnButton"),
+		NodePath("PauseMenuRoot/Center/MonsterPanel/Content/MonsterBackButton"),
+		NodePath("PauseMenuRoot/Center/SettingsPanel/Content/AttackCheck"),
+		NodePath("PauseMenuRoot/Center/SettingsPanel/Content/FrequencyLabel"),
+		NodePath("PauseMenuRoot/Center/SettingsPanel/Content/FrequencySlider"),
+		NodePath("PauseMenuRoot/Center/SettingsPanel/Content/FrequencyValue"),
+		NodePath("PauseMenuRoot/Center/SettingsPanel/Content/TimeLabel"),
+		NodePath("PauseMenuRoot/Center/SettingsPanel/Content/TimeSlider"),
+		NodePath("PauseMenuRoot/Center/SettingsPanel/Content/TimeValue"),
+		NodePath("PauseMenuRoot/Center/SettingsPanel/Content/AutoRespawnCheck"),
+		NodePath("PauseMenuRoot/Center/SettingsPanel/Content/UndeadCheck"),
+		NodePath("PauseMenuRoot/Center/SettingsPanel/Content/ControlsCheck"),
+		NodePath("PauseMenuRoot/Center/SettingsPanel/Content/HeroLabel"),
+		NodePath("PauseMenuRoot/Center/SettingsPanel/Content/HeroOption"),
+		NodePath("PauseMenuRoot/Center/SettingsPanel/Content/SettingsBackButton"),
+	]
+
+
+func _apply_ui_layout() -> void:
+	_layout().apply(self)
+
+
+func _capture_ui_layout() -> bool:
+	return _layout().capture(self, _layout_paths())
+
+
+func _sync_ui_layout_editor() -> void:
+	if _capture_ui_layout():
+		ResourceSaver.save(_layout(), _layout_path())
+
+
 func _theme() -> UiThemeDef:
 	return ui_theme if ui_theme != null else load(DEFAULT_THEME_PATH) as UiThemeDef
 
@@ -68,7 +121,13 @@ func _ready() -> void:
 	_time_of_day = _load_saved_time_of_day()
 	_build()
 	_sync_time_of_day()
-	visible = false
+	if Engine.is_editor_hint():
+		_open = true
+		visible = true
+		_root.visible = true
+		_set_page(Page.MAIN)
+	else:
+		visible = false
 
 
 func bind(player: Player, monster: TrainingMonster) -> void:
@@ -84,9 +143,16 @@ func bind(player: Player, monster: TrainingMonster) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if Engine.is_editor_hint():
+		return
 	if event.is_action_pressed(&"ui_cancel"):
 		toggle()
 		get_viewport().set_input_as_handled()
+
+
+func _process(_delta: float) -> void:
+	if Engine.is_editor_hint():
+		_sync_ui_layout_editor()
 
 
 func _on_backdrop_input(event: InputEvent) -> void:
@@ -152,7 +218,7 @@ func set_time_of_day(hours: float) -> void:
 
 
 func selected_hero_index() -> int:
-	return _hero_option.get_selected_index() if _hero_option != null else -1
+	return _hero_option.selected if _hero_option != null else -1
 
 
 func bind_monster_center(center: MonsterControlCenter) -> void:
@@ -226,152 +292,212 @@ func _build() -> void:
 	_root.add_child(backdrop)
 
 	var center := CenterContainer.new()
+	center.name = "Center"
 	center.mouse_filter = Control.MOUSE_FILTER_PASS
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(center)
 
-	_main_panel = _make_panel("PAUSED")
-	var main_box := _main_panel.get_child(0) as VBoxContainer
+	_main_panel = _make_panel("PAUSED", "MainPanel", Vector2(360.0, 280.0))
+	var main_content := _panel_content(_main_panel)
 	var settings_button := _make_button("Settings")
+	settings_button.name = "SettingsButton"
 	var main_back_button := _make_button("BACK")
+	main_back_button.name = "MainBackButton"
 	var exit_button := _make_button("Exit")
-	main_box.add_child(settings_button)
-	main_box.add_child(main_back_button)
-	main_box.add_child(exit_button)
+	exit_button.name = "ExitButton"
+	_place_column(main_content, [settings_button, main_back_button, exit_button], Vector2(24.0, 76.0), Vector2(312.0, 44.0), 14.0)
 	settings_button.pressed.connect(func() -> void: _set_page(Page.SETTINGS))
 	main_back_button.pressed.connect(func() -> void: close())
 	exit_button.pressed.connect(func() -> void: get_tree().quit())
 	center.add_child(_main_panel)
 
-	_monster_panel = _make_panel("MONSTER CONTROL")
+	_monster_panel = _make_panel("MONSTER CONTROL", "MonsterPanel", Vector2(420.0, 360.0))
 	_monster_panel.visible = false
-	var monster_box := _monster_panel.get_child(0) as VBoxContainer
+	var monster_content := _panel_content(_monster_panel)
 	_monster_options = VBoxContainer.new()
+	_monster_options.name = "MonsterOptions"
+	_monster_options.position = Vector2(24.0, 72.0)
+	_monster_options.size = Vector2(372.0, 180.0)
 	_monster_options.add_theme_constant_override("separation", 10)
-	monster_box.add_child(_monster_options)
+	monster_content.add_child(_monster_options)
 	var respawn_button := _make_button("Respawn Monster")
-	monster_box.add_child(respawn_button)
+	respawn_button.name = "RespawnButton"
+	var monster_back := _make_button("Back")
+	monster_back.name = "MonsterBackButton"
+	_place_row(monster_content, [respawn_button, monster_back], Vector2(24.0, 268.0), Vector2(176.0, 44.0), 20.0)
 	respawn_button.pressed.connect(func() -> void:
 		if _monster_center != null:
 			_monster_center.respawn_active())
-	var monster_back := _make_button("Back")
-	monster_box.add_child(monster_back)
 	monster_back.pressed.connect(func() -> void: close())
 	center.add_child(_monster_panel)
 
-	_settings_panel = _make_panel("SETTINGS")
+	_settings_panel = _make_panel("SETTINGS", "SettingsPanel", Vector2(460.0, 520.0))
 	_settings_panel.visible = false
-	var settings_box := _settings_panel.get_child(0) as VBoxContainer
+	var settings_content := _panel_content(_settings_panel)
 	_attack_check = CheckButton.new()
+	_attack_check.name = "AttackCheck"
 	_attack_check.text = "Training Monster Attacks"
+	_attack_check.position = Vector2(24.0, 72.0)
+	_attack_check.size = Vector2(412.0, 32.0)
 	_attack_check.add_theme_color_override("font_color", ink)
 	_attack_check.add_theme_color_override("font_hover_color", ink)
 	_attack_check.add_theme_color_override("font_pressed_color", ink)
 	_attack_check.toggled.connect(_on_attack_toggled)
-	settings_box.add_child(_attack_check)
+	settings_content.add_child(_attack_check)
 
 	var frequency_label := Label.new()
+	frequency_label.name = "FrequencyLabel"
 	frequency_label.text = "Monster Attack Frequency"
+	frequency_label.position = Vector2(24.0, 116.0)
+	frequency_label.size = Vector2(412.0, 24.0)
 	frequency_label.add_theme_color_override("font_color", ink)
-	settings_box.add_child(frequency_label)
-	var frequency_row := HBoxContainer.new()
-	frequency_row.add_theme_constant_override("separation", 12)
+	settings_content.add_child(frequency_label)
 	_frequency_slider = HSlider.new()
+	_frequency_slider.name = "FrequencySlider"
 	_frequency_slider.min_value = 0.5
 	_frequency_slider.max_value = 3.0
 	_frequency_slider.step = 0.25
-	_frequency_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_frequency_slider.position = Vector2(24.0, 146.0)
+	_frequency_slider.size = Vector2(300.0, 24.0)
 	_frequency_slider.add_theme_color_override("font_color", ink)
 	_frequency_slider.value_changed.connect(_on_frequency_changed)
+	settings_content.add_child(_frequency_slider)
 	_frequency_value = Label.new()
+	_frequency_value.name = "FrequencyValue"
+	_frequency_value.position = Vector2(336.0, 146.0)
+	_frequency_value.size = Vector2(100.0, 24.0)
 	_frequency_value.add_theme_color_override("font_color", ink)
-	_frequency_value.custom_minimum_size = Vector2(52.0, 0.0)
-	frequency_row.add_child(_frequency_slider)
-	frequency_row.add_child(_frequency_value)
-	settings_box.add_child(frequency_row)
+	settings_content.add_child(_frequency_value)
 
 	var time_label := Label.new()
+	time_label.name = "TimeLabel"
 	time_label.text = "Game Time"
+	time_label.position = Vector2(24.0, 186.0)
+	time_label.size = Vector2(412.0, 24.0)
 	time_label.add_theme_color_override("font_color", ink)
-	settings_box.add_child(time_label)
-	var time_row := HBoxContainer.new()
-	time_row.add_theme_constant_override("separation", 12)
+	settings_content.add_child(time_label)
 	_time_slider = HSlider.new()
+	_time_slider.name = "TimeSlider"
 	_time_slider.min_value = TIME_OF_DAY_MIN
 	_time_slider.max_value = TIME_OF_DAY_MAX
 	_time_slider.step = TIME_OF_DAY_STEP
-	_time_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_time_slider.position = Vector2(24.0, 216.0)
+	_time_slider.size = Vector2(300.0, 24.0)
 	_time_slider.add_theme_color_override("font_color", ink)
 	_time_slider.value_changed.connect(_on_time_of_day_changed)
+	settings_content.add_child(_time_slider)
 	_time_value = Label.new()
+	_time_value.name = "TimeValue"
+	_time_value.position = Vector2(336.0, 216.0)
+	_time_value.size = Vector2(100.0, 24.0)
 	_time_value.add_theme_color_override("font_color", ink)
-	_time_value.custom_minimum_size = Vector2(52.0, 0.0)
-	time_row.add_child(_time_slider)
-	time_row.add_child(_time_value)
-	settings_box.add_child(time_row)
+	settings_content.add_child(_time_value)
 
 	_auto_respawn_check = CheckButton.new()
+	_auto_respawn_check.name = "AutoRespawnCheck"
 	_auto_respawn_check.text = "Monster Auto Respawn"
+	_auto_respawn_check.position = Vector2(24.0, 256.0)
+	_auto_respawn_check.size = Vector2(412.0, 32.0)
 	_auto_respawn_check.add_theme_color_override("font_color", ink)
 	_auto_respawn_check.add_theme_color_override("font_hover_color", ink)
 	_auto_respawn_check.add_theme_color_override("font_pressed_color", ink)
 	_auto_respawn_check.toggled.connect(_on_auto_respawn_toggled)
-	settings_box.add_child(_auto_respawn_check)
+	settings_content.add_child(_auto_respawn_check)
 
 	_undead_check = CheckButton.new()
+	_undead_check.name = "UndeadCheck"
 	_undead_check.text = "Player Undead"
+	_undead_check.position = Vector2(24.0, 292.0)
+	_undead_check.size = Vector2(412.0, 32.0)
 	_undead_check.add_theme_color_override("font_color", ink)
 	_undead_check.add_theme_color_override("font_hover_color", ink)
 	_undead_check.add_theme_color_override("font_pressed_color", ink)
 	_undead_check.toggled.connect(_on_undead_toggled)
-	settings_box.add_child(_undead_check)
+	settings_content.add_child(_undead_check)
 
 	_controls_check = CheckButton.new()
+	_controls_check.name = "ControlsCheck"
 	_controls_check.text = "Show Control Buttons"
+	_controls_check.position = Vector2(24.0, 328.0)
+	_controls_check.size = Vector2(412.0, 32.0)
 	_controls_check.add_theme_color_override("font_color", ink)
 	_controls_check.add_theme_color_override("font_hover_color", ink)
 	_controls_check.add_theme_color_override("font_pressed_color", ink)
 	_controls_check.toggled.connect(_on_controls_toggled)
-	settings_box.add_child(_controls_check)
+	settings_content.add_child(_controls_check)
 
 	var hero_label := Label.new()
+	hero_label.name = "HeroLabel"
 	hero_label.text = "Change Hero"
+	hero_label.position = Vector2(24.0, 372.0)
+	hero_label.size = Vector2(412.0, 24.0)
 	hero_label.add_theme_color_override("font_color", ink)
-	settings_box.add_child(hero_label)
+	settings_content.add_child(hero_label)
 	_hero_option = OptionButton.new()
+	_hero_option.name = "HeroOption"
+	_hero_option.position = Vector2(24.0, 402.0)
+	_hero_option.size = Vector2(412.0, 32.0)
 	_hero_option.add_theme_color_override("font_color", ink)
 	_hero_option.add_theme_color_override("font_hover_color", ink)
 	_hero_option.add_theme_color_override("font_pressed_color", ink)
 	_hero_option.item_selected.connect(_on_hero_selected)
-	for id in HeroRegistry.ids():
-		var hero := HeroRegistry.definition(id)
-		_hero_option.add_item(hero.display_name if hero != null else String(id), HeroRegistry.index_of(id))
-	settings_box.add_child(_hero_option)
+	settings_content.add_child(_hero_option)
+	_rebuild_hero_options()
 	var back_button := _make_button("Back")
-	settings_box.add_child(back_button)
+	back_button.name = "SettingsBackButton"
+	back_button.position = Vector2(24.0, 456.0)
+	back_button.size = Vector2(176.0, 44.0)
 	back_button.pressed.connect(func() -> void: _set_page(Page.MAIN))
+	settings_content.add_child(back_button)
 	center.add_child(_settings_panel)
+	_apply_ui_layout()
 
 
-func _make_panel(title_text: String) -> PanelContainer:
-	var panel := PanelContainer.new()
+func _place_column(content: Control, controls: Array[Control], origin: Vector2, size: Vector2, separation: float) -> void:
+	var y := origin.y
+	for control in controls:
+		control.position = Vector2(origin.x, y)
+		control.size = size
+		content.add_child(control)
+		y += size.y + separation
+
+
+func _place_row(content: Control, controls: Array[Control], origin: Vector2, size: Vector2, separation: float) -> void:
+	var x := origin.x
+	for control in controls:
+		control.position = Vector2(x, origin.y)
+		control.size = size
+		content.add_child(control)
+		x += size.x + separation
+
+
+func _make_panel(title_text: String, panel_name: String, panel_size: Vector2) -> Panel:
+	var panel := Panel.new()
+	panel.name = panel_name
+	panel.custom_minimum_size = panel_size
 	var style := StyleBoxFlat.new()
 	style.bg_color = paper
 	style.border_color = ink
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(6)
-	style.set_content_margin_all(24)
 	panel.add_theme_stylebox_override("panel", style)
-	var box := VBoxContainer.new()
-	box.name = "Content"
-	box.add_theme_constant_override("separation", 14)
-	panel.add_child(box)
+	var content := Control.new()
+	content.name = "Content"
+	content.set_anchors_preset(Control.PRESET_FULL_RECT)
+	content.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel.add_child(content)
 	var title := Label.new()
+	title.name = "Title"
 	title.text = title_text
+	title.position = Vector2(24.0, 18.0)
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", ink)
-	box.add_child(title)
+	content.add_child(title)
 	return panel
+
+
+func _panel_content(panel: Control) -> Control:
+	return panel.get_node(^"Content") as Control
 
 
 func _make_button(text: String) -> Button:
@@ -509,18 +635,39 @@ func _save_time_of_day() -> void:
 
 func _on_hero_selected(index: int) -> void:
 	if not _syncing_hero and _player != null:
-		var id := HeroRegistry.id_for_index(index)
-		if id != &"":
-			_player.switch_hero(id)
+		var ids := _hero_ids()
+		if index >= 0 and index < ids.size():
+			_player.switch_hero(ids[index])
 	_sync_hero_option()
 
 
 func _sync_hero_option() -> void:
-	if _hero_option == null or _player == null:
+	if _hero_option == null:
 		return
-	_syncing_hero = true
-	_hero_option.select(maxi(0, HeroRegistry.index_of(_player.get_hero_id())))
-	_syncing_hero = false
+	_rebuild_hero_options()
+	if _player != null:
+		_syncing_hero = true
+		_hero_option.select(maxi(0, _hero_ids().find(_player.get_hero_id())))
+		_syncing_hero = false
+
+
+func _rebuild_hero_options() -> void:
+	if _hero_option == null:
+		return
+	var selected: int = _hero_option.selected
+	_hero_option.clear()
+	var ids := _hero_ids()
+	for id in ids:
+		var hero: HeroDef = _player.get_hero_definition(id) if _player != null else HeroRegistry.definition(id)
+		_hero_option.add_item(hero.display_name if hero != null else String(id), ids.find(id))
+	if selected >= 0 and selected < _hero_option.item_count:
+		_hero_option.select(selected)
+
+
+func _hero_ids() -> Array[StringName]:
+	if _player != null:
+		return _player._hero_ids()
+	return HeroRegistry.ids()
 
 func _sync_monster_options() -> void:
 	if _monster_options == null or _monster_center == null:

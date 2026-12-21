@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 ## Wires the demo scene together: lighting angle, HUD bindings.
 
@@ -38,6 +39,9 @@ func _ready() -> void:
 	if _world_environment != null and _world_environment.environment != null:
 		_world_environment.environment = _world_environment.environment.duplicate()
 		_environment = _world_environment.environment
+	if Engine.is_editor_hint():
+		_apply_time_of_day(PauseMenu.DEFAULT_TIME_OF_DAY)
+		return
 	_hud.bind(_player, _monster)
 	_pause_menu.bind(_player, _monster)
 	_pause_menu.bind_monster_center(_monster_control_center)
@@ -78,7 +82,8 @@ func _apply_time_of_day(hours: float) -> void:
 	_sun.light_energy = _world().sun_max_energy * day_factor
 	_sun.light_color = _world().sun_horizon_color.lerp(_world().sun_noon_color, smoothstep(0.0, 0.45, day_factor))
 	var brightness := lerpf(_world().dusk_brightness, 1.0, smoothstep(0.0, 0.45, sun_elevation)) if sun_elevation >= 0.0 else lerpf(_world().dusk_brightness, _world().night_brightness, smoothstep(0.0, 1.0, -sun_elevation))
-	_mobile_controls.set_brightness(brightness)
+	if not Engine.is_editor_hint() and _mobile_controls != null:
+		_mobile_controls.set_brightness(brightness)
 	if _environment != null:
 		_environment.background_color = _world().night_background_color.lerp(_world().day_background_color, brightness)
 		_environment.background_energy_multiplier = brightness

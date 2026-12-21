@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UiLayout" format=3 uid="uid://bu7r57dg0rdy6"]
+
+[ext_resource type="Script" uid="uid://d1lpr05a4vfmi" path="res://scripts/resources/ui_node_layout.gd" id="1_kwxyy"]
+[ext_resource type="Script" uid="uid://1nhsrjprglsc" path="res://scripts/resources/ui_layout.gd" id="2_bidvg"]
+
+[sub_resource type="Resource" id="Resource_kwxyy"]
+script = ExtResource("1_kwxyy")
+path = NodePath("RebornButton")
+position = Vector2(593.5, 648)
+size = Vector2(93, 48)
+
+[resource]
+script = ExtResource("2_bidvg")
+nodes = Array[ExtResource("1_kwxyy")]([SubResource("Resource_kwxyy")])

@@ -1,3 +1,4 @@
+@tool
 class_name MulanRig
 extends StickmanRig
 ## Procedural Hua Mulan rig.

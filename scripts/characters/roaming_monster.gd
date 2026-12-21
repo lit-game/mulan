@@ -1,3 +1,4 @@
+@tool
 class_name RoamingMonster
 extends TrainingMonster
 ## Moving physical monster. It closes on the player and alternates two
@@ -27,6 +28,8 @@ func _ready() -> void:
 	if definition == null:
 		definition = load(ROAMING_DEFINITION_PATH) as RoamingMonsterDef
 	super._ready()
+	if Engine.is_editor_hint():
+		attacks_enabled = false
 	_attack_clock = _def().attack_first_delay / attack_frequency
 
 

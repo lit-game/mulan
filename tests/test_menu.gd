@@ -360,6 +360,16 @@ func _test_mobile_controls() -> void:
 	var attack_button := controls.get_node_or_null(^"Mobileattack") as TouchScreenButton
 	_check(attack_button != null, "mobile controls have an attack button")
 	_check(attack_button.texture_normal != null and attack_button.texture_pressed != null, "mobile buttons have circular textures")
+	var expected_labels := {
+		&"Mobilepause": "II",
+		# checking others leads to string lit dup
+	}
+	for node_name in expected_labels:
+		var button := controls.get_node_or_null(NodePath(node_name)) as TouchScreenButton
+		var label: Label = null
+		if button != null:
+			label = button.get_node_or_null(^"Label") as Label
+		_check(label != null and label.text == expected_labels[node_name], "%s displays its text" % node_name)
 	var start_time := _menu().time_of_day()
 	_menu().set_time_of_day(24.0)
 	_check(attack_button.self_modulate.r < 1.0, "mobile buttons darken with time")

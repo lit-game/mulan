@@ -1,0 +1,122 @@
+[gd_resource type="Resource" script_class="UiLayout" format=3 uid="uid://5oms67i7d14p"]
+
+[ext_resource type="Script" uid="uid://d1lpr05a4vfmi" path="res://scripts/resources/ui_node_layout.gd" id="1_m70k6"]
+[ext_resource type="Script" uid="uid://1nhsrjprglsc" path="res://scripts/resources/ui_layout.gd" id="2_bxu3h"]
+
+[sub_resource type="Resource" id="Resource_m70k6"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/MainPanel/Content/SettingsButton")
+position = Vector2(24, 76)
+size = Vector2(312, 45)
+
+[sub_resource type="Resource" id="Resource_bxu3h"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/MainPanel/Content/MainBackButton")
+position = Vector2(24, 134)
+size = Vector2(312, 45)
+
+[sub_resource type="Resource" id="Resource_jdebs"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/MainPanel/Content/ExitButton")
+position = Vector2(24, 192)
+size = Vector2(312, 45)
+
+[sub_resource type="Resource" id="Resource_bd6ig"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/MonsterPanel/Content/MonsterOptions")
+position = Vector2(24, 72)
+size = Vector2(372, 180)
+
+[sub_resource type="Resource" id="Resource_efc1a"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/MonsterPanel/Content/RespawnButton")
+position = Vector2(24, 268)
+size = Vector2(178, 45)
+
+[sub_resource type="Resource" id="Resource_qmytf"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/MonsterPanel/Content/MonsterBackButton")
+position = Vector2(220, 268)
+size = Vector2(176, 45)
+
+[sub_resource type="Resource" id="Resource_mdjb5"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/SettingsPanel/Content/AttackCheck")
+position = Vector2(24, 72)
+size = Vector2(412, 50)
+
+[sub_resource type="Resource" id="Resource_kl8ay"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/SettingsPanel/Content/FrequencyLabel")
+position = Vector2(24, 116)
+size = Vector2(412, 44)
+
+[sub_resource type="Resource" id="Resource_3q3gy"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/SettingsPanel/Content/FrequencySlider")
+position = Vector2(24, 146)
+size = Vector2(300, 24)
+
+[sub_resource type="Resource" id="Resource_wjnre"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/SettingsPanel/Content/FrequencyValue")
+position = Vector2(336, 146)
+size = Vector2(100, 44)
+
+[sub_resource type="Resource" id="Resource_nln8p"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/SettingsPanel/Content/TimeLabel")
+position = Vector2(24, 186)
+size = Vector2(412, 44)
+
+[sub_resource type="Resource" id="Resource_l6vqp"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/SettingsPanel/Content/TimeSlider")
+position = Vector2(24, 216)
+size = Vector2(300, 24)
+
+[sub_resource type="Resource" id="Resource_rks5g"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/SettingsPanel/Content/TimeValue")
+position = Vector2(336, 216)
+size = Vector2(100, 44)
+
+[sub_resource type="Resource" id="Resource_bd7dk"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/SettingsPanel/Content/AutoRespawnCheck")
+position = Vector2(24, 256)
+size = Vector2(412, 50)
+
+[sub_resource type="Resource" id="Resource_psm7v"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/SettingsPanel/Content/UndeadCheck")
+position = Vector2(24, 292)
+size = Vector2(412, 50)
+
+[sub_resource type="Resource" id="Resource_2hhq0"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/SettingsPanel/Content/ControlsCheck")
+position = Vector2(24, 328)
+size = Vector2(412, 50)
+
+[sub_resource type="Resource" id="Resource_qcdn5"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/SettingsPanel/Content/HeroLabel")
+position = Vector2(24, 372)
+size = Vector2(412, 44)
+
+[sub_resource type="Resource" id="Resource_fplu7"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/SettingsPanel/Content/HeroOption")
+position = Vector2(24, 402)
+size = Vector2(412, 50)
+
+[sub_resource type="Resource" id="Resource_wlv2s"]
+script = ExtResource("1_m70k6")
+path = NodePath("PauseMenuRoot/Center/SettingsPanel/Content/SettingsBackButton")
+position = Vector2(24, 456)
+size = Vector2(176, 45)
+
+[resource]
+script = ExtResource("2_bxu3h")
+nodes = Array[ExtResource("1_m70k6")]([SubResource("Resource_m70k6"), SubResource("Resource_bxu3h"), SubResource("Resource_jdebs"), SubResource("Resource_bd6ig"), SubResource("Resource_efc1a"), SubResource("Resource_qmytf"), SubResource("Resource_mdjb5"), SubResource("Resource_kl8ay"), SubResource("Resource_3q3gy"), SubResource("Resource_wjnre"), SubResource("Resource_nln8p"), SubResource("Resource_l6vqp"), SubResource("Resource_rks5g"), SubResource("Resource_bd7dk"), SubResource("Resource_psm7v"), SubResource("Resource_2hhq0"), SubResource("Resource_qcdn5"), SubResource("Resource_fplu7"), SubResource("Resource_wlv2s")])

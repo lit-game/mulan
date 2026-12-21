@@ -1,3 +1,4 @@
+@tool
 class_name MobileControls
 extends Control
 ## Stable Android touch controls: TouchScreenButton for actions and a raw
@@ -33,8 +34,10 @@ var xedge := XEDGE
 var deadzone := DEADZONE
 var darken_with_lit := DARKEN_WITH_LIT
 const DEFAULT_THEME_PATH := "res://resources/ui/ink_theme.tres"
+const DEFAULT_UI_LAYOUT_PATH := "res://resources/ui/mobile_controls_layout.tres"
 
 @export var ui_theme: UiThemeDef
+@export var ui_layout: UiLayout
 
 var _player: Player
 var _menu: PauseMenu
@@ -46,6 +49,48 @@ var _overlay_buttons := {}
 var _show_controls := false
 var _mouse_joystick := false
 var _brightness := 0.0
+
+
+func _layout() -> UiLayout:
+	if ui_layout != null:
+		return ui_layout
+	var loaded: Variant = load(DEFAULT_UI_LAYOUT_PATH) if ResourceLoader.exists(DEFAULT_UI_LAYOUT_PATH) else UiLayout.new()
+	ui_layout = loaded as UiLayout
+	return ui_layout
+
+
+func _layout_path() -> String:
+	var path := ui_layout.resource_path if ui_layout != null else ""
+	return path if path != "" else DEFAULT_UI_LAYOUT_PATH
+
+
+func _layout_paths() -> Array[NodePath]:
+	return [
+		NodePath("Joystick"),
+		NodePath("Mobileattack"),
+		NodePath("Mobileskill_q"),
+		NodePath("Mobileskill_e"),
+		NodePath("Mobileskill_r"),
+		NodePath("Mobileskill_t"),
+		NodePath("Mobiledodge"),
+		NodePath("Mobilejump"),
+		NodePath("Mobilecrouch"),
+		NodePath("Mobilepause"),
+		NodePath("Mobileinteract"),
+	]
+
+
+func _apply_ui_layout() -> void:
+	_layout().apply(self)
+
+
+func _capture_ui_layout() -> bool:
+	return _layout().capture(self, _layout_paths())
+
+
+func _sync_ui_layout_editor() -> void:
+	if _capture_ui_layout():
+		ResourceSaver.save(_layout(), _layout_path())
 
 
 func _theme() -> UiThemeDef:
@@ -69,11 +114,22 @@ func _apply_theme() -> void:
 	darken_with_lit = t.darken_with_lit
 
 
+func _enter_tree() -> void:
+	if Engine.is_editor_hint():
+		_apply_theme()
+		_show_controls = true
+		visible = true
+		if not _built:
+			_rebuild()
+
+
 func _ready() -> void:
 	_apply_theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group(&"mobile_controls")
+	if Engine.is_editor_hint():
+		_show_controls = true
 	visible = is_mobile() or _show_controls
 	resized.connect(_on_resized)
 	if visible:
@@ -131,6 +187,8 @@ func _on_resized() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if Engine.is_editor_hint():
+		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if not visible:
@@ -175,6 +233,8 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 
 
 func _process(_delta: float) -> void:
+	if Engine.is_editor_hint():
+		_sync_ui_layout_editor()
 	if not visible:
 		return
 	var menu_open := _menu != null and _menu.is_open()
@@ -190,9 +250,6 @@ func _process(_delta: float) -> void:
 
 
 func _rebuild() -> void:
-	for child in get_children():
-		remove_child(child)
-		child.queue_free()
 	_overlay_buttons.clear()
 	_built = true
 	_joystick = _add_joystick()
@@ -211,6 +268,7 @@ func _rebuild() -> void:
 	_add_button("crouch", "CRH", "crouch", attack_center + Vector2(attack_size * 0.1 + small_size, small_size + 20.0) * s, tiny_size)
 	_add_button("pause", "II", "ui_cancel", Vector2(right - button_size*0.5, edge*0.5), button_size)
 	_add_button("interact", "USE", "interact", size/2 + Vector2(button_size, small_size * 0.5) * s, medium_size)
+	_apply_ui_layout()
 	_apply_brightness()
 
 
@@ -235,60 +293,105 @@ func _apply_brightness() -> void:
 
 
 func _add_joystick() -> Control:
-	var pad := Control.new()
-	pad.name = "Joystick"
+	var pad := get_node_or_null(^"Joystick") as Control
+	if pad == null:
+		pad = Control.new()
+		pad.name = "Joystick"
+		add_child(pad)
 	pad.position = Vector2(xedge, size.y - joystick_size.y - edge)
 	pad.size = joystick_size
-	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var base := Panel.new()
-	base.name = "Base"
-	base.set_anchors_preset(Control.PRESET_FULL_RECT)
-	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var base_style := StyleBoxFlat.new()
-	base_style.bg_color = Color(0.96, 0.93, 0.86, 0.45)
-	base_style.border_color = ink
-	base_style.set_border_width_all(2)
-	base_style.set_corner_radius_all(int(joystick_size.x * 0.5))
-	base.add_theme_stylebox_override("panel", base_style)
-	pad.add_child(base)
-	var knob := Panel.new()
-	knob.name = "Knob"
-	knob.size = Vector2(joystick_knob, joystick_knob)
-	knob.position = (joystick_size - Vector2(joystick_knob, joystick_knob)) * 0.5
-	knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var knob_style := StyleBoxFlat.new()
-	knob_style.bg_color = paper
-	knob_style.border_color = ink
-	knob_style.set_border_width_all(2)
-	knob_style.set_corner_radius_all(int(joystick_knob * 0.5))
-	knob.add_theme_stylebox_override("panel", knob_style)
-	pad.add_child(knob)
-	add_child(pad)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE if not Engine.is_editor_hint() else Control.MOUSE_FILTER_STOP
+	if pad.get_node_or_null(^"Base") == null:
+		var base := Panel.new()
+		base.name = "Base"
+		base.set_anchors_preset(Control.PRESET_FULL_RECT)
+		base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var base_style := StyleBoxFlat.new()
+		base_style.bg_color = Color(0.96, 0.93, 0.86, 0.45)
+		base_style.border_color = ink
+		base_style.set_border_width_all(2)
+		base_style.set_corner_radius_all(int(joystick_size.x * 0.5))
+		base.add_theme_stylebox_override("panel", base_style)
+		pad.add_child(base)
+	if pad.get_node_or_null(^"Knob") == null:
+		var knob := Panel.new()
+		knob.name = "Knob"
+		knob.size = Vector2(joystick_knob, joystick_knob)
+		knob.position = (joystick_size - Vector2(joystick_knob, joystick_knob)) * 0.5
+		knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var knob_style := StyleBoxFlat.new()
+		knob_style.bg_color = paper
+		knob_style.border_color = ink
+		knob_style.set_border_width_all(2)
+		knob_style.set_corner_radius_all(int(joystick_knob * 0.5))
+		knob.add_theme_stylebox_override("panel", knob_style)
+		pad.add_child(knob)
 	return pad
 
 
+func _button_node(id: String) -> CanvasItem:
+	return get_node_or_null(NodePath("Mobile%s" % id))
+
+
 func _add_button(id: String, text: String, action: String, position: Vector2, size: float = button_size) -> void:
-	var button := TouchScreenButton.new()
-	button.name = "Mobile%s" % id
+	var button := _button_node(id)
+	if button == null:
+		button = Button.new()
+		button.name = "Mobile%s" % id
+		add_child(button)
 	button.position = position
-	if action != "":
-		button.action = action
+	if button is Control:
+		(button as Control).size = Vector2(size, size)
+	if Engine.is_editor_hint():
+		if button is Button:
+			(button as Button).text = text
+			(button as Button).add_theme_font_size_override("font_size", int(size * 0.24))
+		var circle := StyleBoxFlat.new()
+		circle.bg_color = paper
+		circle.border_color = ink
+		circle.set_border_width_all(2)
+		circle.set_corner_radius_all(int(size * 0.5))
+		button.add_theme_stylebox_override("normal", circle)
+		var circle_hover := circle.duplicate() as StyleBoxFlat
+		circle_hover.bg_color = paper.lightened(0.10)
+		button.add_theme_stylebox_override("hover", circle_hover)
+		button.add_theme_stylebox_override("pressed", circle_hover)
+		button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	else:
-		button.pressed.connect(_on_mobile_back)
-	button.visibility_mode = 1
-	button.texture_normal = _circle_texture(paper, size)
-	button.texture_pressed = _circle_texture(paper.lightened(0.10), size)
-	var label := Label.new()
+		var touch := button as TouchScreenButton
+		if touch == null:
+			var pos: Vector2 = button.position
+			var node_name: String = button.name
+			var parent := button.get_parent()
+			if parent != null:
+				parent.remove_child(button)
+			button.queue_free()
+			touch = TouchScreenButton.new()
+			touch.name = node_name
+			touch.position = pos
+			add_child(touch)
+			button = touch
+		touch.action = action
+		touch.texture_normal = _circle_texture(paper, size)
+		touch.texture_pressed = _circle_texture(paper.lightened(0.10), size)
+		_add_touch_label(touch, text, size)
+	_overlay_buttons[id] = button
+
+
+func _add_touch_label(touch: TouchScreenButton, text: String, size: float) -> void:
+	var label := touch.get_node_or_null(^"Label") as Label
+	if label == null:
+		label = Label.new()
+		label.name = &"Label"
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		touch.add_child(label)
 	label.text = text
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.position = Vector2.ZERO
+	label.size = Vector2(size, size)
 	label.add_theme_font_size_override("font_size", int(size * 0.24))
 	label.add_theme_color_override("font_color", ink)
-	button.add_child(label)
-	add_child(button)
-	_overlay_buttons[id] = button
 
 
 func _circle_texture(color: Color, size: float = button_size) -> ImageTexture:

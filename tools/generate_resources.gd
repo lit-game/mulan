@@ -263,3 +263,6 @@ func _generate_ui() -> void:
 	theme.deadzone = MobileControls.DEADZONE
 	theme.darken_with_lit = MobileControls.DARKEN_WITH_LIT
 	ResourceSaver.save(theme, "res://resources/ui/ink_theme.tres")
+	ResourceSaver.save(UiLayout.new(), "res://resources/ui/hud_layout.tres")
+	ResourceSaver.save(UiLayout.new(), "res://resources/ui/pause_menu_layout.tres")
+	ResourceSaver.save(UiLayout.new(), "res://resources/ui/mobile_controls_layout.tres")

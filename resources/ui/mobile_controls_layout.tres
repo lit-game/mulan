@@ -1,0 +1,74 @@
+[gd_resource type="Resource" script_class="UiLayout" format=3 uid="uid://cyllrya5novaw"]
+
+[ext_resource type="Script" uid="uid://d1lpr05a4vfmi" path="res://scripts/resources/ui_node_layout.gd" id="1_dfw1o"]
+[ext_resource type="Script" uid="uid://1nhsrjprglsc" path="res://scripts/resources/ui_layout.gd" id="2_knp0l"]
+
+[sub_resource type="Resource" id="Resource_dfw1o"]
+script = ExtResource("1_dfw1o")
+path = NodePath("Joystick")
+position = Vector2(125, 275)
+size = Vector2(360, 360)
+
+[sub_resource type="Resource" id="Resource_knp0l"]
+script = ExtResource("1_dfw1o")
+path = NodePath("Mobileattack")
+position = Vector2(943, 423)
+size = Vector2(212, 212)
+
+[sub_resource type="Resource" id="Resource_yi584"]
+script = ExtResource("1_dfw1o")
+path = NodePath("Mobileskill_q")
+position = Vector2(769, 513)
+size = Vector2(148, 148)
+
+[sub_resource type="Resource" id="Resource_vh6cb"]
+script = ExtResource("1_dfw1o")
+path = NodePath("Mobileskill_e")
+position = Vector2(795, 376.36)
+size = Vector2(148, 148)
+
+[sub_resource type="Resource" id="Resource_nth5c"]
+script = ExtResource("1_dfw1o")
+path = NodePath("Mobileskill_r")
+position = Vector2(922, 268.24)
+size = Vector2(148, 148)
+
+[sub_resource type="Resource" id="Resource_3iopd"]
+script = ExtResource("1_dfw1o")
+path = NodePath("Mobileskill_t")
+position = Vector2(1070.2, 256.64)
+size = Vector2(148, 148)
+
+[sub_resource type="Resource" id="Resource_0a644"]
+script = ExtResource("1_dfw1o")
+path = NodePath("Mobiledodge")
+position = Vector2(884.2, 628.2)
+size = Vector2(108, 108)
+
+[sub_resource type="Resource" id="Resource_c7s0h"]
+script = ExtResource("1_dfw1o")
+path = NodePath("Mobilejump")
+position = Vector2(1177.52, 367)
+size = Vector2(108, 108)
+
+[sub_resource type="Resource" id="Resource_7csoa"]
+script = ExtResource("1_dfw1o")
+path = NodePath("Mobilecrouch")
+position = Vector2(1186, 630)
+size = Vector2(84, 84)
+
+[sub_resource type="Resource" id="Resource_80786"]
+script = ExtResource("1_dfw1o")
+path = NodePath("Mobilepause")
+position = Vector2(1081, 42.5)
+size = Vector2(148, 148)
+
+[sub_resource type="Resource" id="Resource_v85yh"]
+script = ExtResource("1_dfw1o")
+path = NodePath("Mobileinteract")
+position = Vector2(788, 396)
+size = Vector2(108, 108)
+
+[resource]
+script = ExtResource("2_knp0l")
+nodes = Array[ExtResource("1_dfw1o")]([SubResource("Resource_dfw1o"), SubResource("Resource_knp0l"), SubResource("Resource_yi584"), SubResource("Resource_vh6cb"), SubResource("Resource_nth5c"), SubResource("Resource_3iopd"), SubResource("Resource_0a644"), SubResource("Resource_c7s0h"), SubResource("Resource_7csoa"), SubResource("Resource_80786"), SubResource("Resource_v85yh")])

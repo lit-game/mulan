@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="MotionDef" format=3]
+[gd_resource type="Resource" script_class="MotionDef" format=3 uid="uid://cr3w21griybm7"]
 
-[ext_resource type="Script" path="res://scripts/resources/motion_key.gd" id="1_3irib"]
-[ext_resource type="Script" path="res://scripts/resources/motion_def.gd" id="2_oojxn"]
+[ext_resource type="Script" uid="uid://dkiwqyk5e6uyt" path="res://scripts/resources/motion_key.gd" id="1_3irib"]
+[ext_resource type="Script" uid="uid://cv6q5p62vtiir" path="res://scripts/resources/motion_def.gd" id="2_oojxn"]
 
 [sub_resource type="Resource" id="Resource_ei1nq"]
 script = ExtResource("1_3irib")

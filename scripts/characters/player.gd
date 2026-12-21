@@ -1,3 +1,4 @@
+@tool
 class_name Player
 extends CharacterBody3D
 ## Playable host controller: movement, jumping, crouching, stamina, generic
@@ -33,7 +34,9 @@ const ENEMY_KNOCKBACK := 8.0
 const KNOCKBACK_TIME := 0.18
 const MAX_HEALTH := 100
 const ENEMY_HIT_DAMAGE := 25
+const DEFAULT_HERO_ROSTER_PATH := "res://resources/heroes/hero_roster.tres"
 
+@export var hero_roster: HeroRoster
 @export var start_facing := Vector3(0.0, 0.0, -1.0)
 @export var hitstop_enabled := true
 @export var fall_death_y := -12.0
@@ -84,7 +87,7 @@ func _ready() -> void:
 	for child in _rig_host.get_children():
 		_rig_host.remove_child(child)
 		child.queue_free()
-	_hero = _ensure_hero(HeroRegistry.default_id())
+	_hero = _ensure_hero(_default_hero_id())
 	_mount_rig()
 
 
@@ -132,10 +135,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _ensure_hero(id: StringName) -> Hero:
 	if not _heroes.has(id):
-		_heroes[id] = HeroRegistry.create(id)
+		var definition := _hero_definition(id)
+		if definition != null and definition.kit_script != null:
+			_heroes[id] = definition.kit_script.new() as Hero
+		else:
+			_heroes[id] = HeroRegistry.create(id)
 	var hero := _heroes[id] as Hero
 	if hero != null:
-		hero.definition = HeroRegistry.definition(id)
+		hero.definition = _hero_definition(id)
 		hero.player = self
 	return hero
 
@@ -159,7 +166,7 @@ func _mount_rig() -> void:
 ## Switches to a registered hero, cancelling transient actions but preserving
 ## each hero's resources and cooldowns.
 func switch_hero(id: StringName) -> bool:
-	if not HeroRegistry.has(id):
+	if not _hero_ids().has(id):
 		return false
 	if _hero != null and _hero.hero_id() == id:
 		return false
@@ -173,7 +180,47 @@ func switch_hero(id: StringName) -> bool:
 
 
 func switch_to_index(index: int) -> bool:
-	return switch_hero(HeroRegistry.id_for_index(index))
+	var ids := _hero_ids()
+	if index < 0 or index >= ids.size():
+		return false
+	return switch_hero(ids[index])
+
+
+func get_hero_roster() -> HeroRoster:
+	if hero_roster != null:
+		return hero_roster
+	return load(DEFAULT_HERO_ROSTER_PATH) as HeroRoster
+
+
+func get_hero_definition(id: StringName) -> HeroDef:
+	return _hero_definition(id)
+
+
+func _default_hero_id() -> StringName:
+	var roster := get_hero_roster()
+	if roster != null and roster.default_id != &"":
+		return roster.default_id
+	return HeroRegistry.default_id()
+
+
+func _hero_definition(id: StringName) -> HeroDef:
+	var roster := get_hero_roster()
+	if roster != null:
+		for hero in roster.heroes:
+			if hero.id == id:
+				return hero
+	return HeroRegistry.definition(id)
+
+
+func _hero_ids() -> Array[StringName]:
+	var result: Array[StringName] = []
+	var roster := get_hero_roster()
+	if roster != null:
+		for hero in roster.heroes:
+			result.append(hero.id)
+	if result.is_empty():
+		return HeroRegistry.ids()
+	return result
 
 
 func get_hero() -> Hero:
@@ -552,6 +599,8 @@ func _shake_camera(amount: float) -> void:
 # --- Frame simulation -------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if Engine.is_editor_hint():
+		return
 	_state_time += delta
 	if _t_closeup_left > 0.0:
 		_t_closeup_left = maxf(0.0, _t_closeup_left - delta)

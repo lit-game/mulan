@@ -1,3 +1,4 @@
+@tool
 class_name TrainingMonster
 extends StaticBody3D
 ## Stationary meditation cylinder used as a training target. It telegraphs a
@@ -58,6 +59,8 @@ var _marker_ring_mat: StandardMaterial3D
 
 
 func _ready() -> void:
+	if Engine.is_editor_hint():
+		attacks_enabled = false
 	if definition == null:
 		definition = load(DEFAULT_DEFINITION_PATH) as MonsterDef
 	_apply_definition()

@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/tools/hero_preview.gd" id="1_preview"]
+[ext_resource type="Resource" path="res://resources/heroes/mulan.tres" id="2_hero"]
+
+[node name="MulanHeavyPreview" type="Node3D"]
+script = ExtResource("1_preview")
+hero = ExtResource("2_hero")
+form = &"heavy"
+pose = &"idle_heavy"

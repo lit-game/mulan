@@ -1,3 +1,4 @@
+@tool
 class_name MonsterControlCenter
 extends Node3D
 ## Outer-ring station that switches the active training monster. Walk into the

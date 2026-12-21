@@ -126,6 +126,8 @@ static func _asset_path(id: StringName) -> String:
 
 
 static func get_def(id: StringName) -> Def:
+	if not _defs.has(id):
+		_defs = _legacy_defs()
 	assert(_defs.has(id), "Unknown skill id: %s" % id)
 	return _defs[id]
 
