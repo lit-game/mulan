@@ -21,6 +21,8 @@ const HEAVY_IK_REACH_EPS := 0.01
 ## Reusable leap-slash motion: overhead raise -> forward smash -> one-knee kneel ->
 ## rise -> sword sweeps back. The forward dash, if any, is driven by the action's lunge.
 const MOTION_LEAP_SLASH := &"leap_slash"
+const MOTION_LIGHT_SLASH := &"light_slash"
+const MOTION_HEAVY_SLASH := &"heavy_slash"
 ## Clip progress where the slam lands; motion time is remapped around the action's hit time.
 const MOTION_IMPACT_U := 0.43
 ## Heavy carrying pose: chest right-yaw and head counter-yaw.
@@ -49,11 +51,19 @@ static var MOTION_CLIPS: Dictionary = _load_motion_clips()
 
 static func _load_motion_clips() -> Dictionary:
 	var clips: Dictionary = {}
-	var path := "%s/leap_slash.tres" % MOTION_DIR
-	if ResourceLoader.exists(path):
-		var asset: Variant = load(path)
-		if asset is MotionDef:
-			clips[(asset as MotionDef).id] = asset
+	var dir := DirAccess.open(MOTION_DIR)
+	if dir == null:
+		return clips
+	dir.list_dir_begin()
+	var file := dir.get_next()
+	while file != "":
+		if file.get_extension() == "tres":
+			var path := "%s/%s" % [MOTION_DIR, file]
+			var asset = load(path)
+			if asset is MotionDef:
+				clips[asset.id] = asset
+		file = dir.get_next()
+	dir.list_dir_end()
 	return clips
 
 var _form: StringName = &"light"
@@ -68,6 +78,9 @@ var _windmill_angle := 0.0
 
 
 func _ready() -> void:
+	if _built:
+		return
+	_built = true
 	_build_mulan()
 	set_form(&"light")
 	set_pose(&"idle_light")
@@ -77,6 +90,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _anim_driven:
+		return
 	_time += delta
 	if _active_pose == &"run_light" or _active_pose == &"run_heavy":
 		_run_phase += delta * 13.0

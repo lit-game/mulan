@@ -8,3 +8,5 @@ script = ExtResource("1_preview")
 hero = ExtResource("2_hero")
 form = &"light"
 pose = &"idle_light"
+
+[node name="MotionAnim" type="AnimationPlayer" parent="."]

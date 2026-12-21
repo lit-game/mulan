@@ -37,6 +37,8 @@ var _target: Dictionary = {}
 var _current_pos := Vector3.ZERO
 var _target_pos := Vector3.ZERO
 var _active_pose: StringName = &""
+var _built := false
+var _anim_driven := false
 var _time := 0.0
 var _run_phase := 0.0
 var _roll_angle := 0.0
@@ -45,6 +47,9 @@ var _charge_progress := 0.0
 
 
 func _ready() -> void:
+	if _built:
+		return
+	_built = true
 	_build()
 	set_pose(&"idle")
 	_current = _target.duplicate()
@@ -53,6 +58,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _anim_driven:
+		return
 	_time += delta
 	if _active_pose == &"run":
 		_run_phase += delta * 13.0

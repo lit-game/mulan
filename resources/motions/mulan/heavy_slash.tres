@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MotionDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/motion_key.gd" id="1_qixb0"]
+[ext_resource type="Script" path="res://scripts/resources/motion_def.gd" id="2_xak4j"]
+
+[sub_resource type="Resource" id="Resource_w8uuw"]
+script = ExtResource("1_qixb0")
+pose = &"heavy_slash_a"
+
+[sub_resource type="Resource" id="Resource_1eg16"]
+script = ExtResource("1_qixb0")
+time = 0.4
+pose = &"heavy_slash_b"
+
+[sub_resource type="Resource" id="Resource_om3p1"]
+script = ExtResource("1_qixb0")
+time = 1.0
+pose = &"idle_heavy"
+
+[resource]
+script = ExtResource("2_xak4j")
+id = &"heavy_slash"
+impact_u = 0.2
+keys = Array[ExtResource("1_qixb0")]([SubResource("Resource_w8uuw"), SubResource("Resource_1eg16"), SubResource("Resource_om3p1")])

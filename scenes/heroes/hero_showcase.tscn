@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://ut55slm13h1u"]
+[gd_scene load_steps=5 format=3 uid="uid://ut55slm13h1u"]
 
 [ext_resource type="Script" uid="uid://du5ex2od25sh0" path="res://scripts/tools/hero_showcase.gd" id="1_showcase"]
 [ext_resource type="Script" uid="uid://be5fwmq4ygtht" path="res://scripts/tools/hero_preview.gd" id="2_preview"]
@@ -18,3 +18,5 @@ script = ExtResource("2_preview")
 hero = ExtResource("4_mulan")
 form = &"light"
 pose = &"idle_light"
+
+[node name="MotionAnim" type="AnimationPlayer" parent="Preview"]

@@ -7,3 +7,5 @@
 script = ExtResource("1_preview")
 hero = ExtResource("2_hero")
 pose = &"idle"
+
+[node name="MotionAnim" type="AnimationPlayer" parent="."]

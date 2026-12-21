@@ -338,7 +338,7 @@ static func _legacy_defs() -> Dictionary:
 		lq2_hit_times.append(fraction * LIGHT_Q2_RELEASE_TIME)
 	var list: Array[Def] = [
 		# --- Light form: dual-blade basics (5-hit chain, each hit builds Resolve)
-		_def(ID_L1, "Twin Fang I", Form.LIGHT, &"light_slash_a", DamageType.NORMAL, 18, [0.10], 2.3, 75.0, 0.32, {
+		_def(ID_L1, "Twin Fang I", Form.LIGHT, MulanRig.MOTION_LIGHT_SLASH, DamageType.NORMAL, 18, [0.10], 2.3, 75.0, 0.32, {
 			"roll_from": 0.17, "chain_from": 0.19, "chain_to": ID_L2,
 			"lunge_distance": LIGHT_BASIC_LUNGE_DISTANCE[0], "lunge_time": LIGHT_BASIC_LUNGE_TIME[0], "resolve_gain": RESOLVE_ON_BASIC_HIT,
 			"shake": 0.10, "hit_stop": 0.012,
@@ -411,7 +411,7 @@ static func _legacy_defs() -> Dictionary:
 			}),
 
 		# --- Heavy form: great-sword basics (4-hit chain)
-		_def(ID_H1, "Heavy Cleave I", Form.HEAVY, &"heavy_slash_a", DamageType.NORMAL, 30, [0.16], 2.5, 80.0, 0.42, {
+		_def(ID_H1, "Heavy Cleave I", Form.HEAVY, MulanRig.MOTION_HEAVY_SLASH, DamageType.NORMAL, 30, [0.16], 2.5, 80.0, 0.42, {
 			"roll_from": 0.24, "chain_from": 0.24, "chain_to": ID_H2,
 			"lunge_distance": HEAVY_BASIC_LUNGE_DISTANCE[0], "lunge_time": HEAVY_BASIC_LUNGE_TIME[0], "shake": 0.16, "hit_stop": 0.020,
 		}),
