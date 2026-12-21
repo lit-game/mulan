@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_1a0hm"]
+
+[resource]
+script = ExtResource("1_1a0hm")
+id = &"heavy_charged_follow"
+display_name = "Charging Bull Follow-up"
+form = 1
+anim = &"leap_slash"
+damage = 48
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.28)
+hit_range = 2.8
+hit_arc = 90.0
+duration = 0.62
+windup = 0.28
+roll_from = 0.5
+lunge_distance = 6.2
+lunge_time = 0.27
+shake = 0.28
+hit_stop = 0.032

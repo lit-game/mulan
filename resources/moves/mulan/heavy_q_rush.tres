@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_4e5hu"]
+
+[resource]
+script = ExtResource("1_4e5hu")
+id = &"heavy_q_rush"
+display_name = "Cangpo Advance"
+form = 1
+anim = &"heavy_q_rush"
+damage_type = 1
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array()
+hit_arc = 360.0
+duration = 0.3
+roll_from = 0.12
+lunge_distance = 1.6
+lunge_time = 0.28
+defense_from = 0.0
+defense_to = 0.3
+defense_kind = 2

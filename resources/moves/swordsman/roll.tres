@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_kjt0x"]
+
+[resource]
+script = ExtResource("1_kjt0x")
+id = &"roll"
+display_name = "Roll"
+kind = 2
+anim = &"roll"
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array()
+duration = 0.48
+lunge_distance = 3.3
+lunge_time = 0.48
+stamina_cost = 25.0
+iframe_from = 0.0
+iframe_to = 0.48

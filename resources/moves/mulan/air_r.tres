@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_d1dfg"]
+
+[resource]
+script = ExtResource("1_d1dfg")
+id = &"air_r"
+display_name = "Airborne R"
+anim = &"airborne_r"
+damage_type = 1
+damage = 40
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.1)
+hit_range = 3.0
+hit_arc = 360.0
+duration = 0.32
+windup = 0.1
+roll_from = 0.22399999999999998
+shake = 0.28
+hit_stop = 0.035
+resolve_gain = 500
+petals_per_hit = 2.0
+defense_from = 0.0
+defense_to = 0.3
+defense_kind = 2

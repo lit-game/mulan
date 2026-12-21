@@ -17,23 +17,8 @@ var _attack_held := false
 var _buffered_chain := false
 
 
-func hero_id() -> StringName:
-	return &"swordsman"
-
 func draw_resource_hud(_hud: Control, _width: float, _height: float) -> bool:
 	return false
-
-
-func display_name() -> String:
-	return "INK SWORDSMAN"
-
-
-func accent_color() -> Color:
-	return Color(0.78, 0.14, 0.10)
-
-
-func create_rig() -> Node3D:
-	return StickmanRig.new()
 
 
 func t_closeup_pose() -> StringName:

@@ -58,6 +58,32 @@ class Def:
 	var iframe_start := 0.0
 	var iframe_end := 0.0
 
+	static func from_asset(asset: MoveDef) -> Def:
+		var d := Def.new()
+		d.id = asset.id
+		d.display_name = asset.display_name
+		d.kind = asset.kind
+		d.anim = asset.anim
+		var levels: Array[int] = []
+		for value in asset.damage_levels:
+			levels.append(int(value))
+		d.damage = levels
+		d.windup = asset.windup
+		d.duration = asset.duration
+		d.chain_from = asset.chain_from
+		d.chain_to = asset.chain_to
+		d.roll_from = asset.roll_from
+		d.lunge_distance = asset.lunge_distance
+		d.lunge_time = asset.lunge_time
+		d.stamina_cost = asset.stamina_cost
+		d.hit_range = asset.hit_range
+		d.hit_arc = asset.hit_arc
+		d.shake = asset.shake
+		d.hit_stop = asset.hit_stop
+		d.iframe_start = asset.iframe_from
+		d.iframe_end = asset.iframe_to
+		return d
+
 	func damage_at(level: int) -> int:
 		if damage.is_empty():
 			return 0
@@ -79,7 +105,24 @@ class Def:
 		return StringName(String(anim) + ("_strike" if t >= windup else "_windup"))
 
 
-static var _defs: Dictionary = _build_defs()
+const MOVE_DIR := "res://resources/moves/swordsman"
+const MOVE_IDS: Array[StringName] = [ID_OVERHEAD, ID_CHARGED, ID_STRONG, ID_TRUE, ID_TACKLE, ID_ROLL]
+
+static var _defs: Dictionary = _load_defs()
+
+
+static func _load_defs() -> Dictionary:
+	for id in MOVE_IDS:
+		if not ResourceLoader.exists("%s/%s.tres" % [MOVE_DIR, String(id)]):
+			return _legacy_defs()
+	var defs: Dictionary = {}
+	for id in MOVE_IDS:
+		defs[id] = Def.from_asset(load("%s/%s.tres" % [MOVE_DIR, String(id)]) as MoveDef)
+	return defs
+
+
+static func _asset_path(id: StringName) -> String:
+	return "%s/%s.tres" % [MOVE_DIR, String(id)]
 
 
 static func get_def(id: StringName) -> Def:
@@ -91,7 +134,7 @@ static func all_defs() -> Array:
 	return _defs.values()
 
 
-static func _build_defs() -> Dictionary:
+static func _legacy_defs() -> Dictionary:
 	var list: Array[Def] = [
 		_def(ID_OVERHEAD, "Overhead Slash", Kind.ATTACK, &"overhead", [26], 0.19, 0.44, {
 			"lunge_distance": 1.0, "lunge_time": 0.19,

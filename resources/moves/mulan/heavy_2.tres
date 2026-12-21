@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_i2m4k"]
+
+[resource]
+script = ExtResource("1_i2m4k")
+id = &"heavy_2"
+display_name = "Heavy Cleave II"
+form = 1
+anim = &"heavy_slash_b"
+damage = 32
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.17)
+hit_range = 2.5
+hit_arc = 80.0
+duration = 0.44
+windup = 0.17
+roll_from = 0.25
+chain_from = 0.25
+chain_to = &"heavy_3"
+lunge_distance = 0.7
+lunge_time = 0.14
+shake = 0.17
+hit_stop = 0.022

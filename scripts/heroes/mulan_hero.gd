@@ -60,22 +60,6 @@ var _sword_angle := 0.0
 var _sword_node: Node3D
 
 
-func hero_id() -> StringName:
-	return &"mulan"
-
-
-func display_name() -> String:
-	return "HUA MULAN"
-
-
-func accent_color() -> Color:
-	return GOLD
-
-
-func create_rig() -> Node3D:
-	return MulanRig.new()
-
-
 func t_closeup_pose() -> StringName:
 	return &"heavy_q_charge"
 

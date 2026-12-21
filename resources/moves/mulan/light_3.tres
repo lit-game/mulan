@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_82vvs"]
+
+[resource]
+script = ExtResource("1_82vvs")
+id = &"light_3"
+display_name = "Twin Fang III"
+anim = &"light_slash_c"
+damage = 20
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.12)
+hit_range = 2.4
+hit_arc = 80.0
+duration = 0.36
+windup = 0.12
+roll_from = 0.19
+chain_from = 0.21
+chain_to = &"light_4"
+lunge_distance = 0.5
+lunge_time = 0.1
+shake = 0.11
+hit_stop = 0.014
+resolve_gain = 25

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_ji16e"]
+
+[resource]
+script = ExtResource("1_ji16e")
+id = &"light_q1"
+display_name = "Rending Air"
+anim = &"light_q_dash"
+damage_type = 1
+damage = 20
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.12, 0.22, 0.32)
+hit_range = 2.0
+hit_arc = 360.0
+duration = 0.5
+windup = 0.12
+roll_from = 0.18
+lunge_distance = 2.0
+lunge_time = 0.3
+shake = 0.15
+hit_stop = 0.018
+resolve_gain = 125

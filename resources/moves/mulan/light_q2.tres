@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_2yip8"]
+
+[resource]
+script = ExtResource("1_2yip8")
+id = &"light_q2"
+display_name = "Skywheel Slash"
+anim = &"light_q_windmill"
+damage_type = 1
+damage = 24
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.10714286, 0.17857143, 0.25, 0.33333334)
+hit_range = 2.6
+hit_arc = 360.0
+duration = 0.5
+windup = 0.10714285714285714
+roll_from = 0.14285714285714285
+lunge_distance = 1.8
+lunge_time = 0.20833333333333334
+shake = 0.18
+hit_stop = 0.02
+resolve_gain = 125

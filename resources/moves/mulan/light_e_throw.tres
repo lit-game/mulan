@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_3cna8"]
+
+[resource]
+script = ExtResource("1_3cna8")
+id = &"light_e_throw"
+display_name = "Dance of Flowers"
+anim = &"light_throw"
+damage_type = 1
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array()
+hit_arc = 360.0
+duration = 0.32
+windup = 0.1
+roll_from = 0.12
+spawn_at = 0.1

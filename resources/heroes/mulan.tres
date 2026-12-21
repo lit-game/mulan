@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="HeroDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/heroes/mulan_hero.gd" id="1_t7tkl"]
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="2_amwxg"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/light_1.tres" id="3_xalhd"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/light_2.tres" id="4_4xxou"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/light_3.tres" id="5_81l4j"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/light_4.tres" id="6_llo2c"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/light_5.tres" id="7_hwkkf"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/light_charged.tres" id="8_7xt40"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/light_counter.tres" id="9_ucsh6"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/light_q1.tres" id="10_sq867"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/light_q2.tres" id="11_obfne"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/light_e_throw.tres" id="12_j1e7m"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/light_e_recast.tres" id="13_tsgpj"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/light_r_switch.tres" id="14_74iou"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/air_r.tres" id="15_66nsi"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/heavy_1.tres" id="16_clm6n"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/heavy_2.tres" id="17_qhakm"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/heavy_3.tres" id="18_fvqts"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/heavy_4.tres" id="19_78xak"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/heavy_charged.tres" id="20_o0r4u"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/heavy_charged_follow.tres" id="21_msmu5"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/heavy_counter.tres" id="22_q36x0"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/heavy_q_rush.tres" id="23_2xl7x"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/heavy_q_slash.tres" id="24_mihpl"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/heavy_q_pursuit.tres" id="25_dnwoq"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/heavy_e_rapid.tres" id="26_656rm"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/heavy_r_switch.tres" id="27_goieo"]
+[ext_resource type="Resource" path="res://resources/moves/mulan/guardian_blade.tres" id="28_0d0bx"]
+[ext_resource type="Script" path="res://scripts/characters/mulan_rig.gd" id="29_x103d"]
+[ext_resource type="Script" path="res://scripts/resources/hero_def.gd" id="30_bfwli"]
+
+[resource]
+script = ExtResource("30_bfwli")
+id = &"mulan"
+display_name = "HUA MULAN"
+accent_color = Color(0.88, 0.62, 0.14, 1)
+kit_script = ExtResource("1_t7tkl")
+rig_script = ExtResource("29_x103d")
+summary = "Dual light blades and a heavy great sword."
+moves = Array[ExtResource("2_amwxg")]([ExtResource("3_xalhd"), ExtResource("4_4xxou"), ExtResource("5_81l4j"), ExtResource("6_llo2c"), ExtResource("7_hwkkf"), ExtResource("8_7xt40"), ExtResource("9_ucsh6"), ExtResource("10_sq867"), ExtResource("11_obfne"), ExtResource("12_j1e7m"), ExtResource("13_tsgpj"), ExtResource("14_74iou"), ExtResource("15_66nsi"), ExtResource("16_clm6n"), ExtResource("17_qhakm"), ExtResource("18_fvqts"), ExtResource("19_78xak"), ExtResource("20_o0r4u"), ExtResource("21_msmu5"), ExtResource("22_q36x0"), ExtResource("23_2xl7x"), ExtResource("24_mihpl"), ExtResource("25_dnwoq"), ExtResource("26_656rm"), ExtResource("27_goieo"), ExtResource("28_0d0bx")])

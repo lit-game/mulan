@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="ArenaDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/arena_pillar_def.gd" id="1_d7snh"]
+[ext_resource type="Script" path="res://scripts/resources/arena_def.gd" id="2_685wh"]
+
+[sub_resource type="Resource" id="Resource_ese1i"]
+script = ExtResource("1_d7snh")
+position = Vector3(-8.6, 0, -8)
+size = Vector3(0.95, 4.4, 0.95)
+rotation_z = -2.0
+
+[sub_resource type="Resource" id="Resource_pjdtq"]
+script = ExtResource("1_d7snh")
+position = Vector3(8.4, 0, -9.5)
+size = Vector3(0.8, 5.6, 0.8)
+rotation_z = 2.4
+
+[sub_resource type="Resource" id="Resource_8roh7"]
+script = ExtResource("1_d7snh")
+position = Vector3(-13.5, 0, -15)
+size = Vector3(1.2, 6.8, 1.2)
+rotation_z = -1.2
+
+[sub_resource type="Resource" id="Resource_eu011"]
+script = ExtResource("1_d7snh")
+position = Vector3(12.8, 0, -16.5)
+size = Vector3(1.05, 5.2, 1.05)
+rotation_z = 1.6
+
+[sub_resource type="Resource" id="Resource_bswv2"]
+script = ExtResource("1_d7snh")
+position = Vector3(-6.6, 0, -20)
+size = Vector3(0.9, 7.4, 0.9)
+rotation_z = -0.8
+
+[sub_resource type="Resource" id="Resource_oof27"]
+script = ExtResource("1_d7snh")
+position = Vector3(16.5, 0, -4)
+size = Vector3(1.1, 3.8, 1.1)
+rotation_z = 2.0
+
+[sub_resource type="Resource" id="Resource_iue71"]
+script = ExtResource("1_d7snh")
+position = Vector3(-16, 0, -2)
+size = Vector3(0.85, 3.4, 0.85)
+rotation_z = -2.6
+
+[resource]
+script = ExtResource("2_685wh")
+id = &"ink_arena"
+ring_radii = PackedFloat32Array(1.55, 5.8, 10.2)
+pillars = Array[ExtResource("1_d7snh")]([SubResource("Resource_ese1i"), SubResource("Resource_pjdtq"), SubResource("Resource_8roh7"), SubResource("Resource_eu011"), SubResource("Resource_bswv2"), SubResource("Resource_oof27"), SubResource("Resource_iue71")])

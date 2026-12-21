@@ -42,17 +42,18 @@ const RIG_JOINTS: Array[StringName] = [
 static var MULAN_POSES: Dictionary = _build_mulan_poses()
 
 ## Each motion lists [normalized_progress, pose_name] keys; set_motion() blends them.
-static var MOTION_CLIPS: Dictionary = {
-	MOTION_LEAP_SLASH: [
-		[0.0, &"leap_slash_raise"],
-		[0.30, &"leap_slash_raise"],
-		[MOTION_IMPACT_U, &"leap_slash_smash"],
-		[0.56, &"leap_slash_kneel"],
-		[0.68, &"leap_slash_kneel"],
-		[0.86, &"leap_slash_rise"],
-		[1.0, &"leap_slash_back"],
-	],
-}
+const MOTION_DIR := "res://resources/motions/mulan"
+static var MOTION_CLIPS: Dictionary = _load_motion_clips()
+
+
+static func _load_motion_clips() -> Dictionary:
+	var clips: Dictionary = {}
+	var path := "%s/leap_slash.tres" % MOTION_DIR
+	if ResourceLoader.exists(path):
+		var asset: Variant = load(path)
+		if asset is MotionDef:
+			clips[(asset as MotionDef).id] = asset
+	return clips
 
 var _form: StringName = &"light"
 var _blade_l_mat: StandardMaterial3D
@@ -107,32 +108,33 @@ func set_pose(pose_name: StringName) -> void:
 ## Plays a reusable multi-phase motion over [elapsed, duration]; when impact_time
 ## is non-negative, the slam lands exactly at that time and recovery fills the rest.
 func set_motion(motion: StringName, elapsed: float, duration: float, impact_time: float = -1.0) -> void:
-	if not MOTION_CLIPS.has(motion):
+	var motion_def := _motion_def(motion)
+	if motion_def == null:
 		return
-	var keys: Array = _motion_keys(motion)
+	var keys: Array[MotionKey] = motion_def.keys
 	if keys.is_empty():
 		return
 	var p := 0.0
 	if impact_time >= 0.0 and impact_time < duration:
 		if elapsed <= impact_time:
-			p = MOTION_IMPACT_U * elapsed / maxf(impact_time, 0.001)
+			p = motion_def.impact_u * elapsed / maxf(impact_time, 0.001)
 		else:
 			var span := maxf(duration - impact_time, 0.001)
-			p = MOTION_IMPACT_U + (1.0 - MOTION_IMPACT_U) * (elapsed - impact_time) / span
+			p = motion_def.impact_u + (1.0 - motion_def.impact_u) * (elapsed - impact_time) / span
 	else:
 		p = elapsed / maxf(duration, 0.001)
 	p = clampf(p, 0.0, 1.0)
-	var from_key: Array = keys[0]
-	var to_key: Array = keys[keys.size() - 1]
+	var from_key: MotionKey = keys[0]
+	var to_key: MotionKey = keys[keys.size() - 1]
 	for i in keys.size() - 1:
-		if p >= float(keys[i][0]) and p <= float(keys[i + 1][0]):
+		if p >= float(keys[i].time) and p <= float(keys[i + 1].time):
 			from_key = keys[i]
 			to_key = keys[i + 1]
 			break
-	var span := maxf(float(to_key[0]) - float(from_key[0]), 0.0001)
-	var w := smoothstep(0.0, 1.0, (p - float(from_key[0])) / span)
-	var from_pose: Dictionary = MULAN_POSES[from_key[1]]
-	var to_pose: Dictionary = MULAN_POSES[to_key[1]]
+	var span := maxf(float(to_key.time) - float(from_key.time), 0.0001)
+	var w := smoothstep(0.0, 1.0, (p - float(from_key.time)) / span)
+	var from_pose: Dictionary = MULAN_POSES[from_key.pose]
+	var to_pose: Dictionary = MULAN_POSES[to_key.pose]
 	_active_pose = motion
 	for joint in RIG_JOINTS:
 		var a := _deg_vec(from_pose.get(joint, Vector3.ZERO))
@@ -142,9 +144,9 @@ func set_motion(motion: StringName, elapsed: float, duration: float, impact_time
 	_update_weapon_visibility()
 
 
-func _motion_keys(motion: StringName) -> Array:
+static func _motion_def(motion: StringName) -> MotionDef:
 	var entry: Variant = MOTION_CLIPS.get(motion)
-	return entry as Array if entry is Array else []
+	return entry as MotionDef
 
 
 ## &"light" shows the dual blades, &"heavy" the side-dragged great sword.

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_ongn0"]
+
+[resource]
+script = ExtResource("1_ongn0")
+id = &"light_counter"
+display_name = "Swift Twin Slash"
+anim = &"light_counter"
+damage_type = 1
+damage = 36
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.1, 0.3)
+hit_range = 2.6
+hit_arc = 90.0
+duration = 0.5
+windup = 0.1
+roll_from = 0.38
+lunge_distance = 1.2
+lunge_time = 0.2
+shake = 0.2
+hit_stop = 0.025
+resolve_gain = 125
+iframe_from = 0.0
+iframe_to = 0.5
+defense_from = 0.0
+defense_to = 0.5
+defense_kind = 3

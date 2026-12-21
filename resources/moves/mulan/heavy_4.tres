@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_lmde7"]
+
+[resource]
+script = ExtResource("1_lmde7")
+id = &"heavy_4"
+display_name = "Heavy Cleave IV"
+form = 1
+anim = &"leap_slash"
+damage = 30
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.2, 0.4)
+hit_range = 2.8
+hit_arc = 360.0
+duration = 0.64
+windup = 0.2
+roll_from = 0.46
+lunge_distance = 1.0
+lunge_time = 0.2
+shake = 0.28
+hit_stop = 0.03

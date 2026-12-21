@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_w6ya6"]
+
+[resource]
+script = ExtResource("1_w6ya6")
+id = &"heavy_q_slash"
+display_name = "Cangpo Slash"
+form = 1
+anim = &"leap_slash"
+damage_type = 1
+damage = 55
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.16)
+hit_range = 3.0
+hit_arc = 100.0
+duration = 0.78
+windup = 0.16
+roll_from = 0.24
+lunge_distance = 0.6
+lunge_time = 0.15
+shake = 0.3
+hit_stop = 0.04
+defense_from = 0.0
+defense_to = 0.34
+defense_kind = 2
+reduction = 0.5
+reduction_from = 0.0
+reduction_to = 0.78

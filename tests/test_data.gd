@@ -5,6 +5,7 @@ extends "res://tests/test_suite.gd"
 func run() -> void:
 	_test_input_map()
 	_test_skills()
+	_test_content_resources()
 
 func _action_has_key(action: StringName, key: int, left := false) -> bool:
 	for e in InputMap.action_get_events(action):
@@ -92,3 +93,25 @@ func _test_skills() -> void:
 		_check(attack.roll_from - attack.windup <= 0.16, "%s can dodge-cancel shortly after the hit" % attack.id)
 	for chaining in [overhead, charged, strong]:
 		_check(chaining.chain_from - chaining.windup <= 0.14, "%s can chain shortly after the hit" % chaining.id)
+
+func _test_content_resources() -> void:
+	var mulan := HeroRegistry.definition(&"mulan")
+	var swordsman := HeroRegistry.definition(&"swordsman")
+	_check(mulan != null and mulan.kit_script != null and mulan.rig_script != null, "Mulan is an editable hero resource")
+	_check(swordsman != null and swordsman.kit_script != null and swordsman.rig_script != null, "Swordsman is an editable hero resource")
+	_check(mulan.moves.size() == MulanMoves.MOVE_IDS.size(), "Mulan hero resource references every move")
+	_check(swordsman.moves.size() == Skills.MOVE_IDS.size(), "Swordsman hero resource references every move")
+	_check(load("res://resources/moves/mulan/guardian_blade.tres") is MoveDef, "Mulan moves are editable resources")
+	_check(load("res://resources/moves/swordsman/roll.tres") is MoveDef, "Swordsman moves are editable resources")
+	_check(MulanRig.MOTION_CLIPS.has(MulanRig.MOTION_LEAP_SLASH), "Mulan motions are editable resources")
+	_check(load("res://resources/monsters/training_monster.tres") is MonsterDef, "training monster is an editable resource")
+	_check(load("res://resources/monsters/roaming_monster.tres") is RoamingMonsterDef, "roaming monster is an editable resource")
+	_check((load("res://resources/worlds/ink_arena.tres") as ArenaDef).pillars.size() == 7, "arena is an editable resource")
+	_check(load("res://resources/worlds/paper_dawn.tres") is WorldDef, "world lighting is an editable resource")
+	_check(load("res://resources/ui/ink_theme.tres") is UiThemeDef, "UI theme is an editable resource")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	_check((main as Node).get(&"world") != null, "main scene exposes its world resource")
+	_check((main.get_node("Arena") as Arena).definition != null, "main scene exposes its arena resource")
+	_check((main.get_node("RoamingMonster") as RoamingMonster).definition != null, "main scene exposes its roaming monster resource")
+	_check((main.get_node("Hud/Root") as Hud).ui_theme != null, "main scene exposes its UI theme resource")
+	main.free()

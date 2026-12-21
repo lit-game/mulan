@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_qbgy0"]
+
+[resource]
+script = ExtResource("1_qbgy0")
+id = &"heavy_q_pursuit"
+display_name = "Cangpo Assault"
+form = 1
+anim = &"leap_slash"
+damage_type = 2
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.28)
+hit_arc = 360.0
+duration = 0.9
+windup = 0.28
+roll_from = 0.62

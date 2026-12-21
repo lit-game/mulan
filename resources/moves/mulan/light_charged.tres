@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_dd1h3"]
+
+[resource]
+script = ExtResource("1_dd1h3")
+id = &"light_charged"
+display_name = "Whirlwind Petals"
+anim = &"light_spin"
+damage = 16
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.14, 0.26, 0.38, 0.52)
+hit_range = 2.5
+hit_arc = 360.0
+duration = 0.72
+windup = 0.14
+roll_from = 0.2
+lunge_distance = 1.0
+lunge_time = 0.3
+shake = 0.14
+hit_stop = 0.012
+resolve_gain = 25

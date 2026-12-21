@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_chxto"]
+
+[resource]
+script = ExtResource("1_chxto")
+id = &"overhead_slash"
+display_name = "Overhead Slash"
+anim = &"overhead"
+damage_levels = PackedInt32Array(26)
+hit_times = PackedFloat32Array()
+hit_range = 2.5
+hit_arc = 65.0
+duration = 0.44
+windup = 0.19
+roll_from = 0.32
+chain_from = 0.3
+chain_to = &"strong_charged_slash"
+lunge_distance = 1.0
+lunge_time = 0.19
+shake = 0.12
+hit_stop = 0.025
+iframe_from = 0.0
+iframe_to = 0.0

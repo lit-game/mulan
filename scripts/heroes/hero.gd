@@ -14,24 +14,27 @@ enum Defense { NONE, PERFECT_DODGE, DEFLECT, COUNTER }
 enum Slot { Q = 0, E = 1, R = 2, T = 3 }
 
 var player: Player
+var definition: HeroDef
 var _rig: Node3D
 var _t_release_active := false
 var _t_release_charging := false
 
 
 func hero_id() -> StringName:
-	return &""
+	return definition.id if definition != null else &""
 
 
 func display_name() -> String:
-	return "HERO"
+	return definition.display_name if definition != null else "HERO"
 
 
 func accent_color() -> Color:
-	return Color(0.80, 0.60, 0.18)
+	return definition.accent_color if definition != null else Color(0.80, 0.60, 0.18)
 
 
 func create_rig() -> Node3D:
+	if definition != null and definition.rig_script != null:
+		return definition.rig_script.new() as Node3D
 	return StickmanRig.new()
 
 

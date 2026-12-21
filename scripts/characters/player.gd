@@ -135,6 +135,7 @@ func _ensure_hero(id: StringName) -> Hero:
 		_heroes[id] = HeroRegistry.create(id)
 	var hero := _heroes[id] as Hero
 	if hero != null:
+		hero.definition = HeroRegistry.definition(id)
 		hero.player = self
 	return hero
 

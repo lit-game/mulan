@@ -196,6 +196,48 @@ class Def:
 	var reduction_from: float = -1.0
 	var reduction_to: float = -1.0
 
+	static func from_asset(asset: MoveDef) -> Def:
+		var d := Def.new()
+		d.id = asset.id
+		d.display_name = asset.display_name
+		d.form = asset.form
+		d.anim = asset.anim
+		d.damage_type = asset.damage_type
+		d.damage = asset.damage
+		var times: Array = []
+		for t in asset.hit_times:
+			times.append(float(t))
+		d.hit_times = times
+		d.hit_range = asset.hit_range
+		d.hit_arc = asset.hit_arc
+		d.duration = asset.duration
+		d.windup = asset.windup
+		d.roll_from = asset.roll_from
+		d.chain_from = asset.chain_from
+		d.chain_to = asset.chain_to
+		d.lunge_distance = asset.lunge_distance
+		d.lunge_time = asset.lunge_time
+		d.vertical_impulse = asset.vertical_impulse
+		d.knockback = asset.knockback
+		d.hover_from = asset.hover_from
+		d.hover_to = asset.hover_to
+		d.hover_min_vy = asset.hover_min_vy
+		d.shake = asset.shake
+		d.hit_stop = asset.hit_stop
+		d.resolve_gain = asset.resolve_gain
+		d.petals_per_hit = asset.petals_per_hit
+		d.spawn_at = asset.spawn_at
+		d.iframe_from = asset.iframe_from
+		d.iframe_to = asset.iframe_to
+		d.defense_from = asset.defense_from
+		d.defense_to = asset.defense_to
+		d.defense_kind = asset.defense_kind
+		d.super_armor = asset.super_armor
+		d.reduction = asset.reduction
+		d.reduction_from = asset.reduction_from
+		d.reduction_to = asset.reduction_to
+		return d
+
 	func copy() -> Def:
 		var d := Def.new()
 		for prop in get_property_list():
@@ -229,7 +271,33 @@ class Def:
 		return 0.0
 
 
-static var _defs: Dictionary = _build_defs()
+const MOVE_DIR := "res://resources/moves/mulan"
+const MOVE_IDS: Array[StringName] = [
+	ID_L1, ID_L2, ID_L3, ID_L4, ID_L5, ID_LCHARGED, ID_LCOUNTER, ID_LQ1, ID_LQ2,
+	ID_LETHROW, ID_LERECAST, ID_LR_SWITCH, ID_AIR_R,
+	ID_H1, ID_H2, ID_H3, ID_H4, ID_HCHARGED, ID_HCHARGED_FOLLOW, ID_HCOUNTER,
+	ID_HQ_RUSH, ID_HQ_SLASH, ID_HQ_PURSUIT, ID_HE_RAPID, ID_HR_SWITCH, ID_T_GUARDIAN,
+]
+
+static var _defs: Dictionary = _load_defs()
+
+
+static func _load_defs() -> Dictionary:
+	for id in MOVE_IDS:
+		var path := "%s/%s.tres" % [MOVE_DIR, String(id)]
+		if not ResourceLoader.exists(path):
+			return _legacy_defs()
+		var asset: Variant = load(path)
+		if not (asset is MoveDef):
+			return _legacy_defs()
+	var defs: Dictionary = {}
+	for id in MOVE_IDS:
+		defs[id] = Def.from_asset(load("%s/%s.tres" % [MOVE_DIR, String(id)]) as MoveDef)
+	return defs
+
+
+static func _asset_path(id: StringName) -> String:
+	return "%s/%s.tres" % [MOVE_DIR, String(id)]
 
 
 static func get_def(id: StringName) -> Def:
@@ -262,7 +330,7 @@ static func damage_type_name(damage_type: int) -> String:
 	return "NORMAL"
 
 
-static func _build_defs() -> Dictionary:
+static func _legacy_defs() -> Dictionary:
 	var lq2_hit_times: Array = []
 	for fraction in LIGHT_Q2_HIT_FRACTIONS:
 		lq2_hit_times.append(fraction * LIGHT_Q2_RELEASE_TIME)

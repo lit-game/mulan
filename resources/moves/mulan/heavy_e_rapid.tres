@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_8hgud"]
+
+[resource]
+script = ExtResource("1_8hgud")
+id = &"heavy_e_rapid"
+display_name = "Rapid Bloom"
+form = 1
+anim = &"heavy_rapid"
+damage_type = 1
+damage = 28
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.17)
+hit_range = 3.0
+hit_arc = 360.0
+duration = 0.9800000000000001
+windup = 0.17
+roll_from = 0.93
+shake = 0.22
+hit_stop = 0.025
+petals_per_hit = 0.5
+super_armor = true
+reduction = 0.5
+reduction_from = 0.0
+reduction_to = 0.9800000000000001

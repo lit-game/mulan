@@ -16,19 +16,18 @@ const LUNGE_RANGE := 2.8
 const LUNGE_DASH := 2.1
 const LUNGE_HIT_RANGE := 1.55
 const SLAM_RADIUS := 2.35
+const ROAMING_DEFINITION_PATH := "res://resources/monsters/roaming_monster.tres"
 
 var _roam_attack := RoamAttack.LUNGE
 var _roam_next := RoamAttack.LUNGE
 var _roam_windup := LUNGE_WINDUP
 
 
-func display_name() -> String:
-	return "INK STALKER"
-
-
 func _ready() -> void:
+	if definition == null:
+		definition = load(ROAMING_DEFINITION_PATH) as RoamingMonsterDef
 	super._ready()
-	_attack_clock = ATTACK_FIRST_DELAY / attack_frequency
+	_attack_clock = _def().attack_first_delay / attack_frequency
 
 
 func _physics_process(delta: float) -> void:
@@ -47,23 +46,24 @@ func _physics_process(delta: float) -> void:
 	match _attack_phase:
 		AttackPhase.IDLE:
 			_attack_clock -= delta
-			if dist > ROAM_PREFERRED_RANGE:
-				global_position += dir * minf(ROAM_SPEED * delta, dist - ROAM_PREFERRED_RANGE)
+			var preferred_range := _roam_def().roam_preferred_range
+			if dist > preferred_range:
+				global_position += dir * minf(_roam_def().roam_speed * delta, dist - preferred_range)
 			elif dist < 0.9:
-				global_position -= dir * minf(ROAM_SPEED * 0.6 * delta, 0.9 - dist)
-			if _attack_clock <= 0.0 and dist <= LUNGE_RANGE + 0.5:
+				global_position -= dir * minf(_roam_def().roam_speed * 0.6 * delta, 0.9 - dist)
+			if _attack_clock <= 0.0 and dist <= _roam_def().lunge_range + 0.5:
 				_begin_roam_attack(dir, dist)
 		AttackPhase.TELEGRAPH:
 			_attack_clock -= delta
 			if _roam_attack == RoamAttack.LUNGE and dist > 1.0:
-				global_position += dir * minf(ROAM_SPEED * 0.35 * delta, dist - 1.0)
+				global_position += dir * minf(_roam_def().roam_speed * 0.35 * delta, dist - 1.0)
 			if _attack_clock <= 0.0:
 				_execute_roam_attack(target, dir, dist)
 		AttackPhase.RECOVER:
 			_attack_clock -= delta
 			if _attack_clock <= 0.0:
 				_attack_phase = AttackPhase.IDLE
-				_attack_clock = ATTACK_COOLDOWN / attack_frequency
+				_attack_clock = _def().attack_cooldown / attack_frequency
 
 
 func apply_knockback(direction: Vector3, distance: float) -> void:
@@ -86,15 +86,21 @@ func _process(delta: float) -> void:
 	_apply_roam_anticipation()
 
 
+func _roam_def() -> RoamingMonsterDef:
+	if definition is RoamingMonsterDef:
+		return definition as RoamingMonsterDef
+	return load(ROAMING_DEFINITION_PATH) as RoamingMonsterDef
+
+
 func _face_direction(dir: Vector3, delta: float) -> void:
 	var target_yaw := atan2(dir.x, dir.z)
-	rotation.y = lerp_angle(rotation.y, target_yaw, clampf(ROAM_TURN_SPEED * delta, 0.0, 1.0))
+	rotation.y = lerp_angle(rotation.y, target_yaw, clampf(_roam_def().roam_turn_speed * delta, 0.0, 1.0))
 
 
 func _begin_roam_attack(_dir: Vector3, dist: float) -> void:
 	_roam_attack = _roam_next
 	_roam_next = RoamAttack.SLAM if _roam_next == RoamAttack.LUNGE else RoamAttack.LUNGE
-	_roam_windup = LUNGE_WINDUP if _roam_attack == RoamAttack.LUNGE else SLAM_WINDUP
+	_roam_windup = _roam_def().lunge_windup if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_windup
 	_attack_clock = _roam_windup
 	_attack_phase = AttackPhase.TELEGRAPH
 	if _roam_attack == RoamAttack.SLAM:
@@ -107,19 +113,19 @@ func _begin_roam_attack(_dir: Vector3, dist: float) -> void:
 func _execute_roam_attack(target: Player, dir: Vector3, dist: float) -> void:
 	_marker.visible = false
 	if _roam_attack == RoamAttack.LUNGE:
-		var dash := minf(LUNGE_DASH, maxf(0.0, dist - 0.75))
+		var dash := minf(_roam_def().lunge_dash, maxf(0.0, dist - 0.75))
 		global_position += dir * dash
-		CombatFx.slash_arc(get_parent(), global_position, dir, 1.65, 120.0, SEAL_COLOR, 1)
-		if dist - dash <= LUNGE_HIT_RANGE:
+		CombatFx.slash_arc(get_parent(), global_position, dir, 1.65, 120.0, _def().seal_color, 1)
+		if dist - dash <= _roam_def().lunge_hit_range:
 			target.resolve_enemy_attack(global_position)
 		_attack_phase = AttackPhase.RECOVER
-		_attack_clock = LUNGE_RECOVER
+		_attack_clock = _roam_def().lunge_recover
 	else:
-		CombatFx.enemy_burst(get_parent(), global_position, SLAM_RADIUS, SEAL_COLOR)
-		if _flat_distance(target.global_position, global_position) <= SLAM_RADIUS:
+		CombatFx.enemy_burst(get_parent(), global_position, _roam_def().slam_radius, _def().seal_color)
+		if _flat_distance(target.global_position, global_position) <= _roam_def().slam_radius:
 			target.resolve_enemy_attack(global_position)
 		_attack_phase = AttackPhase.RECOVER
-		_attack_clock = SLAM_RECOVER
+		_attack_clock = _roam_def().slam_recover
 
 
 func _apply_roam_anticipation() -> void:
@@ -141,7 +147,7 @@ func _apply_roam_anticipation() -> void:
 
 func _cancel_attack() -> void:
 	_attack_phase = AttackPhase.IDLE
-	_attack_clock = ATTACK_COOLDOWN / attack_frequency
+	_attack_clock = _def().attack_cooldown / attack_frequency
 	_attack_glow = 0.0
 	if _marker != null:
 		_marker.visible = false

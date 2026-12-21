@@ -16,6 +16,13 @@ const DEFAULT_TIME_OF_DAY := 12.0
 const TIME_OF_DAY_MIN := 0.0
 const TIME_OF_DAY_MAX := 24.0
 const TIME_OF_DAY_STEP := 0.25
+var ink := INK
+var paper := PAPER
+var dim := DIM
+var accent := ACCENT
+const DEFAULT_THEME_PATH := "res://resources/ui/ink_theme.tres"
+
+@export var ui_theme: UiThemeDef
 
 signal time_of_day_changed(hours: float)
 
@@ -43,7 +50,19 @@ var _hero_option: OptionButton
 var _controls_check: CheckButton
 
 
+func _theme() -> UiThemeDef:
+	return ui_theme if ui_theme != null else load(DEFAULT_THEME_PATH) as UiThemeDef
+
+func _apply_theme() -> void:
+	var t := _theme()
+	ink = t.ink
+	paper = t.paper
+	dim = t.dim
+	accent = t.accent
+
+
 func _ready() -> void:
+	_apply_theme()
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_time_of_day = _load_saved_time_of_day()
@@ -198,13 +217,13 @@ func _build() -> void:
 	_root.visible = false
 	add_child(_root)
 
-	var dim := ColorRect.new()
-	dim.name = "Backdrop"
-	dim.color = DIM
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.gui_input.connect(_on_backdrop_input)
-	_root.add_child(dim)
+	var backdrop := ColorRect.new()
+	backdrop.name = "Backdrop"
+	backdrop.color = dim
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.gui_input.connect(_on_backdrop_input)
+	_root.add_child(backdrop)
 
 	var center := CenterContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -245,15 +264,15 @@ func _build() -> void:
 	var settings_box := _settings_panel.get_child(0) as VBoxContainer
 	_attack_check = CheckButton.new()
 	_attack_check.text = "Training Monster Attacks"
-	_attack_check.add_theme_color_override("font_color", INK)
-	_attack_check.add_theme_color_override("font_hover_color", INK)
-	_attack_check.add_theme_color_override("font_pressed_color", INK)
+	_attack_check.add_theme_color_override("font_color", ink)
+	_attack_check.add_theme_color_override("font_hover_color", ink)
+	_attack_check.add_theme_color_override("font_pressed_color", ink)
 	_attack_check.toggled.connect(_on_attack_toggled)
 	settings_box.add_child(_attack_check)
 
 	var frequency_label := Label.new()
 	frequency_label.text = "Monster Attack Frequency"
-	frequency_label.add_theme_color_override("font_color", INK)
+	frequency_label.add_theme_color_override("font_color", ink)
 	settings_box.add_child(frequency_label)
 	var frequency_row := HBoxContainer.new()
 	frequency_row.add_theme_constant_override("separation", 12)
@@ -262,10 +281,10 @@ func _build() -> void:
 	_frequency_slider.max_value = 3.0
 	_frequency_slider.step = 0.25
 	_frequency_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_frequency_slider.add_theme_color_override("font_color", INK)
+	_frequency_slider.add_theme_color_override("font_color", ink)
 	_frequency_slider.value_changed.connect(_on_frequency_changed)
 	_frequency_value = Label.new()
-	_frequency_value.add_theme_color_override("font_color", INK)
+	_frequency_value.add_theme_color_override("font_color", ink)
 	_frequency_value.custom_minimum_size = Vector2(52.0, 0.0)
 	frequency_row.add_child(_frequency_slider)
 	frequency_row.add_child(_frequency_value)
@@ -273,7 +292,7 @@ func _build() -> void:
 
 	var time_label := Label.new()
 	time_label.text = "Game Time"
-	time_label.add_theme_color_override("font_color", INK)
+	time_label.add_theme_color_override("font_color", ink)
 	settings_box.add_child(time_label)
 	var time_row := HBoxContainer.new()
 	time_row.add_theme_constant_override("separation", 12)
@@ -282,10 +301,10 @@ func _build() -> void:
 	_time_slider.max_value = TIME_OF_DAY_MAX
 	_time_slider.step = TIME_OF_DAY_STEP
 	_time_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_time_slider.add_theme_color_override("font_color", INK)
+	_time_slider.add_theme_color_override("font_color", ink)
 	_time_slider.value_changed.connect(_on_time_of_day_changed)
 	_time_value = Label.new()
-	_time_value.add_theme_color_override("font_color", INK)
+	_time_value.add_theme_color_override("font_color", ink)
 	_time_value.custom_minimum_size = Vector2(52.0, 0.0)
 	time_row.add_child(_time_slider)
 	time_row.add_child(_time_value)
@@ -293,40 +312,40 @@ func _build() -> void:
 
 	_auto_respawn_check = CheckButton.new()
 	_auto_respawn_check.text = "Monster Auto Respawn"
-	_auto_respawn_check.add_theme_color_override("font_color", INK)
-	_auto_respawn_check.add_theme_color_override("font_hover_color", INK)
-	_auto_respawn_check.add_theme_color_override("font_pressed_color", INK)
+	_auto_respawn_check.add_theme_color_override("font_color", ink)
+	_auto_respawn_check.add_theme_color_override("font_hover_color", ink)
+	_auto_respawn_check.add_theme_color_override("font_pressed_color", ink)
 	_auto_respawn_check.toggled.connect(_on_auto_respawn_toggled)
 	settings_box.add_child(_auto_respawn_check)
 
 	_undead_check = CheckButton.new()
 	_undead_check.text = "Player Undead"
-	_undead_check.add_theme_color_override("font_color", INK)
-	_undead_check.add_theme_color_override("font_hover_color", INK)
-	_undead_check.add_theme_color_override("font_pressed_color", INK)
+	_undead_check.add_theme_color_override("font_color", ink)
+	_undead_check.add_theme_color_override("font_hover_color", ink)
+	_undead_check.add_theme_color_override("font_pressed_color", ink)
 	_undead_check.toggled.connect(_on_undead_toggled)
 	settings_box.add_child(_undead_check)
 
 	_controls_check = CheckButton.new()
 	_controls_check.text = "Show Control Buttons"
-	_controls_check.add_theme_color_override("font_color", INK)
-	_controls_check.add_theme_color_override("font_hover_color", INK)
-	_controls_check.add_theme_color_override("font_pressed_color", INK)
+	_controls_check.add_theme_color_override("font_color", ink)
+	_controls_check.add_theme_color_override("font_hover_color", ink)
+	_controls_check.add_theme_color_override("font_pressed_color", ink)
 	_controls_check.toggled.connect(_on_controls_toggled)
 	settings_box.add_child(_controls_check)
 
 	var hero_label := Label.new()
 	hero_label.text = "Change Hero"
-	hero_label.add_theme_color_override("font_color", INK)
+	hero_label.add_theme_color_override("font_color", ink)
 	settings_box.add_child(hero_label)
 	_hero_option = OptionButton.new()
-	_hero_option.add_theme_color_override("font_color", INK)
-	_hero_option.add_theme_color_override("font_hover_color", INK)
-	_hero_option.add_theme_color_override("font_pressed_color", INK)
+	_hero_option.add_theme_color_override("font_color", ink)
+	_hero_option.add_theme_color_override("font_hover_color", ink)
+	_hero_option.add_theme_color_override("font_pressed_color", ink)
 	_hero_option.item_selected.connect(_on_hero_selected)
 	for id in HeroRegistry.ids():
-		var hero := HeroRegistry.create(id)
-		_hero_option.add_item(hero.display_name() if hero != null else String(id), HeroRegistry.index_of(id))
+		var hero := HeroRegistry.definition(id)
+		_hero_option.add_item(hero.display_name if hero != null else String(id), HeroRegistry.index_of(id))
 	settings_box.add_child(_hero_option)
 	var back_button := _make_button("Back")
 	settings_box.add_child(back_button)
@@ -337,8 +356,8 @@ func _build() -> void:
 func _make_panel(title_text: String) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = PAPER
-	style.border_color = INK
+	style.bg_color = paper
+	style.border_color = ink
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(6)
 	style.set_content_margin_all(24)
@@ -350,7 +369,7 @@ func _make_panel(title_text: String) -> PanelContainer:
 	var title := Label.new()
 	title.text = title_text
 	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_color_override("font_color", INK)
+	title.add_theme_color_override("font_color", ink)
 	box.add_child(title)
 	return panel
 
@@ -359,10 +378,10 @@ func _make_button(text: String) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.add_theme_font_size_override("font_size", 18)
-	button.add_theme_color_override("font_color", INK)
-	button.add_theme_color_override("font_hover_color", INK)
-	button.add_theme_color_override("font_pressed_color", INK)
-	button.add_theme_color_override("font_focus_color", INK)
+	button.add_theme_color_override("font_color", ink)
+	button.add_theme_color_override("font_hover_color", ink)
+	button.add_theme_color_override("font_pressed_color", ink)
+	button.add_theme_color_override("font_focus_color", ink)
 	return button
 
 

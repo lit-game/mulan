@@ -14,6 +14,9 @@ const NIGHT_AMBIENT_COLOR := Color(0.28, 0.32, 0.45)
 const DAY_AMBIENT_ENERGY := 0.8
 const DUSK_BRIGHTNESS := 0.62
 const NIGHT_BRIGHTNESS := 0.14
+const DEFAULT_WORLD_PATH := "res://resources/worlds/paper_dawn.tres"
+
+@export var world: WorldDef
 
 @onready var _player: Player = $Player
 @onready var _monster: TrainingMonster = $TrainingMonster
@@ -30,6 +33,8 @@ var _time_of_day := PauseMenu.DEFAULT_TIME_OF_DAY
 
 
 func _ready() -> void:
+	if world == null:
+		world = load(DEFAULT_WORLD_PATH) as WorldDef
 	if _world_environment != null and _world_environment.environment != null:
 		_world_environment.environment = _world_environment.environment.duplicate()
 		_environment = _world_environment.environment
@@ -65,21 +70,25 @@ func _apply_time_of_day(hours: float) -> void:
 	var t := fposmod(_time_of_day, 24.0)
 	var sun_elevation := sin((t - 6.0) / 24.0 * TAU)
 	_sun.rotation_degrees = Vector3(
-		-SUN_MAX_ELEVATION * sun_elevation,
-		SUN_NOON_AZIMUTH + (_time_of_day - 12.0) * SUN_AZIMUTH_DEGREES_PER_HOUR,
+		-_world().sun_max_elevation * sun_elevation,
+		_world().sun_noon_azimuth + (_time_of_day - 12.0) * _world().sun_azimuth_degrees_per_hour,
 		0.0
 	)
 	var day_factor := clampf(sun_elevation, 0.0, 1.0)
-	_sun.light_energy = SUN_MAX_ENERGY * day_factor
-	_sun.light_color = SUN_HORIZON_COLOR.lerp(SUN_NOON_COLOR, smoothstep(0.0, 0.45, day_factor))
-	var brightness := lerpf(DUSK_BRIGHTNESS, 1.0, smoothstep(0.0, 0.45, sun_elevation)) if sun_elevation >= 0.0 else lerpf(DUSK_BRIGHTNESS, NIGHT_BRIGHTNESS, smoothstep(0.0, 1.0, -sun_elevation))
+	_sun.light_energy = _world().sun_max_energy * day_factor
+	_sun.light_color = _world().sun_horizon_color.lerp(_world().sun_noon_color, smoothstep(0.0, 0.45, day_factor))
+	var brightness := lerpf(_world().dusk_brightness, 1.0, smoothstep(0.0, 0.45, sun_elevation)) if sun_elevation >= 0.0 else lerpf(_world().dusk_brightness, _world().night_brightness, smoothstep(0.0, 1.0, -sun_elevation))
 	_mobile_controls.set_brightness(brightness)
 	if _environment != null:
-		_environment.background_color = NIGHT_BACKGROUND_COLOR.lerp(DAY_BACKGROUND_COLOR, brightness)
+		_environment.background_color = _world().night_background_color.lerp(_world().day_background_color, brightness)
 		_environment.background_energy_multiplier = brightness
-		_environment.ambient_light_color = NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, brightness)
-		_environment.ambient_light_energy = DAY_AMBIENT_ENERGY * brightness
+		_environment.ambient_light_color = _world().night_ambient_color.lerp(_world().day_ambient_color, brightness)
+		_environment.ambient_light_energy = _world().day_ambient_energy * brightness
 		_environment.fog_light_color = _environment.background_color
+
+
+func _world() -> WorldDef:
+	return world if world != null else load(DEFAULT_WORLD_PATH) as WorldDef
 
 
 func _on_monster_changed(monster: TrainingMonster) -> void:

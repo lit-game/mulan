@@ -10,6 +10,10 @@
 [ext_resource type="Script" uid="uid://bqpqnhu5tjefj" path="res://scripts/characters/roaming_monster.gd" id="8_roam"]
 [ext_resource type="Script" uid="uid://bd2uh12efrqt" path="res://scripts/world/monster_control_center.gd" id="9_center"]
 [ext_resource type="Script" uid="uid://cx6dxf2dpiq3g" path="res://scripts/ui/mobile_controls.gd" id="10_mobile"]
+[ext_resource type="Resource" path="res://resources/worlds/paper_dawn.tres" id="11_world"]
+[ext_resource type="Resource" path="res://resources/worlds/ink_arena.tres" id="12_arena"]
+[ext_resource type="Resource" path="res://resources/monsters/roaming_monster.tres" id="13_roam"]
+[ext_resource type="Resource" path="res://resources/ui/ink_theme.tres" id="14_theme"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -27,6 +31,7 @@ radius = 0.66
 
 [node name="Main" type="Node3D" unique_id=1109724890]
 script = ExtResource("1_main")
+world = ExtResource("11_world")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1636638186]
 environment = SubResource("Environment_main")
@@ -40,6 +45,7 @@ directional_shadow_max_distance = 45.0
 
 [node name="Arena" type="Node3D" parent="." unique_id=131076197]
 script = ExtResource("4_arena")
+definition = ExtResource("12_arena")
 
 [node name="Player" parent="." unique_id=1595533310 instance=ExtResource("2_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
@@ -51,6 +57,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 4)
 collision_layer = 2
 collision_mask = 0
 script = ExtResource("8_roam")
+definition = ExtResource("13_roam")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="RoamingMonster" unique_id=1825413666]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
@@ -71,6 +78,7 @@ target_path = NodePath("../Player")
 [node name="PauseMenu" type="CanvasLayer" parent="." unique_id=1740427946]
 layer = 20
 script = ExtResource("7_menu")
+ui_theme = ExtResource("14_theme")
 
 [node name="MobileControls" type="CanvasLayer" parent="." unique_id=1047396209]
 layer = 25
@@ -83,6 +91,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("10_mobile")
+ui_theme = ExtResource("14_theme")
 
 [node name="Hud" type="CanvasLayer" parent="." unique_id=898741857]
 layer = 10
@@ -96,3 +105,4 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("6_hud")
+ui_theme = ExtResource("14_theme")

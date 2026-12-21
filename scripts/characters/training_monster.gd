@@ -24,6 +24,9 @@ const BODY_COLOR := Color(0.17, 0.16, 0.15)
 const PAPER_COLOR := Color(0.95, 0.92, 0.85)
 const SEAL_COLOR := Color(0.78, 0.14, 0.10)
 
+const DEFAULT_DEFINITION_PATH := "res://resources/monsters/training_monster.tres"
+
+@export var definition: MonsterDef
 @export var attacks_enabled := true
 @export var auto_respawn := false
 @export var attack_frequency := 1.0
@@ -55,8 +58,11 @@ var _marker_ring_mat: StandardMaterial3D
 
 
 func _ready() -> void:
+	if definition == null:
+		definition = load(DEFAULT_DEFINITION_PATH) as MonsterDef
+	_apply_definition()
 	add_to_group(&"damageable")
-	_attack_clock = ATTACK_FIRST_DELAY / attack_frequency
+	_attack_clock = _def().attack_first_delay / attack_frequency
 	_build_visuals()
 	_build_attack_marker()
 
@@ -69,7 +75,7 @@ func _physics_process(delta: float) -> void:
 			_attack_clock -= delta
 			if _attack_clock <= 0.0:
 				var target := _find_target()
-				if target != null and _flat_distance(target.global_position, global_position) <= ATTACK_TRIGGER_RANGE:
+				if target != null and _flat_distance(target.global_position, global_position) <= _def().attack_trigger_range:
 					start_attack_at(target.global_position)
 				else:
 					_attack_clock = 0.2
@@ -83,7 +89,7 @@ func _physics_process(delta: float) -> void:
 			_attack_clock -= delta
 			if _attack_clock <= 0.0:
 				_attack_phase = AttackPhase.IDLE
-				_attack_clock = ATTACK_COOLDOWN / attack_frequency
+				_attack_clock = _def().attack_cooldown / attack_frequency
 
 
 func _process(delta: float) -> void:
@@ -104,10 +110,13 @@ func _process(delta: float) -> void:
 	_visual.position.y = 0.70 * death
 	var scale_factor := lerpf(1.0, 0.82, death) * (1.0 + 0.03 * _attack_glow)
 	_visual.scale = Vector3(1.0 + 0.07 * _squash, 1.0 - 0.11 * _squash, 1.0 + 0.07 * _squash) * scale_factor
-	var base := BODY_COLOR.lerp(PAPER_COLOR, 0.55 * death)
-	_body_mat.albedo_color = base.lerp(PAPER_COLOR, _flash)
-	var seal_glow := SEAL_COLOR.lerp(Color(1.0, 0.36, 0.18), _attack_glow * 0.85)
-	_ink_mat.albedo_color = seal_glow.lerp(PAPER_COLOR, _flash * 0.7)
+	var body_color := _def().body_color
+	var paper_color := _def().paper_color
+	var seal_color := _def().seal_color
+	var base := body_color.lerp(paper_color, 0.55 * death)
+	_body_mat.albedo_color = base.lerp(paper_color, _flash)
+	var seal_glow := seal_color.lerp(Color(1.0, 0.36, 0.18), _attack_glow * 0.85)
+	_ink_mat.albedo_color = seal_glow.lerp(paper_color, _flash * 0.7)
 
 	_halo.visible = _alive
 	if _halo.visible:
@@ -127,7 +136,7 @@ func take_damage(amount: int, hit_position: Vector3, emphasis: int = 0) -> void:
 	CombatFx.damage_number(get_parent(), hit_position, amount, emphasis)
 	if health == 0:
 		_alive = false
-		_revive_left = REVIVE_DELAY if auto_respawn else 0.0
+		_revive_left = _def().revive_delay if auto_respawn else 0.0
 		_cancel_attack()
 
 
@@ -136,7 +145,7 @@ func is_alive() -> bool:
 
 
 func display_name() -> String:
-	return DISPLAY_NAME
+	return _def().display_name
 
 
 func set_active(active: bool) -> void:
@@ -159,7 +168,7 @@ func start_attack_at(center: Vector3) -> bool:
 	if not _alive:
 		return false
 	_attack_center = Vector3(center.x, 0.0, center.z)
-	_attack_clock = ATTACK_WINDUP
+	_attack_clock = _def().attack_windup
 	_attack_phase = AttackPhase.TELEGRAPH
 	_marker.visible = true
 	_marker.global_position = _attack_center
@@ -175,7 +184,7 @@ func is_attacking() -> bool:
 func set_attack_frequency(value: float) -> void:
 	attack_frequency = clampf(value, 0.25, 4.0)
 	if _attack_phase == AttackPhase.IDLE and _alive:
-		_attack_clock = ATTACK_COOLDOWN / attack_frequency
+		_attack_clock = _def().attack_cooldown / attack_frequency
 
 
 func respawn() -> void:
@@ -186,7 +195,7 @@ func respawn() -> void:
 	_death_anim = 0.0
 	_revive_left = 0.0
 	_attack_phase = AttackPhase.IDLE
-	_attack_clock = ATTACK_COOLDOWN / attack_frequency
+	_attack_clock = _def().attack_cooldown / attack_frequency
 	_attack_glow = 0.0
 	if _visual != null:
 		_visual.rotation_degrees = Vector3.ZERO
@@ -203,17 +212,17 @@ func _revive() -> void:
 func _resolve_attack() -> void:
 	_marker.visible = false
 	_attack_glow = 0.0
-	CombatFx.enemy_burst(get_parent(), _attack_center, ATTACK_RADIUS, SEAL_COLOR)
+	CombatFx.enemy_burst(get_parent(), _attack_center, _def().attack_radius, _def().seal_color)
 	var target := _find_target()
-	if target != null and _flat_distance(target.global_position, _attack_center) <= ATTACK_RADIUS:
+	if target != null and _flat_distance(target.global_position, _attack_center) <= _def().attack_radius:
 		target.resolve_enemy_attack(_attack_center)
 	_attack_phase = AttackPhase.RECOVER
-	_attack_clock = ATTACK_RECOVER
+	_attack_clock = _def().attack_recover
 
 
 func _cancel_attack() -> void:
 	_attack_phase = AttackPhase.IDLE
-	_attack_clock = ATTACK_COOLDOWN / attack_frequency
+	_attack_clock = _def().attack_cooldown / attack_frequency
 	_attack_glow = 0.0
 	if _marker != null:
 		_marker.visible = false
@@ -232,14 +241,24 @@ func _flat_distance(a: Vector3, b: Vector3) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 
+func _def() -> MonsterDef:
+	return definition if definition != null else load(DEFAULT_DEFINITION_PATH) as MonsterDef
+
+
+func _apply_definition() -> void:
+	max_health = _def().max_health
+	health = max_health
+	hit_radius = _def().hit_radius
+
+
 func _build_visuals() -> void:
 	_visual = Node3D.new()
 	_visual.name = "Visual"
 	add_child(_visual)
 
-	_body_mat = _material(BODY_COLOR)
-	_ink_mat = _material(SEAL_COLOR)
-	var paper_mat := _material(PAPER_COLOR)
+	_body_mat = _material(_def().body_color)
+	_ink_mat = _material(_def().seal_color)
+	var paper_mat := _material(_def().paper_color)
 
 	var body_mesh := CylinderMesh.new()
 	body_mesh.top_radius = 0.62
@@ -273,7 +292,7 @@ func _build_attack_marker() -> void:
 	disc_mesh.height = 0.012
 	disc_mesh.radial_segments = 48
 	disc_mesh.rings = 1
-	_marker_fill_mat = _glow_material(SEAL_COLOR, 0.16)
+	_marker_fill_mat = _glow_material(_def().seal_color, 0.16)
 	_marker_fill = _add_mesh(_marker, disc_mesh, _marker_fill_mat, Vector3(0.0, 0.045, 0.0))
 	_marker_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -282,7 +301,7 @@ func _build_attack_marker() -> void:
 	ring_mesh.outer_radius = 1.0
 	ring_mesh.rings = 64
 	ring_mesh.ring_segments = 6
-	_marker_ring_mat = _glow_material(SEAL_COLOR, 0.50)
+	_marker_ring_mat = _glow_material(_def().seal_color, 0.50)
 	_marker_ring = _add_mesh(_marker, ring_mesh, _marker_ring_mat, Vector3(0.0, 0.08, 0.0))
 	_marker_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -290,13 +309,14 @@ func _build_attack_marker() -> void:
 func _update_attack_marker() -> void:
 	if _marker == null or not _marker.visible:
 		return
-	var progress := 1.0 - clampf(_attack_clock / ATTACK_WINDUP, 0.0, 1.0)
+	var progress := 1.0 - clampf(_attack_clock / _def().attack_windup, 0.0, 1.0)
 	var pulse := 0.5 + 0.5 * sin(_time * (11.0 + 12.0 * progress))
-	var fill_radius := ATTACK_RADIUS * lerpf(0.18, 1.0, progress)
+	var fill_radius := _def().attack_radius * lerpf(0.18, 1.0, progress)
 	_marker_fill.scale = Vector3(fill_radius, 1.0, fill_radius)
-	_marker_fill_mat.albedo_color = Color(SEAL_COLOR.r, SEAL_COLOR.g, SEAL_COLOR.b, 0.10 + 0.18 * progress + 0.05 * pulse)
-	_marker_ring_mat.albedo_color = Color(SEAL_COLOR.r, SEAL_COLOR.g, SEAL_COLOR.b, 0.42 + 0.28 * pulse)
-	var ring_radius := (ATTACK_RADIUS + 0.04) * (1.0 + 0.015 * pulse)
+	var seal_color := _def().seal_color
+	_marker_fill_mat.albedo_color = Color(seal_color.r, seal_color.g, seal_color.b, 0.10 + 0.18 * progress + 0.05 * pulse)
+	_marker_ring_mat.albedo_color = Color(seal_color.r, seal_color.g, seal_color.b, 0.42 + 0.28 * pulse)
+	var ring_radius := (_def().attack_radius + 0.04) * (1.0 + 0.015 * pulse)
 	_marker_ring.scale = Vector3(ring_radius, 1.0, ring_radius)
 
 

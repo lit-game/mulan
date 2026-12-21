@@ -18,6 +18,23 @@ const EDGE := 85.0
 const XEDGE := 125.0
 const DEADZONE := 0.18
 const DARKEN_WITH_LIT := 0.58
+var ink := INK
+var paper := PAPER
+var joystick_size := JOYSTICK_SIZE
+var joystick_knob := JOYSTICK_KNOB
+var attack_size := ATTACK_SIZE
+var button_size := BUTTON_SIZE
+var small_size := SMALL_SIZE
+var medium_size := MEDIUM_SIZE
+var tiny_size := TINY_SIZE
+var gap := GAP
+var edge := EDGE
+var xedge := XEDGE
+var deadzone := DEADZONE
+var darken_with_lit := DARKEN_WITH_LIT
+const DEFAULT_THEME_PATH := "res://resources/ui/ink_theme.tres"
+
+@export var ui_theme: UiThemeDef
 
 var _player: Player
 var _menu: PauseMenu
@@ -31,7 +48,29 @@ var _mouse_joystick := false
 var _brightness := 0.0
 
 
+func _theme() -> UiThemeDef:
+	return ui_theme if ui_theme != null else load(DEFAULT_THEME_PATH) as UiThemeDef
+
+func _apply_theme() -> void:
+	var t := _theme()
+	ink = t.ink
+	paper = t.paper
+	joystick_size = t.joystick_size
+	joystick_knob = t.joystick_knob
+	attack_size = t.attack_size
+	button_size = t.button_size
+	small_size = t.small_size
+	medium_size = t.medium_size
+	tiny_size = t.tiny_size
+	gap = t.gap
+	edge = t.edge
+	xedge = t.xedge
+	deadzone = t.deadzone
+	darken_with_lit = t.darken_with_lit
+
+
 func _ready() -> void:
+	_apply_theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group(&"mobile_controls")
@@ -157,26 +196,26 @@ func _rebuild() -> void:
 	_overlay_buttons.clear()
 	_built = true
 	_joystick = _add_joystick()
-	var right := size.x - XEDGE
-	var bottom := size.y - EDGE
+	var right := size.x - xedge
+	var bottom := size.y - edge
 	var s := minf(size.x / 1280.0, size.y / 720.0)
-	var attack := Vector2(right - ATTACK_SIZE, bottom - ATTACK_SIZE)
-	var attack_center := attack + Vector2(ATTACK_SIZE, ATTACK_SIZE) * 0.5
-	_add_button("attack", "ATK", "attack", attack, ATTACK_SIZE)
-	_add_button("skill_q", "Q", "skill_q", attack_center + Vector2(-ATTACK_SIZE - BUTTON_SIZE + 80.0, -BUTTON_SIZE * 0.5 + 58.0) * s, BUTTON_SIZE)
-	_add_button("skill_e", "E", "skill_e", attack_center + Vector2(-ATTACK_SIZE * 0.5 - BUTTON_SIZE, -ATTACK_SIZE * 0.72) * s, BUTTON_SIZE)
-	_add_button("skill_r", "R", "skill_r", attack_center + Vector2(-ATTACK_SIZE * 0.25 - BUTTON_SIZE*0.5, -ATTACK_SIZE * 1.23) * s, BUTTON_SIZE)
-	_add_button("skill_t", "T", "skill_t", attack_center + Vector2(ATTACK_SIZE * 0.1, -ATTACK_SIZE * 0.53 - BUTTON_SIZE - 12.0) * s, BUTTON_SIZE)
-	_add_button("dodge", "DGE", "dodge", attack_center + Vector2(-ATTACK_SIZE * 0.4 - SMALL_SIZE - 8.0, ATTACK_SIZE * 0.4 + SMALL_SIZE * 0.2) * s, MEDIUM_SIZE)
-	_add_button("jump", "JMP", "jump", attack_center + Vector2(ATTACK_SIZE * 0.21 + TINY_SIZE, -ATTACK_SIZE * 0.5 - TINY_SIZE + 28.0) * s, MEDIUM_SIZE)
-	_add_button("crouch", "CRH", "crouch", attack_center + Vector2(ATTACK_SIZE * 0.1 + SMALL_SIZE, SMALL_SIZE + 20.0) * s, TINY_SIZE)
-	_add_button("pause", "II", "ui_cancel", Vector2(right - BUTTON_SIZE*0.5, EDGE*0.5), BUTTON_SIZE)
-	_add_button("interact", "USE", "interact", size/2 + Vector2(BUTTON_SIZE, SMALL_SIZE * 0.5) * s, MEDIUM_SIZE)
+	var attack := Vector2(right - attack_size, bottom - attack_size)
+	var attack_center := attack + Vector2(attack_size, attack_size) * 0.5
+	_add_button("attack", "ATK", "attack", attack, attack_size)
+	_add_button("skill_q", "Q", "skill_q", attack_center + Vector2(-attack_size - button_size + 80.0, -button_size * 0.5 + 58.0) * s, button_size)
+	_add_button("skill_e", "E", "skill_e", attack_center + Vector2(-attack_size * 0.5 - button_size, -attack_size * 0.72) * s, button_size)
+	_add_button("skill_r", "R", "skill_r", attack_center + Vector2(-attack_size * 0.25 - button_size*0.5, -attack_size * 1.23) * s, button_size)
+	_add_button("skill_t", "T", "skill_t", attack_center + Vector2(attack_size * 0.1, -attack_size * 0.53 - button_size - 12.0) * s, button_size)
+	_add_button("dodge", "DGE", "dodge", attack_center + Vector2(-attack_size * 0.4 - small_size - 8.0, attack_size * 0.4 + small_size * 0.2) * s, medium_size)
+	_add_button("jump", "JMP", "jump", attack_center + Vector2(attack_size * 0.21 + tiny_size, -attack_size * 0.5 - tiny_size + 28.0) * s, medium_size)
+	_add_button("crouch", "CRH", "crouch", attack_center + Vector2(attack_size * 0.1 + small_size, small_size + 20.0) * s, tiny_size)
+	_add_button("pause", "II", "ui_cancel", Vector2(right - button_size*0.5, edge*0.5), button_size)
+	_add_button("interact", "USE", "interact", size/2 + Vector2(button_size, small_size * 0.5) * s, medium_size)
 	_apply_brightness()
 
 
 func _lit_tint() -> Color:
-	var shade := DARKEN_WITH_LIT * _brightness
+	var shade := darken_with_lit * _brightness
 	return Color(shade, shade, shade, 1.0)
 
 
@@ -198,8 +237,8 @@ func _apply_brightness() -> void:
 func _add_joystick() -> Control:
 	var pad := Control.new()
 	pad.name = "Joystick"
-	pad.position = Vector2(XEDGE, size.y - JOYSTICK_SIZE.y - EDGE)
-	pad.size = JOYSTICK_SIZE
+	pad.position = Vector2(xedge, size.y - joystick_size.y - edge)
+	pad.size = joystick_size
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var base := Panel.new()
 	base.name = "Base"
@@ -207,28 +246,28 @@ func _add_joystick() -> Control:
 	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var base_style := StyleBoxFlat.new()
 	base_style.bg_color = Color(0.96, 0.93, 0.86, 0.45)
-	base_style.border_color = INK
+	base_style.border_color = ink
 	base_style.set_border_width_all(2)
-	base_style.set_corner_radius_all(int(JOYSTICK_SIZE.x * 0.5))
+	base_style.set_corner_radius_all(int(joystick_size.x * 0.5))
 	base.add_theme_stylebox_override("panel", base_style)
 	pad.add_child(base)
 	var knob := Panel.new()
 	knob.name = "Knob"
-	knob.size = Vector2(JOYSTICK_KNOB, JOYSTICK_KNOB)
-	knob.position = (JOYSTICK_SIZE - Vector2(JOYSTICK_KNOB, JOYSTICK_KNOB)) * 0.5
+	knob.size = Vector2(joystick_knob, joystick_knob)
+	knob.position = (joystick_size - Vector2(joystick_knob, joystick_knob)) * 0.5
 	knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var knob_style := StyleBoxFlat.new()
-	knob_style.bg_color = PAPER
-	knob_style.border_color = INK
+	knob_style.bg_color = paper
+	knob_style.border_color = ink
 	knob_style.set_border_width_all(2)
-	knob_style.set_corner_radius_all(int(JOYSTICK_KNOB * 0.5))
+	knob_style.set_corner_radius_all(int(joystick_knob * 0.5))
 	knob.add_theme_stylebox_override("panel", knob_style)
 	pad.add_child(knob)
 	add_child(pad)
 	return pad
 
 
-func _add_button(id: String, text: String, action: String, position: Vector2, size: float = BUTTON_SIZE) -> void:
+func _add_button(id: String, text: String, action: String, position: Vector2, size: float = button_size) -> void:
 	var button := TouchScreenButton.new()
 	button.name = "Mobile%s" % id
 	button.position = position
@@ -237,8 +276,8 @@ func _add_button(id: String, text: String, action: String, position: Vector2, si
 	else:
 		button.pressed.connect(_on_mobile_back)
 	button.visibility_mode = 1
-	button.texture_normal = _circle_texture(PAPER, size)
-	button.texture_pressed = _circle_texture(PAPER.lightened(0.10), size)
+	button.texture_normal = _circle_texture(paper, size)
+	button.texture_pressed = _circle_texture(paper.lightened(0.10), size)
 	var label := Label.new()
 	label.text = text
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -246,13 +285,13 @@ func _add_button(id: String, text: String, action: String, position: Vector2, si
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", int(size * 0.24))
-	label.add_theme_color_override("font_color", INK)
+	label.add_theme_color_override("font_color", ink)
 	button.add_child(label)
 	add_child(button)
 	_overlay_buttons[id] = button
 
 
-func _circle_texture(color: Color, size: float = BUTTON_SIZE) -> ImageTexture:
+func _circle_texture(color: Color, size: float = button_size) -> ImageTexture:
 	var image := Image.create(int(size), int(size), false, Image.FORMAT_RGBA8)
 	var center := Vector2(size, size) * 0.5
 	var radius := size * 0.5 - 2.0
@@ -269,31 +308,31 @@ func _update_joystick(position: Vector2) -> void:
 		return
 	var knob := _joystick.get_node_or_null(^"Knob") as Control
 	var local: Vector2 = _joystick.get_global_transform().affine_inverse() * position
-	var center := JOYSTICK_SIZE * 0.5
+	var center := joystick_size * 0.5
 	var offset: Vector2 = local - center
-	var radius := JOYSTICK_SIZE.x * 0.5 - JOYSTICK_KNOB * 0.25
+	var radius := joystick_size.x * 0.5 - joystick_knob * 0.25
 	if offset.length() > radius:
 		offset = offset.normalized() * radius
 	var vector: Vector2 = offset / radius
-	if vector.length() < DEADZONE:
+	if vector.length() < deadzone:
 		vector = Vector2.ZERO
 	_set_move_actions(vector)
 	if knob != null:
-		knob.position = center + offset - Vector2(JOYSTICK_KNOB, JOYSTICK_KNOB) * 0.5
+		knob.position = center + offset - Vector2(joystick_knob, joystick_knob) * 0.5
 
 
 func _release_joystick() -> void:
 	_set_move_actions(Vector2.ZERO)
 	var knob := _joystick.get_node_or_null(^"Knob") as Control
 	if knob != null:
-		knob.position = (JOYSTICK_SIZE - Vector2(JOYSTICK_KNOB, JOYSTICK_KNOB)) * 0.5
+		knob.position = (joystick_size - Vector2(joystick_knob, joystick_knob)) * 0.5
 
 
 func _set_move_actions(vector: Vector2) -> void:
-	_set_action("move_left", vector.x < -DEADZONE)
-	_set_action("move_right", vector.x > DEADZONE)
-	_set_action("move_forward", vector.y < -DEADZONE)
-	_set_action("move_back", vector.y > DEADZONE)
+	_set_action("move_left", vector.x < -deadzone)
+	_set_action("move_right", vector.x > deadzone)
+	_set_action("move_forward", vector.y < -deadzone)
+	_set_action("move_back", vector.y > deadzone)
 
 
 func _set_action(action: StringName, pressed: bool) -> void:

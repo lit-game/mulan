@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_glghg"]
+
+[resource]
+script = ExtResource("1_glghg")
+id = &"tackle"
+display_name = "Tackle"
+kind = 1
+anim = &"tackle"
+damage_levels = PackedInt32Array(18)
+hit_times = PackedFloat32Array()
+hit_range = 1.7
+hit_arc = 120.0
+duration = 0.3
+windup = 0.12
+lunge_distance = 2.1
+lunge_time = 0.22
+shake = 0.12
+hit_stop = 0.02
+iframe_from = 0.0
+iframe_to = 0.0

@@ -11,6 +11,17 @@ const CALLBACK_GOLD := Color(0.94, 0.72, 0.20)
 const STAMINA_BLUE := Color(0.66, 0.86, 1.0)
 const STAMINA_TRACK := Color(0.20, 0.34, 0.48)
 const HERO_HEALTH_FILL := Color(0.78, 0.14, 0.10)
+var ink := INK
+var paper := PAPER
+var target_fill := TARGET_FILL
+var perfect_color := PERFECT_COLOR
+var callback_gold := CALLBACK_GOLD
+var stamina_blue := STAMINA_BLUE
+var stamina_track := STAMINA_TRACK
+var hero_health_fill := HERO_HEALTH_FILL
+const DEFAULT_THEME_PATH := "res://resources/ui/ink_theme.tres"
+
+@export var ui_theme: UiThemeDef
 
 var _player: Player
 var _monster: TrainingMonster
@@ -34,16 +45,32 @@ var _callout_time := 0.0
 var _callout_duration := 1.0
 
 
+func _theme() -> UiThemeDef:
+	return ui_theme if ui_theme != null else load(DEFAULT_THEME_PATH) as UiThemeDef
+
+func _apply_theme() -> void:
+	var t := _theme()
+	ink = t.ink
+	paper = t.paper
+	target_fill = t.target_fill
+	perfect_color = t.perfect_color
+	callback_gold = t.callback_gold
+	stamina_blue = t.stamina_blue
+	stamina_track = t.stamina_track
+	hero_health_fill = t.hero_health_fill
+
+
 func _ready() -> void:
+	_apply_theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_reborn_button = Button.new()
 	_reborn_button.name = "RebornButton"
 	_reborn_button.text = "Reborn"
 	_reborn_button.visible = false
 	_reborn_button.add_theme_font_size_override("font_size", 20)
-	_reborn_button.add_theme_color_override("font_color", INK)
-	_reborn_button.add_theme_color_override("font_hover_color", INK)
-	_reborn_button.add_theme_color_override("font_pressed_color", INK)
+	_reborn_button.add_theme_color_override("font_color", ink)
+	_reborn_button.add_theme_color_override("font_hover_color", ink)
+	_reborn_button.add_theme_color_override("font_pressed_color", ink)
 	_reborn_button.pressed.connect(_on_reborn_pressed)
 	add_child(_reborn_button)
 
@@ -142,19 +169,19 @@ func _on_dodge_denied() -> void:
 
 
 func _on_perfect_dodge() -> void:
-	_show_callout("PERFECT DODGE", PERFECT_COLOR, 1.05)
+	_show_callout("PERFECT DODGE", perfect_color, 1.05)
 
 
 func _on_attack_deflected() -> void:
-	_show_callout("DEFLECT", CALLBACK_GOLD, 0.95)
+	_show_callout("DEFLECT", callback_gold, 0.95)
 
 
 func _on_attack_countered() -> void:
-	_show_callout("COUNTER", CALLBACK_GOLD, 1.0)
+	_show_callout("COUNTER", callback_gold, 1.0)
 
 
 func _on_hit_by_attack() -> void:
-	_show_callout("HIT", TARGET_FILL, 0.75)
+	_show_callout("HIT", target_fill, 0.75)
 
 
 func _on_hero_changed(_id: StringName) -> void:
@@ -199,11 +226,11 @@ func _draw_target(font: Font, w: float) -> void:
 	var bar_h := 8.0
 	var x := (w - bar_w) * 0.5
 	var y := 36.0
-	draw_string(font, Vector2(x, y - 10.0), _target_name, HORIZONTAL_ALIGNMENT_CENTER, bar_w, 15, Color(INK, 0.9))
-	_draw_bar(Rect2(x, y, bar_w, bar_h), float(_hp) / float(maxi(1, _hp_max)), TARGET_FILL, PackedFloat32Array())
+	draw_string(font, Vector2(x, y - 10.0), _target_name, HORIZONTAL_ALIGNMENT_CENTER, bar_w, 15, Color(ink, 0.9))
+	_draw_bar(Rect2(x, y, bar_w, bar_h), float(_hp) / float(maxi(1, _hp_max)), target_fill, PackedFloat32Array())
 	draw_string(
 		font, Vector2(x, y + bar_h + 19.0), "%d / %d" % [_hp, _hp_max],
-		HORIZONTAL_ALIGNMENT_CENTER, bar_w, 13, Color(INK, 0.72)
+		HORIZONTAL_ALIGNMENT_CENTER, bar_w, 13, Color(ink, 0.72)
 	)
 
 
@@ -212,7 +239,7 @@ func _draw_hero_panel(font: Font, skip_resources: bool) -> void:
 		return
 	var x := 26.0
 	var y := 38.0
-	var accent: Color = _snapshot.get("accent", PERFECT_COLOR)
+	var accent: Color = _snapshot.get("accent", perfect_color)
 	var hero_name := String(_snapshot.get("name", ""))
 	var form := String(_snapshot.get("form", ""))
 	var status := String(_snapshot.get("status", ""))
@@ -221,7 +248,7 @@ func _draw_hero_panel(font: Font, skip_resources: bool) -> void:
 	draw_string(font, Vector2(x, y), hero_name, HORIZONTAL_ALIGNMENT_LEFT, 360.0, 21, accent)
 	y += 20.0
 	if not form.is_empty():
-		draw_string(font, Vector2(x, y), form, HORIZONTAL_ALIGNMENT_LEFT, 360.0, 11, Color(INK, 0.68))
+		draw_string(font, Vector2(x, y), form, HORIZONTAL_ALIGNMENT_LEFT, 360.0, 11, Color(ink, 0.68))
 		y += 17.0
 	if not status.is_empty():
 		draw_string(font, Vector2(x, y), status, HORIZONTAL_ALIGNMENT_LEFT, 420.0, 11, Color(accent.r, accent.g, accent.b, 0.95))
@@ -238,8 +265,8 @@ func _draw_hero_panel(font: Font, skip_resources: bool) -> void:
 			continue
 		var bar: Dictionary = bar_variant
 		var color: Color = bar.get("color", accent)
-		draw_string(font, Vector2(x, y + 8.0), String(bar.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, bar_w, 10, Color(INK, 0.62))
-		draw_string(font, Vector2(x, y + 8.0), String(bar.get("text", "")), HORIZONTAL_ALIGNMENT_RIGHT, bar_w, 10, Color(INK, 0.62))
+		draw_string(font, Vector2(x, y + 8.0), String(bar.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, bar_w, 10, Color(ink, 0.62))
+		draw_string(font, Vector2(x, y + 8.0), String(bar.get("text", "")), HORIZONTAL_ALIGNMENT_RIGHT, bar_w, 10, Color(ink, 0.62))
 		var value := float(bar.get("value", 0.0))
 		var maximum := maxf(1.0, float(bar.get("max", 1.0)))
 		_draw_bar(Rect2(x, y + 15.0, bar_w, 8.0), value / maximum, color, PackedFloat32Array())
@@ -251,15 +278,15 @@ func _draw_hero_panel(font: Font, skip_resources: bool) -> void:
 		var color: Color = pips.get("color", accent)
 		var filled := float(pips.get("filled", 0.0))
 		var maximum := int(pips.get("max", 0))
-		draw_string(font, Vector2(x, y + 8.0), String(pips.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, 260.0, 10, Color(INK, 0.62))
+		draw_string(font, Vector2(x, y + 8.0), String(pips.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, 260.0, 10, Color(ink, 0.62))
 		for i in maximum:
 			var center := Vector2(x + 13.0 + float(i) * 30.0, y + 26.0)
-			draw_circle(center, 11.0, Color(PAPER, 0.75))
+			draw_circle(center, 11.0, Color(paper, 0.75))
 			var amount := clampf(filled - float(i), 0.0, 1.0)
 			if amount > 0.0:
 				draw_circle(center, 7.4 * sqrt(amount), color)
-				draw_circle(center - Vector2(2.0, 2.0), 2.2 * sqrt(amount), Color(PAPER, 0.35))
-			draw_arc(center, 10.5, 0.0, TAU, 28, Color(INK, 0.72), 1.5, true)
+				draw_circle(center - Vector2(2.0, 2.0), 2.2 * sqrt(amount), Color(paper, 0.35))
+			draw_arc(center, 10.5, 0.0, TAU, 28, Color(ink, 0.72), 1.5, true)
 
 
 
@@ -271,7 +298,7 @@ func _draw_charge(font: Font, w: float, h: float) -> void:
 	var bar_h := 10.0
 	var x := (w - bar_w) * 0.5
 	var y := h - 176.0
-	var color: Color = charge.get("color", PERFECT_COLOR)
+	var color: Color = charge.get("color", perfect_color)
 	var label := String(charge.get("label", ""))
 	var level := int(charge.get("level", -1))
 	if level >= 0:
@@ -319,7 +346,7 @@ func _draw_slots(font: Font, w: float, h: float) -> void:
 	var total := float(slots.size()) * slot_w + float(slots.size() - 1) * gap
 	var x0 := (w - total) * 0.5
 	var y := h - 130.0
-	var accent: Color = _snapshot.get("accent", PERFECT_COLOR)
+	var accent: Color = _snapshot.get("accent", perfect_color)
 	for i in slots.size():
 		if not (slots[i] is Dictionary):
 			continue
@@ -327,24 +354,24 @@ func _draw_slots(font: Font, w: float, h: float) -> void:
 		var x := x0 + float(i) * (slot_w + gap)
 		var state := String(slot.get("state", "ready"))
 		var state_color := accent
-		var border_color := Color(INK, 0.78)
+		var border_color := Color(ink, 0.78)
 		match state:
 			"cooldown", "disabled":
-				state_color = Color(INK, 0.45)
-				border_color = Color(INK, 0.40)
+				state_color = Color(ink, 0.45)
+				border_color = Color(ink, 0.40)
 			"recast", "active", "charging":
 				state_color = accent
 				border_color = Color(accent.r, accent.g, accent.b, 0.95)
-		draw_rect(Rect2(x, y, slot_w, slot_h), Color(PAPER, 0.78 if state != "disabled" else 0.42), true)
+		draw_rect(Rect2(x, y, slot_w, slot_h), Color(paper, 0.78 if state != "disabled" else 0.42), true)
 		draw_rect(Rect2(x, y, slot_w, slot_h), border_color, false, 2.0 if state in ["recast", "active", "charging"] else 1.2)
 
 		var key := String(slot.get("key", ""))
 		draw_string(font, Vector2(x + 8.0, y + 19.0), key, HORIZONTAL_ALIGNMENT_LEFT, 28.0, 16, state_color)
 		var detail := String(slot.get("detail", ""))
 		if not detail.is_empty():
-			draw_string(font, Vector2(x + 8.0, y + 19.0), detail, HORIZONTAL_ALIGNMENT_RIGHT, slot_w - 15.0, 8, Color(INK, 0.48))
+			draw_string(font, Vector2(x + 8.0, y + 19.0), detail, HORIZONTAL_ALIGNMENT_RIGHT, slot_w - 15.0, 8, Color(ink, 0.48))
 		var title := String(slot.get("name", ""))
-		draw_string(font, Vector2(x + 8.0, y + 35.0), title, HORIZONTAL_ALIGNMENT_LEFT, slot_w - 14.0, 10, Color(INK, 0.78 if state != "disabled" else 0.38))
+		draw_string(font, Vector2(x + 8.0, y + 35.0), title, HORIZONTAL_ALIGNMENT_LEFT, slot_w - 14.0, 10, Color(ink, 0.78 if state != "disabled" else 0.38))
 
 		var cooldown := float(slot.get("cooldown", 0.0))
 		var total_time := maxf(0.001, float(slot.get("total", 1.0)))
@@ -356,7 +383,7 @@ func _draw_slots(font: Font, w: float, h: float) -> void:
 		draw_string(font, Vector2(x + 8.0, y + 48.0), state_text, HORIZONTAL_ALIGNMENT_LEFT, slot_w - 14.0, 8, state_color)
 		if cooldown > 0.01:
 			var ratio := clampf(cooldown / total_time, 0.0, 1.0)
-			draw_rect(Rect2(x + 1.0, y + slot_h - 4.0, (slot_w - 2.0) * ratio, 3.0), Color(INK, 0.58), true)
+			draw_rect(Rect2(x + 1.0, y + slot_h - 4.0, (slot_w - 2.0) * ratio, 3.0), Color(ink, 0.58), true)
 
 
 func _draw_stamina(_font: Font, w: float, h: float) -> void:
@@ -370,8 +397,8 @@ func _draw_stamina_ring(w: float, h: float) -> void:
 	var ratio := clampf(_stamina / maxf(1.0, _stamina_max), 0.0, 1.0)
 	var cost := Skills.get_def(Skills.ID_ROLL).stamina_cost
 	var low := _stamina_flash > 0.0 or _stamina + 0.0001 < cost
-	var fill := TARGET_FILL if low else STAMINA_BLUE
-	var track := Color(0.42, 0.16, 0.14, 0.55) if low else Color(STAMINA_TRACK, 0.52)
+	var fill := target_fill if low else stamina_blue
+	var track := Color(0.42, 0.16, 0.14, 0.55) if low else Color(stamina_track, 0.52)
 	var glow := Color(1.0, 0.86, 0.82, 0.65) if low else Color(0.88, 0.98, 1.0, 0.64)
 	var start := -PI * 0.5
 	draw_arc(center, radius, 0.0, TAU, 64, Color(0.06, 0.14, 0.24, 0.28), thickness + 5.0, true)
@@ -392,9 +419,9 @@ func _draw_hero_health(font: Font, w: float, h: float) -> void:
 	var x := (w - bar_w) * 0.5
 	var y := h - 54.0
 	var ratio := clampf(float(_hero_health) / float(maxi(1, _hero_health_max)), 0.0, 1.0)
-	draw_string(font, Vector2(x, y - 13.0), "HERO HEALTH", HORIZONTAL_ALIGNMENT_CENTER, bar_w, 11, Color(INK, 0.70))
-	draw_string(font, Vector2(x, y + bar_h + 15.0), "%d / %d" % [_hero_health, _hero_health_max], HORIZONTAL_ALIGNMENT_CENTER, bar_w, 11, Color(INK, 0.62))
-	_draw_bar(Rect2(x, y, bar_w, bar_h), ratio, HERO_HEALTH_FILL, PackedFloat32Array())
+	draw_string(font, Vector2(x, y - 13.0), "HERO HEALTH", HORIZONTAL_ALIGNMENT_CENTER, bar_w, 11, Color(ink, 0.70))
+	draw_string(font, Vector2(x, y + bar_h + 15.0), "%d / %d" % [_hero_health, _hero_health_max], HORIZONTAL_ALIGNMENT_CENTER, bar_w, 11, Color(ink, 0.62))
+	_draw_bar(Rect2(x, y, bar_w, bar_h), ratio, hero_health_fill, PackedFloat32Array())
 
 
 func _draw_hints(font: Font, h: float) -> void:
@@ -404,7 +431,7 @@ func _draw_hints(font: Font, h: float) -> void:
 	var lines: Array = hints
 	var y := h - 108.0
 	for line_variant in lines:
-		draw_string(font, Vector2(24.0, y), String(line_variant), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13, Color(INK, 0.68))
+		draw_string(font, Vector2(24.0, y), String(line_variant), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13, Color(ink, 0.68))
 		y += 18.0
 
 
@@ -417,16 +444,16 @@ func _charge_ticks() -> PackedFloat32Array:
 
 
 func _draw_bar(rect: Rect2, ratio: float, fill: Color, ticks: PackedFloat32Array) -> void:
-	draw_rect(rect, Color(PAPER, 0.62), true)
+	draw_rect(rect, Color(paper, 0.62), true)
 	var clamped := clampf(ratio, 0.0, 1.0)
 	if clamped > 0.0:
 		draw_rect(Rect2(rect.position, Vector2(rect.size.x * clamped, rect.size.y)), fill, true)
 	for tick in ticks:
 		var tx := rect.position.x + rect.size.x * tick
-		draw_line(Vector2(tx, rect.position.y - 4.0), Vector2(tx, rect.end.y + 4.0), Color(PAPER, 0.95), 2.0)
+		draw_line(Vector2(tx, rect.position.y - 4.0), Vector2(tx, rect.end.y + 4.0), Color(paper, 0.95), 2.0)
 	draw_rect(
 		Rect2(rect.position - Vector2(2.0, 2.0), rect.size + Vector2(4.0, 4.0)),
-		Color(INK, 0.82), false, 1.5
+		Color(ink, 0.82), false, 1.5
 	)
 
 
@@ -438,7 +465,7 @@ func _draw_callout(font: Font, w: float) -> void:
 	var width := 600.0
 	var x := (w - width) * 0.5
 	var baseline := 148.0
-	var outline := Color(INK, 0.92 * fade)
+	var outline := Color(ink, 0.92 * fade)
 	var fill := Color(_callout_color.r, _callout_color.g, _callout_color.b, fade)
 	var offsets := [
 		Vector2(-2.5, -2.5), Vector2(2.5, -2.5), Vector2(-2.5, 2.5), Vector2(2.5, 2.5),

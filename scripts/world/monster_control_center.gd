@@ -10,6 +10,10 @@ const INK := Color(0.11, 0.10, 0.09)
 const PAPER := Color(0.96, 0.93, 0.86)
 const ACCENT := Color(0.78, 0.14, 0.10)
 
+@export var ink_color: Color = INK
+@export var paper_color: Color = PAPER
+@export var accent_color: Color = ACCENT
+
 var monsters: Array[TrainingMonster] = []
 var active_index := 0
 
@@ -116,9 +120,9 @@ func _on_body_exited(body: Node) -> void:
 
 
 func _build_visuals() -> void:
-	var ink_mat := _material(INK)
-	var paper_mat := _material(PAPER)
-	var accent_mat := _material(ACCENT)
+	var ink_mat := _material(ink_color)
+	var paper_mat := _material(paper_color)
+	var accent_mat := _material(accent_color)
 
 	var platform := CylinderMesh.new()
 	platform.top_radius = 1.55
@@ -154,7 +158,7 @@ func _build_visuals() -> void:
 	_prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_prompt.no_depth_test = true
 	_prompt.outline_size = 14
-	_prompt.outline_modulate = PAPER
+	_prompt.outline_modulate = paper_color
 	_prompt.position = Vector3(0.0, 2.15, 0.0)
 	_prompt.visible = false
 	add_child(_prompt)

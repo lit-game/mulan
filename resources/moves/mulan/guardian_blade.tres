@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_fkr3a"]
+
+[resource]
+script = ExtResource("1_fkr3a")
+id = &"guardian_blade"
+display_name = "Guardian Blade"
+anim = &"guardian_leap"
+damage_type = 2
+damage = 46
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.28, 0.44, 0.6, 0.76, 0.94)
+hit_range = 3.6
+hit_arc = 360.0
+duration = 1.24
+windup = 0.28
+roll_from = 0.36
+lunge_distance = 1.2
+lunge_time = 0.3
+vertical_impulse = 5.8
+knockback = 1.0
+hover_from = 0.08
+hover_to = 0.58
+hover_min_vy = 0.9
+shake = 0.35
+hit_stop = 0.035
+iframe_from = 0.0
+iframe_to = 1.12
+defense_from = 0.0
+defense_to = 1.12
+defense_kind = 3

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="HeroDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/heroes/swordsman_hero.gd" id="1_jfgun"]
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="2_kwwhu"]
+[ext_resource type="Resource" path="res://resources/moves/swordsman/overhead_slash.tres" id="3_rar0m"]
+[ext_resource type="Resource" path="res://resources/moves/swordsman/charged_slash.tres" id="4_jkphu"]
+[ext_resource type="Resource" path="res://resources/moves/swordsman/strong_charged_slash.tres" id="5_ts7ov"]
+[ext_resource type="Resource" path="res://resources/moves/swordsman/true_charged_slash.tres" id="6_kfsfo"]
+[ext_resource type="Resource" path="res://resources/moves/swordsman/tackle.tres" id="7_g4af6"]
+[ext_resource type="Resource" path="res://resources/moves/swordsman/roll.tres" id="8_ty7x7"]
+[ext_resource type="Script" path="res://scripts/characters/stickman_rig.gd" id="9_220vw"]
+[ext_resource type="Script" path="res://scripts/resources/hero_def.gd" id="10_krdgt"]
+
+[resource]
+script = ExtResource("10_krdgt")
+id = &"swordsman"
+display_name = "INK SWORDSMAN"
+accent_color = Color(0.78, 0.14, 0.1, 1)
+kit_script = ExtResource("1_jfgun")
+rig_script = ExtResource("9_220vw")
+summary = "Great sword charge skills and tackle."
+moves = Array[ExtResource("2_kwwhu")]([ExtResource("3_rar0m"), ExtResource("4_jkphu"), ExtResource("5_ts7ov"), ExtResource("6_kfsfo"), ExtResource("7_g4af6"), ExtResource("8_ty7x7")])

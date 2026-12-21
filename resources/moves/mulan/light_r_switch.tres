@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/move_def.gd" id="1_vqsrr"]
+
+[resource]
+script = ExtResource("1_vqsrr")
+id = &"light_r_switch"
+display_name = "Blooming Edge"
+anim = &"light_switch"
+damage_type = 1
+damage = 44
+damage_levels = PackedInt32Array()
+hit_times = PackedFloat32Array(0.2)
+hit_range = 3.0
+hit_arc = 130.0
+duration = 0.48
+windup = 0.2
+roll_from = 0.27
+lunge_distance = 0.8
+lunge_time = 0.15
+shake = 0.3
+hit_stop = 0.04
+resolve_gain = 500
+petals_per_hit = 2.0
+defense_from = 0.0
+defense_to = 0.24
+defense_kind = 2

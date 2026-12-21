@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/characters/training_monster.gd" id="1_monster"]
+[ext_resource type="Resource" path="res://resources/monsters/training_monster.tres" id="2_def"]
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_body"]
 height = 2.2
@@ -10,6 +11,7 @@ radius = 0.66
 collision_layer = 2
 collision_mask = 0
 script = ExtResource("1_monster")
+definition = ExtResource("2_def")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
