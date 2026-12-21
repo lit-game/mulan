@@ -736,7 +736,16 @@ static func _build_mulan_poses() -> Dictionary:
 			&"arm_r": Vector3(86.0, 0.0, 42.0), &"elbow_r": Vector3(10.0, 0.0, 0.0), &"weapon": Vector3(-30.0, 0.0, 0.0),
 			&"arm_l": Vector3(86.0, 0.0, -42.0), &"elbow_l": Vector3(10.0, 0.0, 0.0), &"weapon_l": Vector3(-30.0, 0.0, 0.0),
 			&"leg_l": Vector3(30.0, 0.0, -8.0), &"knee_l": Vector3(-26.0, 0.0, 0.0),
-			&"leg_r": Vector3(-26.0, 0.0, 8.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
+			&"leg_r": Vector3(-26.0, 0.0, 6.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
+		}),
+		_mp(&"airborne_r", {
+			&"hips_pos": Vector3(0.0, 0.04, 0.0),
+			&"chest": Vector3(-10.0, 20.0, 8.0), &"head": Vector3(6.0, -10.0, -4.0),
+			&"arm_r": Vector3(62.0, 0.0, 34.0), &"elbow_r": Vector3(22.0, 0.0, 0.0), &"weapon": Vector3(-34.0, 0.0, 0.0),
+			&"arm_l": Vector3(62.0, 0.0, -34.0), &"elbow_l": Vector3(22.0, 0.0, 0.0), &"weapon_l": Vector3(-34.0, 0.0, 0.0),
+			&"heavy_weapon": Vector3(82.0, 28.0, 0.0),
+			&"leg_l": Vector3(52.0, 0.0, -8.0), &"knee_l": Vector3(-98.0, 0.0, 0.0),
+			&"leg_r": Vector3(28.0, 0.0, 8.0), &"knee_r": Vector3(-76.0, 0.0, 0.0),
 		}),
 		_mp(&"leap_slash_raise", {
 			&"hips_pos": Vector3(0.0, -0.08, 0.02),

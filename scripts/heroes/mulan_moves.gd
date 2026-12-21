@@ -23,6 +23,9 @@ const HEAVY_Q_RUSH_TIME := 0.30
 const HEAVY_Q_SLASH_TIME := 0.78
 const HEAVY_Q_SLASH_DEFLECT_TIME := 0.34
 const R_DEFLECT_TIME := 0.24
+const AIR_R_FLOAT_TIME := 0.32
+const AIR_R_DEFLECT_TIME := R_DEFLECT_TIME * 1.25
+const AIR_R_HIT_TIME := 0.10
 const DAMAGE_REDUCTION := 0.5
 
 const CHARGE_HOLD := 0.22
@@ -132,6 +135,8 @@ const ID_LQ2 := &"light_q2"
 const ID_LETHROW := &"light_e_throw"
 const ID_LERECAST := &"light_e_recast"
 const ID_LR_SWITCH := &"light_r_switch"
+const ID_AIR_R := &"air_r"
+const ID_AIRBORNE_R := ID_AIR_R
 
 const ID_H1 := &"heavy_1"
 const ID_H2 := &"heavy_2"
@@ -324,6 +329,13 @@ static func _build_defs() -> Dictionary:
 				"resolve_gain": int(RESOLVE_ON_HEAVY_R), "petals_per_hit": PETALS_ON_DEFLECT,
 				"shake": 0.30, "hit_stop": 0.040,
 				"defense_from": 0.0, "defense_to": R_DEFLECT_TIME, "defense_kind": Hero.Defense.DEFLECT,
+			}),
+		_def(ID_AIR_R, "Airborne R", Form.LIGHT, &"airborne_r", DamageType.FLOW, 40,
+			[AIR_R_HIT_TIME], 3.0, 360.0, AIR_R_FLOAT_TIME, {
+				"roll_from": AIR_R_FLOAT_TIME * 0.7,
+				"resolve_gain": int(RESOLVE_ON_HEAVY_R), "petals_per_hit": PETALS_ON_DEFLECT,
+				"shake": 0.28, "hit_stop": 0.035,
+				"defense_from": 0.0, "defense_to": AIR_R_DEFLECT_TIME, "defense_kind": Hero.Defense.DEFLECT,
 			}),
 
 		# --- Heavy form: great-sword basics (4-hit chain)

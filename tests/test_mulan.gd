@@ -6,6 +6,7 @@ func run() -> void:
 	await _test_mulan_default_hero()
 	await _test_mulan_tuning_data()
 	await _test_mulan_r_resolve_requires_hit()
+	await _test_mulan_airborne_r()
 	await _test_mulan_light_basics_and_charge()
 	await _test_mulan_light_skills()
 	await _test_mulan_light_q_windmill()
@@ -170,6 +171,81 @@ func _test_mulan_r_resolve_requires_hit() -> void:
 		await ctx._tree.physics_frame
 	_check(is_equal_approx(mulan.get_petals(), MulanMoves.MAX_PETALS), "full-petal R hit never consumes petals for Cangpo Assault")
 	_check(_player.active_skill() == null, "full-petal R hit never starts Cangpo Assault")
+	mulan.resolve = 0.0
+	mulan.petals = 0.0
+	mulan._cooldowns[Hero.Slot.R] = 0.0
+	mulan._cooldown_totals[Hero.Slot.R] = 0.0
+
+
+func _test_mulan_airborne_r() -> void:
+	var mulan := _mulan()
+	await _settle_at(24.0)
+	mulan.resolve = 0.0
+	mulan.petals = 0.0
+	mulan._cooldowns[Hero.Slot.R] = 0.0
+	mulan._cooldown_totals[Hero.Slot.R] = 0.0
+	var air_def := MulanMoves.get_def(MulanMoves.ID_AIR_R)
+	var lr_def := MulanMoves.get_def(MulanMoves.ID_LR_SWITCH)
+	var hr_def := MulanMoves.get_def(MulanMoves.ID_HR_SWITCH)
+	_check(air_def.defense_kind == Hero.Defense.DEFLECT, "Airborne R retains deflect")
+	_check(air_def.defense_to > lr_def.defense_to and air_def.defense_to > hr_def.defense_to, "Airborne R deflects for a longer window than normal R")
+	_check(air_def.defense_to > MulanMoves.R_DEFLECT_TIME, "Airborne R deflect window exceeds normal R")
+	_check(air_def.duration < lr_def.duration and air_def.duration < hr_def.duration, "Airborne R floats for less time than normal R")
+	_check(is_equal_approx(air_def.duration, MulanMoves.AIR_R_FLOAT_TIME), "Airborne R float time follows AIR_R_FLOAT_TIME")
+	_check(air_def.resolve_gain == int(MulanMoves.RESOLVE_ON_HEAVY_R) and is_equal_approx(air_def.petals_per_hit, MulanMoves.PETALS_ON_DEFLECT), "Airborne R keeps the R hit rewards")
+	_check(air_def.anim == &"airborne_r" and MulanRig.MULAN_POSES.has(&"airborne_r"), "Airborne R has a dedicated rig pose")
+
+	_player.global_position = Vector3(24.0, 4.0, 24.0)
+	_player.velocity = Vector3.ZERO
+	_player.set_facing(Vector3.FORWARD)
+	await ctx._tree.physics_frame
+	_check(not _player.is_on_floor(), "player is off the ground before Airborne R")
+	mulan.petals = MulanMoves.PETALS_ON_DEFLECT
+	_deflected_count = 0
+	var hits_before := _player.hits_taken
+	var start_y := _player.global_position.y
+	_player.press_slot(Hero.Slot.R)
+	_check(mulan.get_form() == MulanMoves.Form.HEAVY, "Airborne R from light form switches to heavy form")
+	_check(await _wait_move(MulanMoves.ID_AIR_R, 5), "R off the ground starts Airborne R")
+	var float_frames := 0
+	var y_stable := true
+	var deflected_in_air := false
+	while _player.get_state() == Player.State.ATTACK and float_frames < 90:
+		if absf(_player.global_position.y - start_y) > 0.02:
+			y_stable = false
+		if not deflected_in_air and mulan._action_time > MulanMoves.R_DEFLECT_TIME + 0.01:
+			if mulan._action_time <= MulanMoves.AIR_R_DEFLECT_TIME + 0.0001:
+				_check(_player.resolve_enemy_attack(_player.global_position), "Airborne R deflects after the normal R window closes")
+				_check(_deflected_count == 1, "Airborne R deflect emits the deflected signal")
+				_check(_player.hits_taken == hits_before, "Airborne R deflect negates the enemy hit")
+				_check(is_equal_approx(mulan.get_resolve(), MulanMoves.RESOLVE_ON_DEFLECT), "Airborne R deflect grants Swift Blade Will")
+				_check(is_equal_approx(mulan.get_petals(), MulanMoves.MAX_PETALS), "Airborne R deflect grants Cangpo petals")
+				deflected_in_air = true
+		await ctx._tree.physics_frame
+		float_frames += 1
+	_check(deflected_in_air, "Airborne R remains deflect-ready longer than normal R")
+	_check(y_stable, "Airborne R holds its height during the short float")
+	_check(absf(float(float_frames) / 60.0 - MulanMoves.AIR_R_FLOAT_TIME) <= 0.06, "Airborne R float duration matches its short tuned time")
+	_check(_player.get_state() == Player.State.FREE, "Airborne R returns to FREE after its short float")
+	_check(_player.velocity.y < 0.0, "gravity resumes after Airborne R")
+	for i in 6:
+		await ctx._tree.physics_frame
+	_check(_player.active_skill() == null and is_equal_approx(mulan.get_petals(), MulanMoves.MAX_PETALS), "Airborne R deflect never triggers Cangpo Assault")
+	_check(await _wait_until(func() -> bool: return _player.is_on_floor(), 180), "player lands after Airborne R")
+
+	await _settle_at(24.0)
+	mulan._cooldowns[Hero.Slot.R] = 0.0
+	mulan._cooldown_totals[Hero.Slot.R] = 0.0
+	_player.global_position = Vector3(24.0, 4.0, 24.0)
+	_player.velocity = Vector3.ZERO
+	await ctx._tree.physics_frame
+	_check(mulan.get_form() == MulanMoves.Form.HEAVY and not _player.is_on_floor(), "heavy form is airborne before the reverse Airborne R")
+	_player.press_slot(Hero.Slot.R)
+	_check(mulan.get_form() == MulanMoves.Form.LIGHT, "Airborne R from heavy form switches to light form")
+	_check(await _wait_move(MulanMoves.ID_AIR_R, 5), "heavy Airborne R starts off the ground")
+	_check(await _wait_state(Player.State.FREE, 60), "heavy Airborne R finishes its short float")
+	_check(await _wait_until(func() -> bool: return _player.is_on_floor(), 180), "player lands after heavy Airborne R")
+	await _settle_at(2.0)
 	mulan.resolve = 0.0
 	mulan.petals = 0.0
 	mulan._cooldowns[Hero.Slot.R] = 0.0

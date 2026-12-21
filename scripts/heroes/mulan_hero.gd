@@ -724,16 +724,17 @@ func _press_r() -> void:
 func _start_form_switch() -> bool:
 	if _cooldowns[Slot.R] > 0.0:
 		return false
+	var airborne := not player.is_on_floor()
 	if form == MulanMoves.Form.LIGHT:
 		form = MulanMoves.Form.HEAVY
 		_on_form_changed()
 		_set_cooldown(Slot.R, MulanMoves.LIGHT_R_COOLDOWN)
-		_start_action(MulanMoves.get_def(MulanMoves.ID_LR_SWITCH))
+		_start_action(MulanMoves.get_def(MulanMoves.ID_AIR_R if airborne else MulanMoves.ID_LR_SWITCH))
 	else:
 		form = MulanMoves.Form.LIGHT
 		_on_form_changed()
 		_set_cooldown(Slot.R, MulanMoves.HEAVY_R_COOLDOWN)
-		_start_action(MulanMoves.get_def(MulanMoves.ID_HR_SWITCH))
+		_start_action(MulanMoves.get_def(MulanMoves.ID_AIR_R if airborne else MulanMoves.ID_HR_SWITCH))
 	return true
 
 
@@ -1366,7 +1367,7 @@ func _slot_state(slot: int) -> String:
 				if resolve < MulanMoves.RESOLVE_PER_HEAVY_E_SLASH:
 					return "disabled"
 		Slot.R:
-			if action_id == MulanMoves.ID_LR_SWITCH or action_id == MulanMoves.ID_HR_SWITCH:
+			if action_id == MulanMoves.ID_LR_SWITCH or action_id == MulanMoves.ID_HR_SWITCH or action_id == MulanMoves.ID_AIR_R:
 				return "active"
 		Slot.T:
 			if action_id == MulanMoves.ID_T_GUARDIAN:
