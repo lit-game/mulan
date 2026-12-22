@@ -1,4 +1,4 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/characters/training_monster.gd" id="1_monster"]
 [ext_resource type="Resource" path="res://resources/monsters/training_monster.tres" id="2_def"]
@@ -6,6 +6,72 @@
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_body"]
 height = 2.2
 radius = 0.66
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0hsxx"]
+shading_mode = 0
+albedo_color = Color(0.17, 0.16, 0.15, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_y6itk"]
+top_radius = 0.62
+bottom_radius = 0.68
+height = 2.2
+radial_segments = 40
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_u51hv"]
+shading_mode = 0
+albedo_color = Color(0.95, 0.92, 0.85, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_utqbd"]
+top_radius = 0.685
+bottom_radius = 0.689
+height = 0.14
+radial_segments = 40
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_urhey"]
+top_radius = 0.655
+bottom_radius = 0.659
+height = 0.14
+radial_segments = 40
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_qyesu"]
+size = Vector3(0.2, 0.52, 0.025)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dt2xj"]
+shading_mode = 0
+albedo_color = Color(0.78, 0.14, 0.1, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_a5ycy"]
+size = Vector3(0.095, 0.095, 0.03)
+
+[sub_resource type="TorusMesh" id="TorusMesh_vdfd8"]
+inner_radius = 0.3
+outer_radius = 0.4
+rings = 40
+ring_segments = 10
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_51dnx"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.78, 0.14, 0.1, 0.16)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ab0oc"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 0.012
+radial_segments = 48
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dxgqb"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.78, 0.14, 0.1, 0.5)
+
+[sub_resource type="TorusMesh" id="TorusMesh_wvmff"]
+inner_radius = 0.955
+ring_segments = 6
 
 [node name="TrainingMonster" type="StaticBody3D"]
 collision_layer = 2
@@ -16,3 +82,52 @@ definition = ExtResource("2_def")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
 shape = SubResource("CylinderShape3D_body")
+
+[node name="Visual" type="Node3D" parent="."]
+
+[node name="Body" type="MeshInstance3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+material_override = SubResource("StandardMaterial3D_0hsxx")
+mesh = SubResource("CylinderMesh_y6itk")
+
+[node name="@MeshInstance3D@3" type="MeshInstance3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.56, 0)
+material_override = SubResource("StandardMaterial3D_u51hv")
+mesh = SubResource("CylinderMesh_utqbd")
+
+[node name="@MeshInstance3D@4" type="MeshInstance3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.74, 0)
+material_override = SubResource("StandardMaterial3D_u51hv")
+mesh = SubResource("CylinderMesh_urhey")
+
+[node name="@MeshInstance3D@5" type="MeshInstance3D" parent="Visual"]
+transform = Transform3D(0.99939084, -0.034899496, 0, 0.034899496, 0.99939084, 0, 0, 0, 1, 0, 1.3, 0.655)
+material_override = SubResource("StandardMaterial3D_u51hv")
+mesh = SubResource("BoxMesh_qyesu")
+
+[node name="Seal" type="MeshInstance3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.41, 0.668)
+material_override = SubResource("StandardMaterial3D_dt2xj")
+mesh = SubResource("BoxMesh_a5ycy")
+
+[node name="Halo" type="MeshInstance3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.62, 0)
+material_override = SubResource("StandardMaterial3D_dt2xj")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_vdfd8")
+
+[node name="AttackMarker" type="Node3D" parent="."]
+top_level = true
+visible = false
+
+[node name="Fill" type="MeshInstance3D" parent="AttackMarker"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.045, 0)
+material_override = SubResource("StandardMaterial3D_51dnx")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_ab0oc")
+
+[node name="Ring" type="MeshInstance3D" parent="AttackMarker"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 0)
+material_override = SubResource("StandardMaterial3D_dxgqb")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_wvmff")

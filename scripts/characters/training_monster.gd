@@ -67,7 +67,6 @@ func _ready() -> void:
 	add_to_group(&"damageable")
 	_attack_clock = _def().attack_first_delay / attack_frequency
 	_build_visuals()
-	_build_attack_marker()
 
 
 func _physics_process(delta: float) -> void:
@@ -254,59 +253,35 @@ func _apply_definition() -> void:
 	hit_radius = _def().hit_radius
 
 
+const MODEL_SCENE := "res://scenes/characters/training_monster.tscn"
+
 func _build_visuals() -> void:
-	_visual = Node3D.new()
-	_visual.name = "Visual"
-	add_child(_visual)
-
-	_body_mat = _material(_def().body_color)
-	_ink_mat = _material(_def().seal_color)
-	var paper_mat := _material(_def().paper_color)
-
-	var body_mesh := CylinderMesh.new()
-	body_mesh.top_radius = 0.62
-	body_mesh.bottom_radius = 0.68
-	body_mesh.height = 2.2
-	body_mesh.radial_segments = 40
-	body_mesh.rings = 1
-	_add_mesh(_visual, body_mesh, _body_mat, Vector3(0.0, 1.1, 0.0))
-
-	_add_band(0.56, 0.685, 0.14, paper_mat)
-	_add_band(1.74, 0.655, 0.14, paper_mat)
-
-	var talisman := _add_mesh(_visual, _box_mesh(Vector3(0.20, 0.52, 0.025)), paper_mat, Vector3(0.0, 1.30, 0.655))
-	talisman.rotation_degrees = Vector3(0.0, 0.0, 2.0)
-	_add_mesh(_visual, _box_mesh(Vector3(0.095, 0.095, 0.03)), _ink_mat, Vector3(0.0, 1.41, 0.668))
-
-	_halo = _add_mesh(_visual, _torus_mesh(0.30, 0.40), _ink_mat, Vector3(0.0, 2.62, 0.0))
-	_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-func _build_attack_marker() -> void:
-	_marker = Node3D.new()
-	_marker.name = "AttackMarker"
-	_marker.top_level = true
-	add_child(_marker)
+	var visual_node := get_node_or_null(^"Visual") as Node3D
+	var marker_node := get_node_or_null(^"AttackMarker") as Node3D
+	if visual_node == null:
+		var src := load(MODEL_SCENE).instantiate() as Node3D
+		visual_node = src.get_node(^"Visual")
+		marker_node = src.get_node(^"AttackMarker")
+		src.remove_child(visual_node)
+		visual_node.owner = null
+		add_child(visual_node)
+		src.remove_child(marker_node)
+		marker_node.owner = null
+		add_child(marker_node)
+		src.free()
+	_visual = visual_node
+	_marker = marker_node
 	_marker.visible = false
-
-	var disc_mesh := CylinderMesh.new()
-	disc_mesh.top_radius = 1.0
-	disc_mesh.bottom_radius = 1.0
-	disc_mesh.height = 0.012
-	disc_mesh.radial_segments = 48
-	disc_mesh.rings = 1
-	_marker_fill_mat = _glow_material(_def().seal_color, 0.16)
-	_marker_fill = _add_mesh(_marker, disc_mesh, _marker_fill_mat, Vector3(0.0, 0.045, 0.0))
+	_halo = _visual.get_node(^"Halo")
+	_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_body_mat = (_visual.get_node(^"Body").material_override as StandardMaterial3D).duplicate()
+	_ink_mat = (_visual.get_node(^"Seal").material_override as StandardMaterial3D).duplicate()
+	_marker_fill = _marker.get_node(^"Fill")
+	_marker_ring = _marker.get_node(^"Ring")
 	_marker_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.955
-	ring_mesh.outer_radius = 1.0
-	ring_mesh.rings = 64
-	ring_mesh.ring_segments = 6
-	_marker_ring_mat = _glow_material(_def().seal_color, 0.50)
-	_marker_ring = _add_mesh(_marker, ring_mesh, _marker_ring_mat, Vector3(0.0, 0.08, 0.0))
 	_marker_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_marker_fill_mat = (_marker_fill.material_override as StandardMaterial3D).duplicate()
+	_marker_ring_mat = (_marker_ring.material_override as StandardMaterial3D).duplicate()
 
 
 func _update_attack_marker() -> void:
@@ -321,50 +296,3 @@ func _update_attack_marker() -> void:
 	_marker_ring_mat.albedo_color = Color(seal_color.r, seal_color.g, seal_color.b, 0.42 + 0.28 * pulse)
 	var ring_radius := (_def().attack_radius + 0.04) * (1.0 + 0.015 * pulse)
 	_marker_ring.scale = Vector3(ring_radius, 1.0, ring_radius)
-
-
-func _add_band(y: float, radius: float, height: float, material: Material) -> void:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius + 0.004
-	mesh.height = height
-	mesh.radial_segments = 40
-	mesh.rings = 1
-	_add_mesh(_visual, mesh, material, Vector3(0.0, y, 0.0))
-
-
-func _add_mesh(parent: Node3D, mesh: Mesh, material: Material, pos: Vector3) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = material
-	instance.position = pos
-	parent.add_child(instance)
-	return instance
-
-
-func _material(color: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return m
-
-
-func _glow_material(color: Color, alpha: float) -> StandardMaterial3D:
-	var m := _material(Color(color.r, color.g, color.b, alpha))
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	return m
-
-
-func _box_mesh(size: Vector3) -> BoxMesh:
-	var m := BoxMesh.new()
-	m.size = size
-	return m
-
-
-func _torus_mesh(inner: float, outer: float) -> TorusMesh:
-	var m := TorusMesh.new()
-	m.inner_radius = inner
-	m.outer_radius = outer
-	m.rings = 40
-	m.ring_segments = 10
-	return m
