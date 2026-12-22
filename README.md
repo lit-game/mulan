@@ -8,11 +8,10 @@ All game data lives in `.tres` files under `resources/`. GDScript reads these re
 
 | Directory | Contents | Loaded by |
 |-----------|----------|-----------|
-| `resources/moves/mulan/` | `MoveDef` per Mulan move | `MulanMoves._load_defs()` |
+| `resources/moves/mulan/` | `MoveDef` per Mulan move + authored `MotionDef`s | `MulanMoves._load_defs()`, `MulanRig.MOTION_CLIPS` |
 | `resources/moves/swordsman/` | `MoveDef` per Swordsman move | `Skills._load_defs()` |
 | `resources/poses/mulan/` | `PoseDef` per Mulan rig pose | `MulanRig.MULAN_POSES` |
 | `resources/poses/stickman/` | `PoseDef` per Swordsman rig pose | `StickmanRig.POSES` |
-| `resources/motions/mulan/` | `MotionDef` per multi-key motion | `MulanRig.MOTION_CLIPS` |
 | `resources/heroes/` | `HeroDef` + `HeroRoster` | `HeroRegistry` |
 | `resources/monsters/` | `MonsterDef` / `RoamingMonsterDef` | Monster scripts |
 | `resources/worlds/` | `ArenaDef` + `WorldDef` | `Main`, `Arena` |
@@ -35,11 +34,11 @@ Edit `.tres` files directly in the Godot editor. Move/hero/monster/world/UI reso
 
 1. Open a preview scene: `scenes/heroes/mulan_light_preview.tscn`, `mulan_heavy_preview.tscn`, `swordsman_preview.tscn`, or `hero_showcase.tscn`.
 2. Select `MotionAnim` (the `AnimationPlayer`) in the scene tree.
-3. The Animation panel lists **every** pose and motion for the active rig — all 3 motions plus all 38 Mulan poses, or all 16 Swordsman poses. Switch between them in the animation dropdown.
+3. The Animation panel lists **one animation per move** for the active rig — 26 Mulan moves or 6 Swordsman moves. Authored `MotionDef`s (e.g. `leap_slash`) take precedence; the rest are built from the move's pose at runtime. Switch between them in the animation dropdown.
 4. Play/scrub to preview the rig in the 3D viewport. The rig's procedural `_process()` is disabled (`_anim_driven = true`) while an AnimationPlayer drives it.
 5. Edit keyframes in the Animation panel and save the animation resource.
 
-`HeroPreview._populate_animations()` asks the active rig for its animation directories (`animation_dirs()`), then adds every `.tres` animation it finds to the `AnimationPlayer` library. The preview scenes contain only a bare `AnimationPlayer` node — no hardcoded animation references. Switching heroes in `hero_showcase.tscn` rebuilds the library for the new rig.
+`HeroPreview._populate_animations()` asks the active rig for `animation_moves()`, then adds each move's animation to the `AnimationPlayer` library. The preview scenes contain only a bare `AnimationPlayer` node — no hardcoded animation references. Switching heroes in `hero_showcase.tscn` rebuilds the library for the new rig.
 
 ### How the preview builds the rig
 
@@ -66,9 +65,9 @@ Edit `.tres` files directly in the Godot editor. Move/hero/monster/world/UI reso
 
 ### New motion
 
-1. Duplicate an existing `.tres` in `resources/motions/mulan/`.
+1. Duplicate an existing `MotionDef` `.tres` in `resources/moves/mulan/` (e.g. `leap_slash.tres`).
 2. Set `resource_name` to the motion id, edit keyframes in the Animation panel, and tune `impact_u`.
-3. `MulanRig._load_motion_clips()` auto-discovers every `.tres` in the directory.
+3. Point the `MoveDef`s that should use it at that `resource_name` via their `anim` field; `MulanRig._load_motion_clips()` auto-discovers every `MotionDef` in the directory.
 
 ### New hero
 
