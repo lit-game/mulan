@@ -24,7 +24,7 @@ func run() -> void:
 	await _test_mulan_long_q_and_switch_persistence()
 
 func _test_mulan_default_hero() -> void:
-	_check(HeroRegistry.default_id() == &"mulan", "Mulan is the registry default hero")
+	_check(HeroRegistry.default_id == &"mulan", "Mulan is the registry default hero")
 	_check(_player.get_hero_id() == &"mulan", "player starts as Mulan")
 	_check(_player.get_hero() is MulanHero, "default player hero uses the Mulan kit")
 	var rig := _player.get_node_or_null("Rig/HeroRig")

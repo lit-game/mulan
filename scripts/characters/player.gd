@@ -35,7 +35,6 @@ const KNOCKBACK_TIME := 0.18
 const MAX_HEALTH := 100
 const ENEMY_HIT_DAMAGE := 25
 
-@export var hero_roster: HeroRoster
 @export var start_facing := Vector3(0.0, 0.0, -1.0)
 @export var hitstop_enabled := true
 @export var fall_death_y := -12.0
@@ -189,7 +188,7 @@ func get_hero_definition(id: StringName) -> HeroDef:
 
 
 func _default_hero_id() -> StringName:
-	return HeroRegistry.default_id()
+	return HeroRegistry.default_id
 
 
 func _hero_definition(id: StringName) -> HeroDef:

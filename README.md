@@ -72,7 +72,7 @@ Edit `.tres` files directly in the Godot editor. Move/hero/monster/world/UI reso
 ### New hero
 
 1. Create a `HeroDef` resource with `kit_script` and `rig_script` in `resources/heroes/`.
-2. `HeroCatalog` auto-discovers every `HeroDef` in that directory (ordered by id); `hero_roster.tres` only holds `default_id`.
+2. `HeroCatalog` auto-discovers every `HeroDef` in that directory (ordered by id)
 3. The hero appears in `PauseMenu` and `HeroShowcase` automatically.
 
 ## Testing
