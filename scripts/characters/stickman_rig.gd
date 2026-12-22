@@ -61,7 +61,7 @@ func animation_moves() -> Array:
 			pose = poses.get(move.anim)
 		if pose == null:
 			continue
-		moves.append([id, RigAnim.build_move_motion(id, pose, move.duration, move.windup)])
+		moves.append([id, RigAnim.build_move_motion(id, pose, move.duration, move.windup, JOINTS)])
 	return moves
 
 var _joints: Dictionary = {}
@@ -161,12 +161,6 @@ func _build() -> void:
 
 	var band := _mesh(head, _torus_mesh(0.132, 0.172), red, Vector3(0.0, 0.185, 0.0))
 	band.rotation_degrees = Vector3(6.0, 0.0, -4.0)
-	var ribbon_a := _mesh(head, _box_mesh(Vector3(0.045, 0.27, 0.018)), red, Vector3(5.0, 8.0, 17.0))
-	ribbon_a.name = "RibbonA"
-	ribbon_a.rotation_degrees = Vector3(32.0, 0.0, -14.0)
-	var ribbon_b := _mesh(head, _box_mesh(Vector3(0.035, 0.21, 0.018)), red, Vector3(-3.0, 3.0, 19.0))
-	ribbon_b.name = "RibbonB"
-	ribbon_b.rotation_degrees = Vector3(46.0, 0.0, 18.0)
 
 	for side in [&"l", &"r"]:
 		var sx := -1.0 if side == &"l" else 1.0

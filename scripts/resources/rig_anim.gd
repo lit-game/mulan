@@ -75,14 +75,17 @@ static func _find_position_track(anim: Animation) -> int:
 
 ## Builds a multi-key motion at runtime from a single-key pose and a move's
 ## timing, so move motions stay derived from the pose resource (no baked copy).
-static func build_move_motion(move_id: StringName, pose: Animation, duration: float, windup: float) -> MotionDef:
+static func build_move_motion(move_id: StringName, pose: Animation, duration: float, windup: float, joints: Array = []) -> MotionDef:
 	var motion := MotionDef.new()
 	motion.resource_name = String(move_id)
 	motion.length = duration
 	motion.impact_u = clampf(windup / maxf(duration, 0.001), 0.0, 1.0)
 	var sampled: Dictionary = sample_tracks(pose, 0.0)
 	var times: PackedFloat32Array = PackedFloat32Array([0.0, windup, duration]) if windup > 0.0 and duration > windup else PackedFloat32Array([0.0, duration])
-	for joint in JOINT_PATHS:
+	var joint_names: Array = joints if not joints.is_empty() else JOINT_PATHS.keys()
+	for joint in joint_names:
+		if not JOINT_PATHS.has(joint):
+			continue
 		var track := motion.add_track(Animation.TYPE_VALUE)
 		motion.track_set_path(track, NodePath("%s:rotation" % JOINT_PATHS[joint]))
 		var deg: Vector3 = sampled.get(joint, Vector3.ZERO)

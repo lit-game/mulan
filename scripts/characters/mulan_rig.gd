@@ -206,16 +206,10 @@ func _build_mulan() -> void:
 	_mesh(chest, _box_mesh(Vector3(0.16, 0.08, 0.06)), red, Vector3(0.0, 0.20, -0.088))
 	_mesh(chest, _box_mesh(Vector3(0.28, 0.055, 0.21)), red, Vector3(0.0, 0.02, 0.0))
 
-	# Head, long red ribbons.
+	# Head.
 	var head := _joint(&"head", Vector3(0.0, 0.68, 0.0), chest)
 	_mesh(head, _sphere_mesh(0.15), ink, Vector3(0.0, 0.12, 0.0))
 	# _mesh(head, _box_mesh(Vector3(0.24, 0.045, 0.20)), gold, Vector3(0.0, 0.215, 0.0))
-	var ribbon_a := _mesh(head, _box_mesh(Vector3(0.042, 0.48, 0.02)), red, Vector3(8.0, 8.0, 17.0))
-	ribbon_a.name = "RibbonA"
-	ribbon_a.rotation_degrees = Vector3(24.0, 0.0, -15.0)
-	var ribbon_b := _mesh(head, _box_mesh(Vector3(0.036, 0.38, 0.02)), red, Vector3(-4.0, 3.0, 20.0))
-	ribbon_b.name = "RibbonB"
-	ribbon_b.rotation_degrees = Vector3(34.0, 0.0, 20.0)
 
 	# Arms with gold shoulder guards.
 	for side in [&"l", &"r"]:
