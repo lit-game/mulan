@@ -2,8 +2,6 @@
 class_name HeroPreview
 extends Node3D
 
-const ANIM_DIR := "res://resources/motions/mulan"
-
 var _hero: HeroDef
 var _rebuilt := false
 
@@ -20,7 +18,6 @@ var _rebuilt := false
 
 
 func _ready() -> void:
-	_populate_animations()
 	_rebuild()
 
 
@@ -36,6 +33,9 @@ func _rebuild() -> void:
 	if _rebuilt:
 		return
 	_rebuilt = true
+	var ap := get_node_or_null(^"MotionAnim") as AnimationPlayer
+	if ap != null:
+		_clear_animations(ap)
 	for child in get_children():
 		if child is AnimationPlayer:
 			continue
@@ -61,29 +61,39 @@ func _rebuild() -> void:
 	rig._current_pos = rig._target_pos
 	if rig.has_method(&"_apply"):
 		rig.call(&"_apply")
-	var ap := get_node_or_null(^"MotionAnim") as AnimationPlayer
 	if ap != null:
+		_populate_animations(ap, rig)
 		rig._anim_driven = true
-		if ap.get_animation_list().size() > 0:
-			ap.play(ap.get_animation_list()[0])
+		_play_default_animation(ap)
 
 
-func _populate_animations() -> void:
-	var ap := get_node_or_null(^"MotionAnim") as AnimationPlayer
-	if ap == null:
+func _clear_animations(ap: AnimationPlayer) -> void:
+	ap.stop()
+	for lib_name in ap.get_animation_library_list():
+		ap.remove_animation_library(lib_name)
+
+
+## Adds every pose and motion resource exposed by the rig to the AnimationPlayer
+## so the Animation panel lists all of them.
+func _populate_animations(ap: AnimationPlayer, rig: Node3D) -> void:
+	if not rig.has_method(&"animation_dirs"):
 		return
 	var lib := AnimationLibrary.new()
-	var dir := DirAccess.open(ANIM_DIR)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var file := dir.get_next()
-	while file != "":
-		if file.get_extension() == "anim":
-			var anim: Animation = load("%s/%s" % [ANIM_DIR, file])
-			if anim != null:
-				lib.add_animation(file.get_basename(), anim)
-		file = dir.get_next()
-	dir.list_dir_end()
+	var seen: Dictionary = {}
+	for dir_path in rig.call(&"animation_dirs"):
+		for path in RigAnim.list_tres_paths(dir_path):
+			var asset = load(path)
+			if asset is Animation:
+				var anim_name := StringName(asset.resource_name) if asset.resource_name != "" else StringName(path.get_file().get_basename())
+				if not seen.has(anim_name):
+					seen[anim_name] = true
+					lib.add_animation(anim_name, asset)
 	if lib.get_animation_list().size() > 0:
 		ap.add_animation_library(&"", lib)
+
+
+func _play_default_animation(ap: AnimationPlayer) -> void:
+	if pose != &"" and ap.has_animation(pose):
+		ap.play(pose)
+	elif ap.get_animation_list().size() > 0:
+		ap.play(ap.get_animation_list()[0])

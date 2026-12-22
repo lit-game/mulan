@@ -7,6 +7,13 @@ func run() -> void:
 	_test_skills()
 	_test_content_resources()
 
+
+func _preview_node(path: String) -> HeroPreview:
+	var preview: HeroPreview = load(path).instantiate()
+	ctx._tree.root.add_child(preview)
+	return preview
+
+
 func _action_has_key(action: StringName, key: int, left := false) -> bool:
 	for e in InputMap.action_get_events(action):
 		if e is InputEventKey and e.physical_keycode == key:
@@ -104,9 +111,11 @@ func _test_content_resources() -> void:
 	_check(load("res://resources/moves/mulan/guardian_blade.tres") is MoveDef, "Mulan moves are editable resources")
 	_check(load("res://resources/moves/swordsman/roll.tres") is MoveDef, "Swordsman moves are editable resources")
 	_check(MulanRig.MOTION_CLIPS.has(MulanRig.MOTION_LEAP_SLASH), "Mulan motions are editable resources")
-	var baked_anim: Animation = load("res://resources/motions/mulan/leap_slash.anim")
-	_check(baked_anim != null and baked_anim.get_track_count() >= 15, "leap_slash animation has joint rotation and position tracks")
-	_check(baked_anim.length > 0.0, "leap_slash animation has a timeline")
+	var leap_motion: MotionDef = MulanRig.MOTION_CLIPS[MulanRig.MOTION_LEAP_SLASH]
+	_check(leap_motion.get_track_count() >= 15, "leap_slash animation has joint rotation and position tracks")
+	_check(leap_motion.length > 0.0, "leap_slash animation has a timeline")
+	var idle_pose: PoseDef = load("res://resources/poses/mulan/idle_light.tres")
+	_check(idle_pose != null and idle_pose.get_track_count() >= 15, "Mulan poses are editable animation resources")
 	_check(load("res://resources/monsters/training_monster.tres") is MonsterDef, "training monster is an editable resource")
 	_check(load("res://resources/monsters/roaming_monster.tres") is RoamingMonsterDef, "roaming monster is an editable resource")
 	_check((load("res://resources/worlds/ink_arena.tres") as ArenaDef).pillars.size() == 7, "arena is an editable resource")
@@ -117,21 +126,28 @@ func _test_content_resources() -> void:
 		"res://scenes/heroes/mulan_heavy_preview.tscn",
 		"res://scenes/heroes/swordsman_preview.tscn",
 	]:
-		var preview: HeroPreview = load(path).instantiate()
-		preview._rebuild()
+		var preview := _preview_node(path)
 		_check(preview.hero != null and preview.get_child_count() == 2, "%s builds an editor rig preview" % path)
 		preview.free()
+	var mulan_preview := _preview_node("res://scenes/heroes/mulan_light_preview.tscn")
+	var mulan_anims: PackedStringArray = (mulan_preview.get_node(^"MotionAnim") as AnimationPlayer).get_animation_list()
+	_check(mulan_anims.has("leap_slash") and mulan_anims.has("light_slash") and mulan_anims.has("heavy_slash"), "Mulan preview lists every motion in the Animation panel")
+	_check(mulan_anims.has("idle_light") and mulan_anims.has("light_q_windmill"), "Mulan preview lists every pose in the Animation panel")
+	mulan_preview.free()
+	var stickman_preview := _preview_node("res://scenes/heroes/swordsman_preview.tscn")
+	var stickman_anims: PackedStringArray = (stickman_preview.get_node(^"MotionAnim") as AnimationPlayer).get_animation_list()
+	_check(stickman_anims.has("idle") and stickman_anims.has("true_strike"), "Swordsman preview lists every pose in the Animation panel")
+	stickman_preview.free()
 	var hero_showcase: HeroShowcase = load("res://scenes/heroes/hero_showcase.tscn").instantiate()
-	hero_showcase._ready()
+	ctx._tree.root.add_child(hero_showcase)
 	var showcase_preview: HeroPreview = hero_showcase.get_node("Preview")
 	_check(hero_showcase.get_child_count() == 1, "hero showcase shows one hero at a time")
 	_check(showcase_preview.hero != null and showcase_preview.get_child_count() == 2, "hero showcase preview builds a rig")
 	hero_showcase.free()
 	var monster_showcase: Node = load("res://scenes/monsters/monster_showcase.tscn").instantiate()
+	ctx._tree.root.add_child(monster_showcase)
 	var showcase_training: TrainingMonster = monster_showcase.get_node("TrainingMonster")
 	var showcase_roaming: RoamingMonster = monster_showcase.get_node("RoamingMonster")
-	showcase_training._ready()
-	showcase_roaming._ready()
 	_check(showcase_training._visual != null and showcase_roaming._visual != null, "monster showcase builds both monsters")
 	monster_showcase.free()
 	var main: Node = load("res://scenes/main.tscn").instantiate()

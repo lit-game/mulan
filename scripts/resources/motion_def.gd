@@ -1,6 +1,6 @@
 class_name MotionDef
-extends Resource
+extends RigAnim
+## A multi-key rig motion whose Animation tracks are the single source of truth.
 
-@export var id: StringName = &""
+## Normalized progress (0..1) where the motion's impact lands.
 @export var impact_u: float = 0.0
-@export var keys: Array[MotionKey] = []

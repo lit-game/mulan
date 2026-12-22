@@ -108,13 +108,19 @@ class Def:
 const MOVE_DIR := "res://resources/moves/swordsman"
 const MOVE_IDS: Array[StringName] = [ID_OVERHEAD, ID_CHARGED, ID_STRONG, ID_TRUE, ID_TACKLE, ID_ROLL]
 
-static var _defs: Dictionary = _load_defs()
+## Lazy, not `static var _defs := _load_defs()`. A static var initializer is not
+## a guaranteed constructor: Godot evaluates it the first time the class's
+## static storage is materialized, and which access materializes it differs per
+## run mode. In the editor, reopening main.tscn runs HUD._draw ->
+## Skills.get_def(&"roll") before that materialization, so the initializer never
+## fired and _defs was still {}; a static method call (or const access) does not
+## force evaluation of the other statics' initializer expressions. get_def and
+## all_defs therefore populate on first real access instead, guarded by
+## is_empty() so the initializer path and the lazy path cannot double-load.
+static var _defs: Dictionary = {}
 
 
 static func _load_defs() -> Dictionary:
-	for id in MOVE_IDS:
-		if not ResourceLoader.exists("%s/%s.tres" % [MOVE_DIR, String(id)]):
-			return _legacy_defs()
 	var defs: Dictionary = {}
 	for id in MOVE_IDS:
 		defs[id] = Def.from_asset(load("%s/%s.tres" % [MOVE_DIR, String(id)]) as MoveDef)
@@ -126,62 +132,22 @@ static func _asset_path(id: StringName) -> String:
 
 
 static func get_def(id: StringName) -> Def:
-	if not _defs.has(id):
-		_defs = _legacy_defs()
+	if _defs.is_empty():
+		_defs = _load_defs()
 	assert(_defs.has(id), "Unknown skill id: %s" % id)
 	return _defs[id]
 
 
 static func all_defs() -> Array:
+	if _defs.is_empty():
+		_defs = _load_defs()
 	return _defs.values()
 
 
-static func _legacy_defs() -> Dictionary:
-	var list: Array[Def] = [
-		_def(ID_OVERHEAD, "Overhead Slash", Kind.ATTACK, &"overhead", [26], 0.19, 0.44, {
-			"lunge_distance": 1.0, "lunge_time": 0.19,
-			"hit_range": 2.5, "hit_arc": 65.0,
-			"chain_from": 0.30, "chain_to": ID_STRONG, "roll_from": 0.32,
-			"shake": 0.12, "hit_stop": 0.025,
-		}),
-		_def(ID_CHARGED, "Charged Slash", Kind.ATTACK, &"charged", [45, 56, 74, 102], 0.24, 0.58, {
-			"lunge_distance": 1.2, "lunge_time": 0.24,
-			"hit_range": 2.7, "hit_arc": 75.0,
-			"chain_from": 0.36, "chain_to": ID_STRONG, "roll_from": 0.38,
-			"shake": 0.25, "hit_stop": 0.04,
-		}),
-		_def(ID_STRONG, "Strong Charged Slash", Kind.ATTACK, &"strong", [72, 88, 112, 150], 0.28, 0.66, {
-			"lunge_distance": 1.35, "lunge_time": 0.28,
-			"hit_range": 2.8, "hit_arc": 75.0,
-			"chain_from": 0.40, "chain_to": ID_TRUE, "roll_from": 0.42,
-			"shake": 0.35, "hit_stop": 0.055,
-		}),
-		_def(ID_TRUE, "True Charged Slash", Kind.ATTACK, &"true", [115, 145, 195, 270], 0.38, 0.78, {
-			"lunge_distance": 1.7, "lunge_time": 0.38,
-			"hit_range": 3.0, "hit_arc": 85.0,
-			"roll_from": 0.50,
-			"shake": 0.65, "hit_stop": 0.09,
-		}),
-		_def(ID_TACKLE, "Tackle", Kind.TACKLE, &"tackle", [18], 0.12, 0.30, {
-			"lunge_distance": 2.1, "lunge_time": 0.22,
-			"hit_range": 1.7, "hit_arc": 120.0,
-			"shake": 0.12, "hit_stop": 0.02,
-		}),
-		_def(ID_ROLL, "Roll", Kind.ROLL, &"roll", [], 0.0, 0.48, {
-			"lunge_distance": 3.3, "lunge_time": 0.48,
-			"stamina_cost": 25.0,
-			"iframe_start": 0.0, "iframe_end": 0.48,
-		}),
-	]
-	var defs: Dictionary = {}
-	for d in list:
-		defs[d.id] = d
-	return defs
-
-
 static func _def(
-	id: StringName, display_name: String, kind: Kind, anim: StringName,
-	damage: Array[int], windup: float, duration: float, tuning: Dictionary = {}
+	id: StringName, display_name: String, kind: int, anim: StringName,
+	damage: Array, windup: float, duration: float,
+	tuning: Dictionary = {}
 ) -> Def:
 	var d := Def.new()
 	d.id = id

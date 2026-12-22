@@ -42,29 +42,26 @@ const RIG_JOINTS: Array[StringName] = [
 	&"weapon", &"weapon_l", &"heavy_weapon",
 ]
 
-static var MULAN_POSES: Dictionary = _build_mulan_poses()
-
-## Each motion lists [normalized_progress, pose_name] keys; set_motion() blends them.
+const MULAN_POSE_DIR := "res://resources/poses/mulan"
+## Multi-key motions live in resources/motions/mulan/*.tres; their Animation tracks are the data.
 const MOTION_DIR := "res://resources/motions/mulan"
+
+static var MULAN_POSES: Dictionary = _load_poses(MULAN_POSE_DIR)
 static var MOTION_CLIPS: Dictionary = _load_motion_clips()
 
 
 static func _load_motion_clips() -> Dictionary:
 	var clips: Dictionary = {}
-	var dir := DirAccess.open(MOTION_DIR)
-	if dir == null:
-		return clips
-	dir.list_dir_begin()
-	var file := dir.get_next()
-	while file != "":
-		if file.get_extension() == "tres":
-			var path := "%s/%s" % [MOTION_DIR, file]
-			var asset = load(path)
-			if asset is MotionDef:
-				clips[asset.id] = asset
-		file = dir.get_next()
-	dir.list_dir_end()
+	for path in RigAnim.list_tres_paths(MOTION_DIR):
+		var asset = load(path)
+		if asset is MotionDef:
+			var motion_name := StringName(asset.resource_name) if asset.resource_name != "" else StringName(path.get_file().get_basename())
+			clips[motion_name] = asset
 	return clips
+
+
+func animation_dirs() -> Array[String]:
+	return [MULAN_POSE_DIR, MOTION_DIR]
 
 var _form: StringName = &"light"
 var _blade_l_mat: StandardMaterial3D
@@ -127,9 +124,6 @@ func set_motion(motion: StringName, elapsed: float, duration: float, impact_time
 	var motion_def := _motion_def(motion)
 	if motion_def == null:
 		return
-	var keys: Array[MotionKey] = motion_def.keys
-	if keys.is_empty():
-		return
 	var p := 0.0
 	if impact_time >= 0.0 and impact_time < duration:
 		if elapsed <= impact_time:
@@ -140,23 +134,11 @@ func set_motion(motion: StringName, elapsed: float, duration: float, impact_time
 	else:
 		p = elapsed / maxf(duration, 0.001)
 	p = clampf(p, 0.0, 1.0)
-	var from_key: MotionKey = keys[0]
-	var to_key: MotionKey = keys[keys.size() - 1]
-	for i in keys.size() - 1:
-		if p >= float(keys[i].time) and p <= float(keys[i + 1].time):
-			from_key = keys[i]
-			to_key = keys[i + 1]
-			break
-	var span := maxf(float(to_key.time) - float(from_key.time), 0.0001)
-	var w := smoothstep(0.0, 1.0, (p - float(from_key.time)) / span)
-	var from_pose: Dictionary = MULAN_POSES[from_key.pose]
-	var to_pose: Dictionary = MULAN_POSES[to_key.pose]
+	var pose: Dictionary = RigAnim.sample_tracks(motion_def, p)
 	_active_pose = motion
 	for joint in RIG_JOINTS:
-		var a := _deg_vec(from_pose.get(joint, Vector3.ZERO))
-		var b := _deg_vec(to_pose.get(joint, Vector3.ZERO))
-		_target[joint] = a.lerp(b, w)
-	_target_pos = (from_pose[&"hips_pos"] as Vector3).lerp(to_pose[&"hips_pos"] as Vector3, w)
+		_target[joint] = _deg_vec(pose.get(joint, Vector3.ZERO))
+	_target_pos = pose.get(&"hips_pos", Vector3.ZERO)
 	_update_weapon_visibility()
 
 
@@ -475,361 +457,3 @@ func _update_feedback() -> void:
 		_blade_r_mat.albedo_color = blade_color
 	if _heavy_mat != null:
 		_heavy_mat.albedo_color = blade_color
-
-
-# --- Pose library -----------------------------------------------------------
-
-static func _mp(key: StringName, overrides: Dictionary) -> Array:
-	var pose := {
-		&"hips_pos": Vector3.ZERO,
-		&"hips": Vector3.ZERO,
-		&"chest": Vector3.ZERO,
-		&"head": Vector3.ZERO,
-		&"arm_l": Vector3.ZERO,
-		&"elbow_l": Vector3.ZERO,
-		&"arm_r": Vector3.ZERO,
-		&"elbow_r": Vector3.ZERO,
-		&"leg_l": Vector3.ZERO,
-		&"knee_l": Vector3.ZERO,
-		&"leg_r": Vector3.ZERO,
-		&"knee_r": Vector3.ZERO,
-		&"weapon": Vector3.ZERO,
-		&"weapon_l": Vector3.ZERO,
-		&"heavy_weapon": Vector3.ZERO,
-	}
-	for key_name in overrides:
-		pose[key_name] = overrides[key_name]
-	return [key, pose]
-
-
-static func _build_mulan_poses() -> Dictionary:
-	var entries: Array = [
-		_mp(&"idle_light", {
-			&"hips_pos": Vector3(0.0, -0.04, 0.0),
-			&"chest": Vector3(-3.0, 0.0, 0.0), &"head": Vector3(2.0, 0.0, 0.0),
-			&"arm_r": Vector3(8.0, 0.0, 16.0), &"elbow_r": Vector3(24.0, 0.0, 0.0), &"weapon": Vector3(-106.0, 0.0, 0.0),
-			&"arm_l": Vector3(8.0, 0.0, -16.0), &"elbow_l": Vector3(24.0, 0.0, 0.0), &"weapon_l": Vector3(-76.0, 0.0, 0.0),
-			&"leg_l": Vector3(10.0, 0.0, -5.0), &"knee_l": Vector3(-14.0, 0.0, 0.0),
-			&"leg_r": Vector3(-8.0, 0.0, 5.0), &"knee_r": Vector3(-10.0, 0.0, 0.0),
-		}),
-		_mp(&"run_light", {
-			&"hips_pos": Vector3(0.0, -0.05, 0.0),
-			&"chest": Vector3(-16.0, 0.0, 0.0), &"head": Vector3(10.0, 0.0, 0.0),
-			&"arm_r": Vector3(-30.0, 0.0, 26.0), &"elbow_r": Vector3(40.0, 0.0, 0.0), &"weapon": Vector3(-70.0, 0.0, 0.0),
-			&"arm_l": Vector3(38.0, 0.0, -26.0), &"elbow_l": Vector3(55.0, 0.0, 0.0), &"weapon_l": Vector3(-135.0, 0.0, 0.0),
-			&"leg_l": Vector3(8.0, 0.0, -4.0), &"leg_r": Vector3(-8.0, 0.0, 4.0),
-		}),
-		_mp(&"idle_heavy", {
-			&"hips_pos": Vector3(0.0, -0.07, 0.0),
-			&"chest": Vector3(-8.0, HEAVY_IDLE_CHEST_YAW, 0.0), &"head": Vector3(5.0, HEAVY_IDLE_HEAD_YAW, 0.0),
-			&"arm_r": HEAVY_ARM_R, &"elbow_r": HEAVY_ELBOW_R,
-			&"arm_l": Vector3(18.0, 0.0, 30.0), &"elbow_l": Vector3(44.0, 0.0, 8.0),
-			&"heavy_weapon": Vector3(-70.0, 0.0, 6.0),
-			&"leg_l": Vector3(12.0, 0.0, -6.0), &"knee_l": Vector3(-16.0, 0.0, 0.0),
-			&"leg_r": Vector3(-10.0, 0.0, 6.0), &"knee_r": Vector3(-12.0, 0.0, 0.0),
-		}),
-		_mp(&"run_heavy", {
-			&"hips_pos": Vector3(0.0, -0.08, 0.0),
-			&"chest": Vector3(-16.0, HEAVY_RUN_CHEST_YAW, 0.0), &"head": Vector3(10.0, HEAVY_RUN_HEAD_YAW, 0.0),
-			&"arm_r": HEAVY_ARM_R, &"elbow_r": HEAVY_ELBOW_R,
-			&"arm_l": Vector3(42.0, 0.0, -6.0), &"elbow_l": Vector3(55.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(-76.0, 0.0, 8.0),
-			&"leg_l": Vector3(8.0, 0.0, -4.0), &"leg_r": Vector3(-8.0, 0.0, 4.0),
-		}),
-		_mp(&"crouch_idle", {
-			&"hips_pos": Vector3(0.0, -0.36, 0.0),
-			&"chest": Vector3(-24.0, 0.0, 0.0), &"head": Vector3(14.0, 0.0, 0.0),
-			&"arm_r": Vector3(32.0, 0.0, 20.0), &"elbow_r": Vector3(105.0, 0.0, 0.0), &"weapon": Vector3(50.0, 0.0, 0.0),
-			&"arm_l": Vector3(32.0, 0.0, -20.0), &"elbow_l": Vector3(105.0, 0.0, 0.0), &"weapon_l": Vector3(50.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(18.0, 0.0, 20.0),
-			&"leg_l": Vector3(62.0, 0.0, -8.0), &"knee_l": Vector3(-108.0, 0.0, 0.0),
-			&"leg_r": Vector3(50.0, 0.0, 8.0), &"knee_r": Vector3(-98.0, 0.0, 0.0),
-		}),
-		_mp(&"crouch_run", {
-			&"hips_pos": Vector3(0.0, -0.34, 0.0),
-			&"chest": Vector3(-30.0, 0.0, 0.0), &"head": Vector3(18.0, 0.0, 0.0),
-			&"arm_r": Vector3(5.0, 0.0, 26.0), &"elbow_r": Vector3(70.0, 0.0, 0.0), &"weapon": Vector3(25.0, 0.0, 0.0),
-			&"arm_l": Vector3(35.0, 0.0, -20.0), &"elbow_l": Vector3(70.0, 0.0, 0.0), &"weapon_l": Vector3(25.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(16.0, 0.0, 22.0),
-			&"leg_l": Vector3(58.0, 0.0, -7.0), &"knee_l": Vector3(-104.0, 0.0, 0.0),
-			&"leg_r": Vector3(48.0, 0.0, 7.0), &"knee_r": Vector3(-96.0, 0.0, 0.0),
-		}),
-		_mp(&"jump_rise", {
-			&"hips_pos": Vector3(0.0, -0.02, 0.0),
-			&"chest": Vector3(-10.0, 0.0, 0.0), &"head": Vector3(6.0, 0.0, 0.0),
-			&"arm_r": Vector3(-25.0, 0.0, 30.0), &"elbow_r": Vector3(65.0, 0.0, 0.0), &"weapon": Vector3(-15.0, 0.0, 0.0),
-			&"arm_l": Vector3(-45.0, 0.0, -25.0), &"elbow_l": Vector3(45.0, 0.0, 0.0), &"weapon_l": Vector3(-15.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(12.0, 0.0, 16.0),
-			&"leg_l": Vector3(55.0, 0.0, -8.0), &"knee_l": Vector3(-105.0, 0.0, 0.0),
-			&"leg_r": Vector3(30.0, 0.0, 8.0), &"knee_r": Vector3(-75.0, 0.0, 0.0),
-		}),
-		_mp(&"jump_fall", {
-			&"chest": Vector3(-4.0, 0.0, 0.0), &"head": Vector3(4.0, 0.0, 0.0),
-			&"arm_r": Vector3(55.0, 0.0, 25.0), &"elbow_r": Vector3(20.0, 0.0, 0.0), &"weapon": Vector3(35.0, 0.0, 0.0),
-			&"arm_l": Vector3(40.0, 0.0, -28.0), &"elbow_l": Vector3(20.0, 0.0, 0.0), &"weapon_l": Vector3(35.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(20.0, 0.0, 14.0),
-			&"leg_l": Vector3(16.0, 0.0, -5.0), &"knee_l": Vector3(-28.0, 0.0, 0.0),
-			&"leg_r": Vector3(-10.0, 0.0, 5.0), &"knee_r": Vector3(-18.0, 0.0, 0.0),
-		}),
-		_mp(&"roll", {
-			&"hips_pos": Vector3(0.0, -0.18, 0.0),
-			&"chest": Vector3(-54.0, 0.0, 0.0), &"head": Vector3(-32.0, 0.0, 0.0),
-			&"arm_r": Vector3(48.0, 0.0, 24.0), &"elbow_r": Vector3(112.0, 0.0, 0.0), &"weapon": Vector3(72.0, 0.0, 0.0),
-			&"arm_l": Vector3(48.0, 0.0, -24.0), &"elbow_l": Vector3(112.0, 0.0, 0.0), &"weapon_l": Vector3(72.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(-30.0, 0.0, 30.0),
-			&"leg_l": Vector3(98.0, 0.0, -6.0), &"knee_l": Vector3(-118.0, 0.0, 0.0),
-			&"leg_r": Vector3(88.0, 0.0, 6.0), &"knee_r": Vector3(-118.0, 0.0, 0.0),
-		}),
-		_mp(&"light_slash_a", {
-			&"hips_pos": Vector3(0.0, -0.11, -0.04),
-			&"chest": Vector3(-10.0, 28.0, 0.0), &"head": Vector3(4.0, -12.0, 0.0),
-			&"arm_r": Vector3(82.0, 0.0, 4.0), &"elbow_r": Vector3(10.0, 0.0, 0.0), &"weapon": Vector3(-30.0, 0.0, 0.0),
-			&"arm_l": Vector3(-30.0, 0.0, -36.0), &"elbow_l": Vector3(65.0, 0.0, 0.0), &"weapon_l": Vector3(-55.0, 0.0, 0.0),
-			&"leg_l": Vector3(28.0, 0.0, -6.0), &"knee_l": Vector3(-28.0, 0.0, 0.0),
-			&"leg_r": Vector3(-22.0, 0.0, 6.0), &"knee_r": Vector3(-14.0, 0.0, 0.0),
-		}),
-		_mp(&"light_slash_b", {
-			&"hips_pos": Vector3(0.0, -0.11, -0.04),
-			&"chest": Vector3(-10.0, -28.0, 0.0), &"head": Vector3(4.0, 12.0, 0.0),
-			&"arm_l": Vector3(82.0, 0.0, -4.0), &"elbow_l": Vector3(10.0, 0.0, 0.0), &"weapon_l": Vector3(-30.0, 0.0, 0.0),
-			&"arm_r": Vector3(-30.0, 0.0, 36.0), &"elbow_r": Vector3(65.0, 0.0, 0.0), &"weapon": Vector3(-55.0, 0.0, 0.0),
-			&"leg_l": Vector3(24.0, 0.0, -6.0), &"knee_l": Vector3(-24.0, 0.0, 0.0),
-			&"leg_r": Vector3(-20.0, 0.0, 6.0), &"knee_r": Vector3(-14.0, 0.0, 0.0),
-		}),
-		_mp(&"light_slash_c", {
-			&"hips_pos": Vector3(0.0, -0.14, -0.05),
-			&"chest": Vector3(-15.0, 0.0, 0.0), &"head": Vector3(8.0, 0.0, 0.0),
-			&"arm_r": Vector3(78.0, 0.0, 20.0), &"elbow_r": Vector3(14.0, 0.0, 0.0), &"weapon": Vector3(-18.0, 0.0, 0.0),
-			&"arm_l": Vector3(78.0, 0.0, -20.0), &"elbow_l": Vector3(14.0, 0.0, 0.0), &"weapon_l": Vector3(-18.0, 0.0, 0.0),
-			&"leg_l": Vector3(32.0, 0.0, -6.0), &"knee_l": Vector3(-30.0, 0.0, 0.0),
-			&"leg_r": Vector3(-24.0, 0.0, 6.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"light_spin", {
-			&"hips_pos": Vector3(0.0, -0.13, -0.04),
-			&"chest": Vector3(-8.0, 22.0, 0.0), &"head": Vector3(4.0, -10.0, 0.0),
-			&"arm_r": Vector3(86.0, 0.0, 46.0), &"elbow_r": Vector3(8.0, 0.0, 0.0), &"weapon": Vector3(-28.0, 0.0, 0.0),
-			&"arm_l": Vector3(86.0, 0.0, -46.0), &"elbow_l": Vector3(8.0, 0.0, 0.0), &"weapon_l": Vector3(-28.0, 0.0, 0.0),
-			&"leg_l": Vector3(30.0, 0.0, -8.0), &"knee_l": Vector3(-26.0, 0.0, 0.0),
-			&"leg_r": Vector3(-26.0, 0.0, 8.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"light_counter", {
-			&"hips_pos": Vector3(0.0, -0.12, -0.05),
-			&"chest": Vector3(-12.0, 12.0, 0.0), &"head": Vector3(6.0, -6.0, 0.0),
-			&"arm_r": Vector3(90.0, 0.0, 28.0), &"elbow_r": Vector3(8.0, 0.0, 0.0), &"weapon": Vector3(-22.0, 0.0, 0.0),
-			&"arm_l": Vector3(90.0, 0.0, -28.0), &"elbow_l": Vector3(8.0, 0.0, 0.0), &"weapon_l": Vector3(-22.0, 0.0, 0.0),
-			&"leg_l": Vector3(34.0, 0.0, -6.0), &"knee_l": Vector3(-32.0, 0.0, 0.0),
-			&"leg_r": Vector3(-26.0, 0.0, 6.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"light_q_dash", {
-			&"hips_pos": Vector3(0.0, -0.16, -0.06),
-			&"chest": Vector3(-26.0, 24.0, 0.0), &"head": Vector3(12.0, -12.0, 0.0),
-			&"arm_r": Vector3(58.0, 0.0, 62.0), &"elbow_r": Vector3(18.0, 0.0, 0.0), &"weapon": Vector3(-45.0, 0.0, 0.0),
-			&"arm_l": Vector3(70.0, 0.0, -52.0), &"elbow_l": Vector3(14.0, 0.0, 0.0), &"weapon_l": Vector3(-45.0, 0.0, 0.0),
-			&"leg_l": Vector3(42.0, 0.0, -7.0), &"knee_l": Vector3(-40.0, 0.0, 0.0),
-			&"leg_r": Vector3(-34.0, 0.0, 7.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"light_q_windmill", {
-			&"hips_pos": Vector3.ZERO,
-			&"arm_r": Vector3(0.0, 0.0, 90.0), &"elbow_r": Vector3.ZERO,
-			&"arm_l": Vector3(0.0, 0.0, -90.0), &"elbow_l": Vector3.ZERO,
-		}),
-		_mp(&"light_throw", {
-			&"hips_pos": Vector3(0.0, -0.08, -0.03),
-			&"chest": Vector3(-12.0, 20.0, 0.0), &"head": Vector3(6.0, -10.0, 0.0),
-			&"arm_r": Vector3(88.0, 0.0, 10.0), &"elbow_r": Vector3(6.0, 0.0, 0.0), &"weapon": Vector3(30.0, 0.0, 0.0),
-			&"arm_l": Vector3(28.0, 0.0, -38.0), &"elbow_l": Vector3(50.0, 0.0, 0.0), &"weapon_l": Vector3(-30.0, 0.0, 0.0),
-			&"leg_l": Vector3(28.0, 0.0, -6.0), &"knee_l": Vector3(-26.0, 0.0, 0.0),
-			&"leg_r": Vector3(-22.0, 0.0, 6.0), &"knee_r": Vector3(-14.0, 0.0, 0.0),
-		}),
-		_mp(&"light_recast", {
-			&"hips_pos": Vector3(0.0, -0.14, -0.05),
-			&"chest": Vector3(-18.0, 0.0, 0.0), &"head": Vector3(8.0, 0.0, 0.0),
-			&"arm_r": Vector3(86.0, 0.0, 24.0), &"elbow_r": Vector3(8.0, 0.0, 0.0), &"weapon": Vector3(-26.0, 0.0, 0.0),
-			&"arm_l": Vector3(78.0, 0.0, -34.0), &"elbow_l": Vector3(10.0, 0.0, 0.0), &"weapon_l": Vector3(-40.0, 0.0, 0.0),
-			&"leg_l": Vector3(36.0, 0.0, -7.0), &"knee_l": Vector3(-34.0, 0.0, 0.0),
-			&"leg_r": Vector3(-26.0, 0.0, 7.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"light_switch", {
-			&"hips_pos": Vector3(0.0, -0.14, -0.05),
-			&"chest": Vector3(-20.0, 24.0, 0.0), &"head": Vector3(10.0, -10.0, 0.0),
-			&"arm_r": Vector3(74.0, 0.0, 18.0), &"elbow_r": Vector3(14.0, 0.0, 0.0),
-			&"arm_l": Vector3(58.0, 0.0, -18.0), &"elbow_l": Vector3(26.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(92.0, 22.0, 0.0),
-			&"leg_l": Vector3(36.0, 0.0, -7.0), &"knee_l": Vector3(-34.0, 0.0, 0.0),
-			&"leg_r": Vector3(-26.0, 0.0, 7.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"heavy_slash_a", {
-			&"hips_pos": Vector3(0.0, -0.15, -0.05),
-			&"chest": Vector3(-18.0, 20.0, 0.0), &"head": Vector3(8.0, -8.0, 0.0),
-			&"arm_r": Vector3(72.0, 0.0, 18.0), &"elbow_r": Vector3(14.0, 0.0, 0.0),
-			&"arm_l": Vector3(60.0, 0.0, -18.0), &"elbow_l": Vector3(24.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(84.0, 18.0, 0.0),
-			&"leg_l": Vector3(34.0, 0.0, -7.0), &"knee_l": Vector3(-32.0, 0.0, 0.0),
-			&"leg_r": Vector3(-26.0, 0.0, 7.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"heavy_slash_b", {
-			&"hips_pos": Vector3(0.0, -0.16, -0.05),
-			&"chest": Vector3(-22.0, -22.0, 0.0), &"head": Vector3(10.0, 10.0, 0.0),
-			&"arm_r": Vector3(78.0, 0.0, 14.0), &"elbow_r": Vector3(12.0, 0.0, 0.0),
-			&"arm_l": Vector3(64.0, 0.0, -18.0), &"elbow_l": Vector3(22.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(98.0, -24.0, 0.0),
-			&"leg_l": Vector3(36.0, 0.0, -7.0), &"knee_l": Vector3(-34.0, 0.0, 0.0),
-			&"leg_r": Vector3(-28.0, 0.0, 7.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"heavy_spin", {
-			&"hips_pos": Vector3(0.0, -0.13, -0.04),
-			&"chest": Vector3(-10.0, 35.0, 0.0), &"head": Vector3(5.0, -16.0, 0.0),
-			&"arm_r": Vector3(82.0, 0.0, 32.0), &"elbow_r": Vector3(12.0, 0.0, 0.0),
-			&"arm_l": Vector3(80.0, 0.0, -32.0), &"elbow_l": Vector3(14.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(82.0, 84.0, 0.0),
-			&"leg_l": Vector3(30.0, 0.0, -8.0), &"knee_l": Vector3(-26.0, 0.0, 0.0),
-			&"leg_r": Vector3(-26.0, 0.0, 8.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"heavy_charge", {
-			&"hips_pos": Vector3(0.0, -0.20, -0.07),
-			&"chest": Vector3(-32.0, 10.0, 0.0), &"head": Vector3(16.0, -5.0, 0.0),
-			&"arm_r": Vector3(48.0, 0.0, 22.0), &"elbow_r": Vector3(60.0, 0.0, 0.0),
-			&"arm_l": Vector3(48.0, 0.0, -22.0), &"elbow_l": Vector3(60.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(-38.0, 0.0, 18.0),
-			&"leg_l": Vector3(44.0, 0.0, -7.0), &"knee_l": Vector3(-40.0, 0.0, 0.0),
-			&"leg_r": Vector3(-36.0, 0.0, 7.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"heavy_leap", {
-			&"hips_pos": Vector3(0.0, 0.06, 0.0),
-			&"chest": Vector3(-14.0, 0.0, 0.0), &"head": Vector3(6.0, 0.0, 0.0),
-			&"arm_r": Vector3(150.0, 0.0, 22.0), &"elbow_r": Vector3(30.0, 0.0, 0.0),
-			&"arm_l": Vector3(150.0, 0.0, -22.0), &"elbow_l": Vector3(30.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(152.0, 0.0, 0.0),
-			&"leg_l": Vector3(60.0, 0.0, -9.0), &"knee_l": Vector3(-98.0, 0.0, 0.0),
-			&"leg_r": Vector3(46.0, 0.0, 9.0), &"knee_r": Vector3(-88.0, 0.0, 0.0),
-		}),
-		_mp(&"heavy_q_rush", {
-			&"hips_pos": Vector3(0.0, -0.17, -0.06),
-			&"chest": Vector3(-28.0, 0.0, 0.0), &"head": Vector3(14.0, 0.0, 0.0),
-			&"arm_r": Vector3(-26.0, 0.0, 26.0), &"elbow_r": Vector3(52.0, 0.0, 0.0),
-			&"arm_l": Vector3(46.0, 0.0, -14.0), &"elbow_l": Vector3(58.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(-46.0, 0.0, 24.0),
-			&"leg_l": Vector3(46.0, 0.0, -7.0), &"knee_l": Vector3(-42.0, 0.0, 0.0),
-			&"leg_r": Vector3(-40.0, 0.0, 7.0), &"knee_r": Vector3(-14.0, 0.0, 0.0),
-		}),
-		_mp(&"heavy_q_slash", {
-			&"hips_pos": Vector3(0.0, -0.20, -0.07),
-			&"chest": Vector3(-25.0, 25.0, 0.0), &"head": Vector3(12.0, -10.0, 0.0),
-			&"arm_r": Vector3(74.0, 0.0, 20.0), &"elbow_r": Vector3(12.0, 0.0, 0.0),
-			&"arm_l": Vector3(62.0, 0.0, -20.0), &"elbow_l": Vector3(22.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(108.0, 20.0, 0.0),
-			&"leg_l": Vector3(40.0, 0.0, -8.0), &"knee_l": Vector3(-38.0, 0.0, 0.0),
-			&"leg_r": Vector3(-32.0, 0.0, 8.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"heavy_pursuit", {
-			&"hips_pos": Vector3(0.0, -0.12, 0.0),
-			&"chest": Vector3(-10.0, -8.0, 0.0), &"head": Vector3(4.0, 4.0, 0.0),
-			&"arm_r": Vector3(52.0, 0.0, 30.0), &"elbow_r": Vector3(12.0, 0.0, 0.0),
-			&"arm_l": Vector3(44.0, 0.0, -30.0), &"elbow_l": Vector3(16.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(64.0, 0.0, 0.0),
-			&"leg_l": Vector3(24.0, 0.0, -6.0), &"knee_l": Vector3(-22.0, 0.0, 0.0),
-			&"leg_r": Vector3(-20.0, 0.0, 6.0), &"knee_r": Vector3(-14.0, 0.0, 0.0),
-		}),
-		_mp(&"heavy_rapid", {
-			&"hips_pos": Vector3(0.0, -0.16, -0.05),
-			&"chest": Vector3(-8.0, -32.0, 0.0), &"head": Vector3(4.0, 14.0, 0.0),
-			&"arm_r": Vector3(80.0, 0.0, 34.0), &"elbow_r": Vector3(12.0, 0.0, 0.0),
-			&"arm_l": Vector3(82.0, 0.0, -34.0), &"elbow_l": Vector3(12.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(88.0, 42.0, 0.0),
-			&"leg_l": Vector3(34.0, 0.0, -8.0), &"knee_l": Vector3(-30.0, 0.0, 0.0),
-			&"leg_r": Vector3(-28.0, 0.0, 8.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"heavy_rapid_b", {
-			&"hips_pos": Vector3(0.0, -0.16, -0.05),
-			&"chest": Vector3(-8.0, 32.0, 0.0), &"head": Vector3(4.0, -14.0, 0.0),
-			&"arm_r": Vector3(82.0, 0.0, 34.0), &"elbow_r": Vector3(12.0, 0.0, 0.0),
-			&"arm_l": Vector3(80.0, 0.0, -34.0), &"elbow_l": Vector3(12.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(88.0, -42.0, 0.0),
-			&"leg_l": Vector3(34.0, 0.0, -8.0), &"knee_l": Vector3(-30.0, 0.0, 0.0),
-			&"leg_r": Vector3(-28.0, 0.0, 8.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"heavy_switch", {
-			&"hips_pos": Vector3(0.0, -0.12, -0.04),
-			&"chest": Vector3(-8.0, -40.0, 0.0), &"head": Vector3(4.0, 18.0, 0.0),
-			&"arm_r": Vector3(86.0, 0.0, 42.0), &"elbow_r": Vector3(10.0, 0.0, 0.0), &"weapon": Vector3(-30.0, 0.0, 0.0),
-			&"arm_l": Vector3(86.0, 0.0, -42.0), &"elbow_l": Vector3(10.0, 0.0, 0.0), &"weapon_l": Vector3(-30.0, 0.0, 0.0),
-			&"leg_l": Vector3(30.0, 0.0, -8.0), &"knee_l": Vector3(-26.0, 0.0, 0.0),
-			&"leg_r": Vector3(-26.0, 0.0, 6.0), &"knee_r": Vector3(-16.0, 0.0, 0.0),
-		}),
-		_mp(&"airborne_r", {
-			&"hips_pos": Vector3(0.0, 0.04, 0.0),
-			&"chest": Vector3(-10.0, 20.0, 8.0), &"head": Vector3(6.0, -10.0, -4.0),
-			&"arm_r": Vector3(62.0, 0.0, 34.0), &"elbow_r": Vector3(22.0, 0.0, 0.0), &"weapon": Vector3(-34.0, 0.0, 0.0),
-			&"arm_l": Vector3(62.0, 0.0, -34.0), &"elbow_l": Vector3(22.0, 0.0, 0.0), &"weapon_l": Vector3(-34.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(82.0, 28.0, 0.0),
-			&"leg_l": Vector3(52.0, 0.0, -8.0), &"knee_l": Vector3(-98.0, 0.0, 0.0),
-			&"leg_r": Vector3(28.0, 0.0, 8.0), &"knee_r": Vector3(-76.0, 0.0, 0.0),
-		}),
-		_mp(&"leap_slash_raise", {
-			&"hips_pos": Vector3(0.0, -0.08, 0.02),
-			&"chest": Vector3(-6.0, 18.0, 0.0), &"head": Vector3(2.0, -8.0, 0.0),
-			&"arm_r": Vector3(150.0, 0.0, 20.0), &"elbow_r": Vector3(24.0, 0.0, 0.0),
-			&"arm_l": Vector3(140.0, 0.0, -20.0), &"elbow_l": Vector3(30.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(-145.0, 0.0, 0.0),
-			&"leg_l": Vector3(18.0, 0.0, -5.0), &"knee_l": Vector3(-24.0, 0.0, 0.0),
-			&"leg_r": Vector3(-12.0, 0.0, 5.0), &"knee_r": Vector3(-18.0, 0.0, 0.0),
-		}),
-		_mp(&"leap_slash_smash", {
-			&"hips_pos": Vector3(0.0, -0.34, -0.10),
-			&"chest": Vector3(-32.0, 10.0, 0.0), &"head": Vector3(12.0, -4.0, 0.0),
-			&"arm_r": Vector3(64.0, 0.0, 18.0), &"elbow_r": Vector3(10.0, 0.0, 0.0),
-			&"arm_l": Vector3(58.0, 0.0, -18.0), &"elbow_l": Vector3(18.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(30.0, 8.0, 0.0),
-			&"leg_l": Vector3(-28.0, 0.0, -6.0), &"knee_l": Vector3(-68.0, 0.0, 0.0),
-			&"leg_r": Vector3(80.0, 0.0, 6.0), &"knee_r": Vector3(-100.0, 0.0, 0.0),
-		}),
-		_mp(&"leap_slash_kneel", {
-			&"hips_pos": Vector3(0.0, -0.48, -0.12),
-			&"chest": Vector3(-38.0, 8.0, 0.0), &"head": Vector3(16.0, -4.0, 0.0),
-			&"arm_r": Vector3(56.0, 0.0, 16.0), &"elbow_r": Vector3(8.0, 0.0, 0.0),
-			&"arm_l": Vector3(52.0, 0.0, -16.0), &"elbow_l": Vector3(16.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(26.0, 6.0, 0.0),
-			&"leg_l": Vector3(-30.0, 0.0, -6.0), &"knee_l": Vector3(-70.0, 0.0, 0.0),
-			&"leg_r": Vector3(82.0, 0.0, 6.0), &"knee_r": Vector3(-105.0, 0.0, 0.0),
-		}),
-		_mp(&"leap_slash_rise", {
-			&"hips_pos": Vector3(0.0, -0.18, -0.05),
-			&"chest": Vector3(-16.0, -18.0, 0.0), &"head": Vector3(8.0, 8.0, 0.0),
-			&"arm_r": Vector3(70.0, 0.0, 26.0), &"elbow_r": Vector3(18.0, 0.0, 0.0),
-			&"arm_l": Vector3(66.0, 0.0, -26.0), &"elbow_l": Vector3(20.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(70.0, 55.0, 0.0),
-			&"leg_l": Vector3(-12.0, 0.0, -6.0), &"knee_l": Vector3(-70.0, 0.0, 0.0),
-			&"leg_r": Vector3(46.0, 0.0, 6.0), &"knee_r": Vector3(-74.0, 0.0, 0.0),
-		}),
-		_mp(&"heavy_q_charge", {
-			&"hips_pos": Vector3(0.0, -0.48, -0.10),
-			&"chest": Vector3(-20.0, 10.0, 0.0), &"head": Vector3(-18.0, -5.0, 0.0),
-			&"arm_r": Vector3(40.0, 0.0, 20.0), &"elbow_r": Vector3(20.0, 0.0, 0.0),
-			&"arm_l": Vector3(30.0, 0.0, -15.0), &"elbow_l": Vector3(30.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(-130.0, 40.0, 0.0),
-			&"leg_l": Vector3(-30.0, 0.0, -6.0), &"knee_l": Vector3(-70.0, 0.0, 0.0),
-			&"leg_r": Vector3(82.0, 0.0, 6.0), &"knee_r": Vector3(-105.0, 0.0, 0.0),
-		}),
-		_mp(&"leap_slash_back", {
-			&"hips_pos": Vector3(0.0, -0.08, 0.0),
-			&"chest": Vector3(-10.0, -23.0, 0.0), &"head": Vector3(5.0, 10.0, 0.0),
-			&"arm_r": Vector3(-10.0, 0.0, 20.0), &"elbow_r": Vector3(40.0, 0.0, 0.0),
-			&"arm_l": Vector3(20.0, 0.0, -20.0), &"elbow_l": Vector3(40.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(-55.0, 25.0, 6.0),
-			&"leg_l": Vector3(12.0, 0.0, -6.0), &"knee_l": Vector3(-16.0, 0.0, 0.0),
-			&"leg_r": Vector3(-10.0, 0.0, 6.0), &"knee_r": Vector3(-12.0, 0.0, 0.0),
-		}),
-		_mp(&"guardian_leap", {
-			&"hips_pos": Vector3(0.0, 0.08, 0.0),
-			&"chest": Vector3(-14.0, 0.0, 0.0), &"head": Vector3(6.0, 0.0, 0.0),
-			&"arm_r": Vector3(158.0, 0.0, 24.0), &"elbow_r": Vector3(26.0, 0.0, 0.0),
-			&"arm_l": Vector3(158.0, 0.0, -24.0), &"elbow_l": Vector3(26.0, 0.0, 0.0),
-			&"heavy_weapon": Vector3(162.0, 0.0, 0.0),
-			&"leg_l": Vector3(64.0, 0.0, -9.0), &"knee_l": Vector3(-102.0, 0.0, 0.0),
-			&"leg_r": Vector3(50.0, 0.0, 9.0), &"knee_r": Vector3(-92.0, 0.0, 0.0),
-		}),
-	]
-	var poses: Dictionary = {}
-	for entry in entries:
-		poses[entry[0]] = entry[1]
-	return poses
