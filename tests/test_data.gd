@@ -131,12 +131,15 @@ func _test_content_resources() -> void:
 		preview.free()
 	var mulan_preview := _preview_node("res://scenes/heroes/mulan_light_preview.tscn")
 	var mulan_anims: PackedStringArray = (mulan_preview.get_node(^"MotionAnim") as AnimationPlayer).get_animation_list()
-	_check(mulan_anims.has("leap_slash") and mulan_anims.has("light_slash") and mulan_anims.has("heavy_slash"), "Mulan preview lists every motion in the Animation panel")
-	_check(mulan_anims.has("idle_light") and mulan_anims.has("light_q_windmill"), "Mulan preview lists every pose in the Animation panel")
+	for id in MulanMoves.MOVE_IDS:
+		_check(mulan_anims.has(id), "Mulan preview lists the %s move in the Animation panel" % id)
+	_check(mulan_anims.size() == MulanMoves.MOVE_IDS.size(), "Mulan preview lists every move once")
 	mulan_preview.free()
 	var stickman_preview := _preview_node("res://scenes/heroes/swordsman_preview.tscn")
 	var stickman_anims: PackedStringArray = (stickman_preview.get_node(^"MotionAnim") as AnimationPlayer).get_animation_list()
-	_check(stickman_anims.has("idle") and stickman_anims.has("true_strike"), "Swordsman preview lists every pose in the Animation panel")
+	for id in Skills.MOVE_IDS:
+		_check(stickman_anims.has(id), "Swordsman preview lists the %s move in the Animation panel" % id)
+	_check(stickman_anims.size() == Skills.MOVE_IDS.size(), "Swordsman preview lists every move once")
 	stickman_preview.free()
 	var hero_showcase: HeroShowcase = load("res://scenes/heroes/hero_showcase.tscn").instantiate()
 	ctx._tree.root.add_child(hero_showcase)

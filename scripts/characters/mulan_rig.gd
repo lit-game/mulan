@@ -50,6 +50,15 @@ static var MULAN_POSES: Dictionary = _load_poses(MULAN_POSE_DIR)
 static var MOTION_CLIPS: Dictionary = _load_motion_clips()
 
 
+static func _pose_anims() -> Dictionary:
+	var by_name: Dictionary = {}
+	for path in RigAnim.list_tres_paths(MULAN_POSE_DIR):
+		var asset = load(path)
+		if asset is Animation and asset.resource_name != "":
+			by_name[StringName(asset.resource_name)] = asset
+	return by_name
+
+
 static func _load_motion_clips() -> Dictionary:
 	var clips: Dictionary = {}
 	for path in RigAnim.list_tres_paths(MOTION_DIR):
@@ -60,8 +69,22 @@ static func _load_motion_clips() -> Dictionary:
 	return clips
 
 
-func animation_dirs() -> Array[String]:
-	return [MULAN_POSE_DIR, MOTION_DIR]
+func animation_moves() -> Array:
+	var poses := _pose_anims()
+	var moves: Array = []
+	for id in MulanMoves.MOVE_IDS:
+		var move: MoveDef = load("%s/%s.tres" % [MulanMoves.MOVE_DIR, String(id)])
+		if move == null:
+			continue
+		var anim: Animation
+		if MOTION_CLIPS.has(move.anim):
+			anim = MOTION_CLIPS[move.anim]
+		elif poses.has(move.anim):
+			anim = RigAnim.build_move_motion(id, poses[move.anim], move.duration, move.windup)
+		else:
+			continue
+		moves.append([id, anim])
+	return moves
 
 var _form: StringName = &"light"
 var _blade_l_mat: StandardMaterial3D

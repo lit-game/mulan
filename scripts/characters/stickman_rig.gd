@@ -29,6 +29,15 @@ const POSES_DIR := "res://resources/poses/stickman"
 static var POSES: Dictionary = _load_poses(POSES_DIR)
 
 
+static func _pose_anims() -> Dictionary:
+	var by_name: Dictionary = {}
+	for path in RigAnim.list_tres_paths(POSES_DIR):
+		var asset = load(path)
+		if asset is Animation and asset.resource_name != "":
+			by_name[StringName(asset.resource_name)] = asset
+	return by_name
+
+
 static func _load_poses(dir_path: String) -> Dictionary:
 	var poses: Dictionary = {}
 	for path in RigAnim.list_tres_paths(dir_path):
@@ -37,6 +46,23 @@ static func _load_poses(dir_path: String) -> Dictionary:
 			var pose_name := StringName(asset.resource_name) if asset.resource_name != "" else StringName(path.get_file().get_basename())
 			poses[pose_name] = RigAnim.sample_tracks(asset, 0.0)
 	return poses
+
+
+func animation_moves() -> Array:
+	var poses := _pose_anims()
+	var moves: Array = []
+	for id in Skills.MOVE_IDS:
+		var move: MoveDef = load("%s/%s.tres" % [Skills.MOVE_DIR, String(id)])
+		if move == null:
+			continue
+		var base := String(move.anim)
+		var pose: Animation = poses.get(StringName(base + "_strike"))
+		if pose == null:
+			pose = poses.get(move.anim)
+		if pose == null:
+			continue
+		moves.append([id, RigAnim.build_move_motion(id, pose, move.duration, move.windup)])
+	return moves
 
 var _joints: Dictionary = {}
 var _spin: Node3D
@@ -83,10 +109,6 @@ func _process(delta: float) -> void:
 	_current_pos = _current_pos.lerp(_target_pos, k)
 	_apply()
 	_update_feedback()
-
-
-func animation_dirs() -> Array[String]:
-	return [POSES_DIR]
 
 
 ## Smoothly move to a named stance ("idle", "run", "<skill>_windup", ...).

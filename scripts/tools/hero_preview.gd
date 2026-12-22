@@ -73,21 +73,14 @@ func _clear_animations(ap: AnimationPlayer) -> void:
 		ap.remove_animation_library(lib_name)
 
 
-## Adds every pose and motion resource exposed by the rig to the AnimationPlayer
-## so the Animation panel lists all of them.
+## Adds one animation per move to the AnimationPlayer, named by move id and
+## referencing the move's existing pose/motion resource (no duplicated data).
 func _populate_animations(ap: AnimationPlayer, rig: Node3D) -> void:
-	if not rig.has_method(&"animation_dirs"):
+	if not rig.has_method(&"animation_moves"):
 		return
 	var lib := AnimationLibrary.new()
-	var seen: Dictionary = {}
-	for dir_path in rig.call(&"animation_dirs"):
-		for path in RigAnim.list_tres_paths(dir_path):
-			var asset = load(path)
-			if asset is Animation:
-				var anim_name := StringName(asset.resource_name) if asset.resource_name != "" else StringName(path.get_file().get_basename())
-				if not seen.has(anim_name):
-					seen[anim_name] = true
-					lib.add_animation(anim_name, asset)
+	for entry in rig.call(&"animation_moves"):
+		lib.add_animation(entry[0], entry[1])
 	if lib.get_animation_list().size() > 0:
 		ap.add_animation_library(&"", lib)
 
