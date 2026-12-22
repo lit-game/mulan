@@ -2,12 +2,15 @@ class_name HeroRegistry
 extends RefCounted
 ## Ordered roster of playable hero kits.
 
-const DEFAULT_ID := &"mulan"
-const ORDER: Array[StringName] = [&"mulan", &"swordsman"]
 const ROSTER_PATH := "res://resources/heroes/hero_roster.tres"
 
-static var _roster: HeroRoster = _load_roster()
-
+static var _roster_val: HeroRoster = _load_roster()
+static var _roster: HeroRoster:
+	get:
+		if Engine.is_editor_hint():
+			if _roster_val == null:
+				_roster_val = _load_roster()
+		return _roster_val
 
 static func ids() -> Array[StringName]:
 	var result: Array[StringName] = []
@@ -17,9 +20,7 @@ static func ids() -> Array[StringName]:
 
 
 static func default_id() -> StringName:
-	if _roster != null and _roster.default_id != &"":
-		return _roster.default_id
-	return DEFAULT_ID
+	return _roster.default_id
 
 
 static func has(id: StringName) -> bool:
@@ -44,27 +45,12 @@ static func definition(id: StringName) -> HeroDef:
 	return null
 
 
-static func create(id: StringName) -> Hero:
-	var hero := definition(id)
-	if hero != null and hero.kit_script != null:
-		return hero.kit_script.new() as Hero
-	match id:
-		&"mulan":
-			return MulanHero.new()
-		&"swordsman":
-			return SwordsmanHero.new()
-	push_error("Unknown hero id: %s" % id)
-	return null
-
-
 static func _load_roster() -> HeroRoster:
-	if not ResourceLoader.exists(ROSTER_PATH):
-		return null
-	var resource: Variant = load(ROSTER_PATH)
-	return resource as HeroRoster
+	assert(ResourceLoader.exists(ROSTER_PATH))
+	var roster := load(ROSTER_PATH) as HeroRoster
+	HeroCatalog.fill(roster)
+	return roster
 
 
 static func _heroes() -> Array[HeroDef]:
-	if _roster == null:
-		return []
 	return _roster.heroes

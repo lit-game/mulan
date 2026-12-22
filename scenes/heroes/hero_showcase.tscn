@@ -1,22 +1,12 @@
-[gd_scene load_steps=5 format=3 uid="uid://ut55slm13h1u"]
+[gd_scene load_steps=3 format=3 uid="uid://ut55slm13h1u"]
 
 [ext_resource type="Script" uid="uid://du5ex2od25sh0" path="res://scripts/tools/hero_showcase.gd" id="1_showcase"]
 [ext_resource type="Script" uid="uid://be5fwmq4ygtht" path="res://scripts/tools/hero_preview.gd" id="2_preview"]
-[ext_resource type="Script" uid="uid://binym4kqqa6da" path="res://scripts/resources/hero_def.gd" id="3_hero_def"]
-[ext_resource type="Resource" path="res://resources/heroes/mulan.tres" id="4_mulan"]
-[ext_resource type="Resource" path="res://resources/heroes/swordsman.tres" id="5_swordsman"]
 
 [node name="HeroShowcase" type="Node3D" unique_id=788144630]
 script = ExtResource("1_showcase")
-heroes = Array[ExtResource("3_hero_def")]([ExtResource("4_mulan"), ExtResource("5_swordsman")])
-active_hero = ExtResource("4_mulan")
-form = &"light"
-pose = &"idle_light"
 
 [node name="Preview" type="Node3D" parent="." unique_id=1568123063]
 script = ExtResource("2_preview")
-hero = ExtResource("4_mulan")
-form = &"light"
-pose = &"idle_light"
 
 [node name="MotionAnim" type="AnimationPlayer" parent="Preview"]

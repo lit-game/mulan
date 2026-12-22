@@ -3,7 +3,7 @@ class_name HeroShowcase
 extends Node3D
 
 var _hero: HeroDef
-var _form: StringName = &"light"
+var _form: StringName = &""
 var _pose: StringName = &""
 var _preview: HeroPreview
 
@@ -31,6 +31,10 @@ var _preview: HeroPreview
 
 
 func _ready() -> void:
+	if heroes.is_empty():
+		heroes.assign(HeroRegistry.heroes)
+	if _hero == null:
+		_hero = HeroRegistry.definition(HeroRegistry.default_id)
 	_apply()
 
 

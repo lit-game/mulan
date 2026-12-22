@@ -39,4 +39,6 @@ accent_color = Color(0.88, 0.62, 0.14, 1)
 kit_script = ExtResource("1_t7tkl")
 rig_script = ExtResource("29_x103d")
 summary = "Dual light blades and a heavy great sword."
+default_form = &"light"
+default_pose = &"idle_light"
 moves = Array[ExtResource("2_amwxg")]([ExtResource("3_xalhd"), ExtResource("4_4xxou"), ExtResource("5_81l4j"), ExtResource("6_llo2c"), ExtResource("7_hwkkf"), ExtResource("8_7xt40"), ExtResource("9_ucsh6"), ExtResource("10_sq867"), ExtResource("11_obfne"), ExtResource("12_j1e7m"), ExtResource("13_tsgpj"), ExtResource("14_74iou"), ExtResource("15_66nsi"), ExtResource("16_clm6n"), ExtResource("17_qhakm"), ExtResource("18_fvqts"), ExtResource("19_78xak"), ExtResource("20_o0r4u"), ExtResource("21_msmu5"), ExtResource("22_q36x0"), ExtResource("23_2xl7x"), ExtResource("24_mihpl"), ExtResource("25_dnwoq"), ExtResource("26_656rm"), ExtResource("27_goieo"), ExtResource("28_0d0bx")])

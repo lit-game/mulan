@@ -34,7 +34,6 @@ const ENEMY_KNOCKBACK := 8.0
 const KNOCKBACK_TIME := 0.18
 const MAX_HEALTH := 100
 const ENEMY_HIT_DAMAGE := 25
-const DEFAULT_HERO_ROSTER_PATH := "res://resources/heroes/hero_roster.tres"
 
 @export var hero_roster: HeroRoster
 @export var start_facing := Vector3(0.0, 0.0, -1.0)
@@ -136,10 +135,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _ensure_hero(id: StringName) -> Hero:
 	if not _heroes.has(id):
 		var definition := _hero_definition(id)
-		if definition != null and definition.kit_script != null:
-			_heroes[id] = definition.kit_script.new() as Hero
-		else:
-			_heroes[id] = HeroRegistry.create(id)
+		assert(definition != null)
+		assert(definition.kit_script != null)
+		_heroes[id] = definition.kit_script.new() as Hero
 	var hero := _heroes[id] as Hero
 	if hero != null:
 		hero.definition = _hero_definition(id)
@@ -186,42 +184,20 @@ func switch_to_index(index: int) -> bool:
 	return switch_hero(ids[index])
 
 
-func get_hero_roster() -> HeroRoster:
-	if hero_roster != null:
-		return hero_roster
-	return load(DEFAULT_HERO_ROSTER_PATH) as HeroRoster
-
-
 func get_hero_definition(id: StringName) -> HeroDef:
 	return _hero_definition(id)
 
 
 func _default_hero_id() -> StringName:
-	var roster := get_hero_roster()
-	if roster != null and roster.default_id != &"":
-		return roster.default_id
 	return HeroRegistry.default_id()
 
 
 func _hero_definition(id: StringName) -> HeroDef:
-	var roster := get_hero_roster()
-	if roster != null:
-		for hero in roster.heroes:
-			if hero.id == id:
-				return hero
 	return HeroRegistry.definition(id)
 
 
 func _hero_ids() -> Array[StringName]:
-	var result: Array[StringName] = []
-	var roster := get_hero_roster()
-	if roster != null:
-		for hero in roster.heroes:
-			result.append(hero.id)
-	if result.is_empty():
-		return HeroRegistry.ids()
-	return result
-
+	return HeroRegistry.ids()
 
 func get_hero() -> Hero:
 	return _hero

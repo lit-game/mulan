@@ -12,7 +12,7 @@ All game data lives in `.tres` files under `resources/`. GDScript reads these re
 | `resources/moves/swordsman/` | `MoveDef` per Swordsman move | `Skills._load_defs()` |
 | `resources/poses/mulan/` | `PoseDef` per Mulan rig pose | `MulanRig.MULAN_POSES` |
 | `resources/poses/stickman/` | `PoseDef` per Swordsman rig pose | `StickmanRig.POSES` |
-| `resources/heroes/` | `HeroDef` + `HeroRoster` | `HeroRegistry` |
+| `resources/heroes/` | `HeroDef` + `HeroRoster` | `HeroCatalog`, `HeroRegistry` |
 | `resources/monsters/` | `MonsterDef` / `RoamingMonsterDef` | Monster scripts |
 | `resources/worlds/` | `ArenaDef` + `WorldDef` | `Main`, `Arena` |
 | `resources/ui/` | `UiThemeDef` + `UiLayout` | `Hud`, `PauseMenu`, `MobileControls` |
@@ -71,8 +71,8 @@ Edit `.tres` files directly in the Godot editor. Move/hero/monster/world/UI reso
 
 ### New hero
 
-1. Create a `HeroDef` resource with `kit_script` and `rig_script`.
-2. Add it to `resources/heroes/hero_roster.tres`.
+1. Create a `HeroDef` resource with `kit_script` and `rig_script` in `resources/heroes/`.
+2. `HeroCatalog` auto-discovers every `HeroDef` in that directory (ordered by id); `hero_roster.tres` only holds `default_id`.
 3. The hero appears in `PauseMenu` and `HeroShowcase` automatically.
 
 ## Testing

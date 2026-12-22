@@ -19,4 +19,5 @@ accent_color = Color(0.78, 0.14, 0.1, 1)
 kit_script = ExtResource("1_jfgun")
 rig_script = ExtResource("9_220vw")
 summary = "Great sword charge skills and tackle."
+default_pose = &"idle"
 moves = Array[ExtResource("2_kwwhu")]([ExtResource("3_rar0m"), ExtResource("4_jkphu"), ExtResource("5_ts7ov"), ExtResource("6_kfsfo"), ExtResource("7_g4af6"), ExtResource("8_ty7x7")])

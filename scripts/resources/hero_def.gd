@@ -8,3 +8,6 @@ extends Resource
 @export var rig_script: Script
 @export var summary: String = ""
 @export var moves: Array[MoveDef] = []
+## Default stance shown when a preview/showcase does not override it.
+@export var default_form: StringName = &""
+@export var default_pose: StringName = &""

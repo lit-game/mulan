@@ -54,9 +54,9 @@ func _rebuild() -> void:
 	elif rig.has_method(&"_build"):
 		rig.call(&"_build")
 	if rig.has_method(&"set_form"):
-		rig.call(&"set_form", form if form != &"" else &"light")
+		rig.call(&"set_form", _resolve_form())
 	if rig.has_method(&"set_pose"):
-		rig.call(&"set_pose", pose if pose != &"" else &"idle_light")
+		rig.call(&"set_pose", _resolve_pose())
 	rig._current = rig._target.duplicate(true)
 	rig._current_pos = rig._target_pos
 	if rig.has_method(&"_apply"):
@@ -85,8 +85,21 @@ func _populate_animations(ap: AnimationPlayer, rig: Node3D) -> void:
 		ap.add_animation_library(&"", lib)
 
 
+func _resolve_form() -> StringName:
+	if form != &"":
+		return form
+	return _hero.default_form if _hero != null else &""
+
+
+func _resolve_pose() -> StringName:
+	if pose != &"":
+		return pose
+	return _hero.default_pose if _hero != null else &""
+
+
 func _play_default_animation(ap: AnimationPlayer) -> void:
-	if pose != &"" and ap.has_animation(pose):
-		ap.play(pose)
+	var default_pose := _resolve_pose()
+	if default_pose != &"" and ap.has_animation(default_pose):
+		ap.play(default_pose)
 	elif ap.get_animation_list().size() > 0:
 		ap.play(ap.get_animation_list()[0])
