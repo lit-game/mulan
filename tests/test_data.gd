@@ -125,7 +125,7 @@ func _test_content_resources() -> void:
 		"res://scenes/showcase/hero.tscn",
 	]:
 		var preview := _preview_node(path)
-		_check(preview.hero != null and preview.get_child_count() == 3, "%s builds an editor rig preview" % path)
+		_check(preview.character != null and preview.get_child_count() == 3, "%s builds an editor rig preview" % path)
 		preview.free()
 	var mulan_preview := _preview_node("res://scenes/showcase/hero.tscn")
 	var mulan_anims: PackedStringArray = (mulan_preview.get_node(^"MotionAnim") as AnimationPlayer).get_animation_list()
@@ -134,7 +134,7 @@ func _test_content_resources() -> void:
 	_check(mulan_anims.size() == MulanMoves.MOVE_IDS.size(), "Mulan preview lists every move once")
 	mulan_preview.free()
 	var stickman_preview := _preview_node("res://scenes/showcase/hero.tscn")
-	stickman_preview.hero = &"swordsman"
+	stickman_preview.character = &"swordsman"
 	var stickman_anims: PackedStringArray = (stickman_preview.get_node(^"MotionAnim") as AnimationPlayer).get_animation_list()
 	for id in Skills.MOVE_IDS:
 		_check(stickman_anims.has(id), "Swordsman preview lists the %s move in the Animation panel" % id)
@@ -149,15 +149,15 @@ func _test_content_resources() -> void:
 	_check(pose_opt.item_count == MulanRig.MULAN_POSES.size(), "preview pose widget lists every Mulan pose")
 	hero_opt.select(1)
 	hero_opt.emit_signal(&"item_selected", 1)
-	_check(widget_preview.hero == HeroRegistry.heroes[1].id, "selecting a hero in the widget switches the preview")
+	_check(widget_preview.character == HeroRegistry.heroes[1].id, "selecting a hero in the widget switches the preview")
 	_check(form_opt.item_count == 0, "Swordsman has no forms in the widget")
 	widget_preview.free()
 	var inspector_preview := _preview_node("res://scenes/showcase/hero.tscn")
 	var prop_hero := {}
 	for prop in inspector_preview.call(&"_get_property_list"):
-		if prop.name == "hero":
+		if prop.name == "character":
 			prop_hero = prop
-	_check(prop_hero.get("hint") == PROPERTY_HINT_ENUM and prop_hero.get("hint_string") == "mulan,swordsman", "hero is an inspector dropdown of the roster")
+	_check(prop_hero.get("hint") == PROPERTY_HINT_ENUM and prop_hero.get("hint_string") == "mulan,swordsman", "character is an inspector dropdown of the roster")
 	var prop_form := {}
 	var prop_pose := {}
 	for prop in inspector_preview.call(&"_get_property_list"):
@@ -170,11 +170,18 @@ func _test_content_resources() -> void:
 	inspector_preview.form = &"heavy"
 	_check(inspector_preview.get_node(^"Rig").get(&"_form") == &"heavy", "changing the inspector form rebuilds the rig in the editor")
 	inspector_preview.free()
-	var monster_showcase: Node = load("res://scenes/showcase/monster.tscn").instantiate()
+	var monster_showcase: MonsterPreview = load("res://scenes/showcase/monster.tscn").instantiate()
 	ctx._tree.root.add_child(monster_showcase)
-	var showcase_training: TrainingMonster = monster_showcase.get_node("TrainingMonster")
-	var showcase_roaming: RoamingMonster = monster_showcase.get_node("RoamingMonster")
-	_check(showcase_training._visual != null and showcase_roaming._visual != null, "monster showcase builds both monsters")
+	_check(monster_showcase.character == MonsterRegistry.default_id, "monster showcase defaults to the registry default monster")
+	_check(monster_showcase.get_child_count() == 2, "monster showcase builds the monster and its widget overlay")
+	var monster_prop := {}
+	for prop in monster_showcase.call(&"_get_property_list"):
+		if prop.name == "character":
+			monster_prop = prop
+	_check(monster_prop.get("hint") == PROPERTY_HINT_ENUM and monster_prop.get("hint_string") == "roaming,training", "monster is an inspector dropdown of the roster")
+	monster_showcase.character = &"roaming"
+	var showcase_monster: TrainingMonster = monster_showcase.get_child(1)
+	_check(showcase_monster.definition == MonsterRegistry.definition(&"roaming"), "selecting a monster in the showcase switches the monster")
 	monster_showcase.free()
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	# _check((main.get_node("Player") as Player).hero_roster != null, "player scene exposes its hero roster resource")
