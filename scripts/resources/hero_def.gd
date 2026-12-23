@@ -1,8 +1,6 @@
 class_name HeroDef
-extends Resource
+extends CharacterDef
 
-@export var id: StringName = &""
-@export var display_name: String = ""
 @export var accent_color: Color = Color.WHITE
 @export var kit_script: Script
 @export var rig_script: Script

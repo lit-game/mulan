@@ -1,9 +1,6 @@
 class_name MonsterDef
-extends Resource
+extends CharacterDef
 
-@export var id: StringName = &""
-@export var display_name: String = ""
-@export var max_health: int = 100
 @export var hit_radius: float = 0.66
 @export var revive_delay: float = 2.0
 @export var attack_radius: float = 2.1

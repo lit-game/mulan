@@ -8,18 +8,17 @@ const default_id: StringName = &"mulan"
 const DIR := "res://resources/heroes"
 
 
-class HeroCatalog:
-	static func discover() -> Array[HeroDef]:
-		var heroes: Array[HeroDef] = []
-		for path in RigAnim.list_tres_paths(DIR):
-			var asset = load(path)
-			assert(asset is HeroDef)
-			heroes.append(asset)
-		heroes.sort_custom(func(a: HeroDef, b: HeroDef) -> bool: return String(a.id) < String(b.id))
-		return heroes
+static func _discover() -> Array[HeroDef]:
+	# gdscript lacks list comprehension...
+	#  and Array type cast did not works
+	var result: Array[HeroDef] = []
+	for asset in CharacterDiscover.new(DIR).discover():
+		assert(asset is HeroDef)
+		result.append(asset)
+	return result
 
 
-static var _heroes_val := HeroCatalog.discover()
+static var _heroes_val := _discover()
 static var heroes: Array[HeroDef]:
 	get:
 		return _heroes_val
