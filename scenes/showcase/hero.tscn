@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://ut55slm13h1u"]
+
+[ext_resource type="Script" uid="uid://be5fwmq4ygtht" path="res://scripts/tools/showcase/hero.gd" id="1_preview"]
+
+[node name="HeroShowcase" type="Node3D" unique_id=788144630]
+script = ExtResource("1_preview")
+
+[node name="MotionAnim" type="AnimationPlayer" parent="."]

@@ -87,6 +87,20 @@ func animation_moves() -> Array:
 		moves.append([id, anim])
 	return moves
 
+
+## Sorted pose names for the preview widgets.
+func pose_names() -> Array[StringName]:
+	var names: Array[StringName] = []
+	for key in MULAN_POSES:
+		names.append(StringName(key))
+	names.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	return names
+
+
+## Stance forms accepted by set_form().
+func form_names() -> Array[StringName]:
+	return [&"light", &"heavy"]
+
 var _form: StringName = &"light"
 var _blade_l_mat: StandardMaterial3D
 var _blade_r_mat: StandardMaterial3D

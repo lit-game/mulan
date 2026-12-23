@@ -64,6 +64,20 @@ func animation_moves() -> Array:
 		moves.append([id, RigAnim.build_move_motion(id, pose, move.duration, move.windup, JOINTS)])
 	return moves
 
+
+## Sorted pose names for the preview widgets.
+func pose_names() -> Array[StringName]:
+	var names: Array[StringName] = []
+	for key in POSES:
+		names.append(StringName(key))
+	names.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	return names
+
+
+## This rig has no stance forms.
+func form_names() -> Array[StringName]:
+	return []
+
 var _joints: Dictionary = {}
 var _spin: Node3D
 var _ring: MeshInstance3D

@@ -122,32 +122,55 @@ func _test_content_resources() -> void:
 	_check(load("res://resources/worlds/paper_dawn.tres") is WorldDef, "world lighting is an editable resource")
 	_check(load("res://resources/ui/ink_theme.tres") is UiThemeDef, "UI theme is an editable resource")
 	for path in [
-		"res://scenes/heroes/mulan_light_preview.tscn",
-		"res://scenes/heroes/mulan_heavy_preview.tscn",
-		"res://scenes/heroes/swordsman_preview.tscn",
+		"res://scenes/showcase/hero.tscn",
 	]:
 		var preview := _preview_node(path)
-		_check(preview.hero != null and preview.get_child_count() == 2, "%s builds an editor rig preview" % path)
+		_check(preview.hero != null and preview.get_child_count() == 3, "%s builds an editor rig preview" % path)
 		preview.free()
-	var mulan_preview := _preview_node("res://scenes/heroes/mulan_light_preview.tscn")
+	var mulan_preview := _preview_node("res://scenes/showcase/hero.tscn")
 	var mulan_anims: PackedStringArray = (mulan_preview.get_node(^"MotionAnim") as AnimationPlayer).get_animation_list()
 	for id in MulanMoves.MOVE_IDS:
 		_check(mulan_anims.has(id), "Mulan preview lists the %s move in the Animation panel" % id)
 	_check(mulan_anims.size() == MulanMoves.MOVE_IDS.size(), "Mulan preview lists every move once")
 	mulan_preview.free()
-	var stickman_preview := _preview_node("res://scenes/heroes/swordsman_preview.tscn")
+	var stickman_preview := _preview_node("res://scenes/showcase/hero.tscn")
+	stickman_preview.hero = &"swordsman"
 	var stickman_anims: PackedStringArray = (stickman_preview.get_node(^"MotionAnim") as AnimationPlayer).get_animation_list()
 	for id in Skills.MOVE_IDS:
 		_check(stickman_anims.has(id), "Swordsman preview lists the %s move in the Animation panel" % id)
 	_check(stickman_anims.size() == Skills.MOVE_IDS.size(), "Swordsman preview lists every move once")
 	stickman_preview.free()
-	var hero_showcase: HeroShowcase = load("res://scenes/heroes/hero_showcase.tscn").instantiate()
-	ctx._tree.root.add_child(hero_showcase)
-	var showcase_preview: HeroPreview = hero_showcase.get_node("Preview")
-	_check(hero_showcase.get_child_count() == 1, "hero showcase shows one hero at a time")
-	_check(showcase_preview.hero != null and showcase_preview.get_child_count() == 2, "hero showcase preview builds a rig")
-	hero_showcase.free()
-	var monster_showcase: Node = load("res://scenes/monsters/monster_showcase.tscn").instantiate()
+	var widget_preview := _preview_node("res://scenes/showcase/hero.tscn")
+	var hero_opt: OptionButton = widget_preview.get_node(^"PreviewUI/Box").get_child(1)
+	var form_opt: OptionButton = widget_preview.get_node(^"PreviewUI/Box").get_child(3)
+	var pose_opt: OptionButton = widget_preview.get_node(^"PreviewUI/Box").get_child(5)
+	_check(hero_opt.item_count == HeroRegistry.heroes.size(), "preview hero widget lists every hero")
+	_check(form_opt.item_count == 2, "preview form widget lists Mulan's two forms")
+	_check(pose_opt.item_count == MulanRig.MULAN_POSES.size(), "preview pose widget lists every Mulan pose")
+	hero_opt.select(1)
+	hero_opt.emit_signal(&"item_selected", 1)
+	_check(widget_preview.hero == HeroRegistry.heroes[1].id, "selecting a hero in the widget switches the preview")
+	_check(form_opt.item_count == 0, "Swordsman has no forms in the widget")
+	widget_preview.free()
+	var inspector_preview := _preview_node("res://scenes/showcase/hero.tscn")
+	var prop_hero := {}
+	for prop in inspector_preview.call(&"_get_property_list"):
+		if prop.name == "hero":
+			prop_hero = prop
+	_check(prop_hero.get("hint") == PROPERTY_HINT_ENUM and prop_hero.get("hint_string") == "mulan,swordsman", "hero is an inspector dropdown of the roster")
+	var prop_form := {}
+	var prop_pose := {}
+	for prop in inspector_preview.call(&"_get_property_list"):
+		if prop.name == "form":
+			prop_form = prop
+		elif prop.name == "pose":
+			prop_pose = prop
+	_check(prop_form.get("hint") == PROPERTY_HINT_ENUM and prop_form.get("hint_string") == "light,heavy", "form is an inspector dropdown of the rig forms")
+	_check(prop_pose.get("hint") == PROPERTY_HINT_ENUM and prop_pose.get("hint_string").split(",", false).size() == MulanRig.MULAN_POSES.size(), "pose is an inspector dropdown of the rig poses")
+	inspector_preview.form = &"heavy"
+	_check(inspector_preview.get_node(^"Rig").get(&"_form") == &"heavy", "changing the inspector form rebuilds the rig in the editor")
+	inspector_preview.free()
+	var monster_showcase: Node = load("res://scenes/showcase/monster.tscn").instantiate()
 	ctx._tree.root.add_child(monster_showcase)
 	var showcase_training: TrainingMonster = monster_showcase.get_node("TrainingMonster")
 	var showcase_roaming: RoamingMonster = monster_showcase.get_node("RoamingMonster")

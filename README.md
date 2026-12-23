@@ -32,13 +32,13 @@ Edit `.tres` files directly in the Godot editor. Move/hero/monster/world/UI reso
 
 ## Animation View Workflow
 
-1. Open a preview scene: `scenes/heroes/mulan_light_preview.tscn`, `mulan_heavy_preview.tscn`, `swordsman_preview.tscn`, or `hero_showcase.tscn`.
+1. Open the preview scene: `scenes/characters/hero_showcase.tscn`.
 2. Select `MotionAnim` (the `AnimationPlayer`) in the scene tree.
 3. The Animation panel lists **one animation per move** for the active rig — 26 Mulan moves or 6 Swordsman moves. Authored `MotionDef`s (e.g. `leap_slash`) take precedence; the rest are built from the move's pose at runtime. Switch between them in the animation dropdown.
 4. Play/scrub to preview the rig in the 3D viewport. The rig's procedural `_process()` is disabled (`_anim_driven = true`) while an AnimationPlayer drives it.
 5. Edit keyframes in the Animation panel and save the animation resource.
 
-`HeroPreview._populate_animations()` asks the active rig for `animation_moves()`, then adds each move's animation to the `AnimationPlayer` library. The preview scenes contain only a bare `AnimationPlayer` node — no hardcoded animation references. Switching heroes in `hero_showcase.tscn` rebuilds the library for the new rig.
+`HeroPreview._populate_animations()` asks the active rig for `animation_moves()`, then adds each move's animation to the `AnimationPlayer` library. The preview scenes contain only a bare `AnimationPlayer` node — no hardcoded animation references. Switching the hero (inspector dropdown or runtime overlay) rebuilds the library for the new rig.
 
 ### How the preview builds the rig
 
@@ -47,7 +47,7 @@ Edit `.tres` files directly in the Godot editor. Move/hero/monster/world/UI reso
 1. Creates a rig from `HeroDef.rig_script`, sets `_built = true` to prevent the deferred `_ready()` from double-building.
 2. Calls `_build_mulan()` / `_build()` synchronously so joints exist before the AnimationPlayer tries to drive them.
 3. Sets form and pose, copies `_target` → `_current`, and calls `_apply()`.
-4. Populates the `MotionAnim` library with all pose and motion resources, sets `rig._anim_driven = true`, and plays the current pose animation.
+4. Populates the `MotionAnim` library with one animation per move, sets `rig._anim_driven = true`, and plays the current pose animation.
 
 ## Adding Content
 
@@ -73,7 +73,7 @@ Edit `.tres` files directly in the Godot editor. Move/hero/monster/world/UI reso
 
 1. Create a `HeroDef` resource with `kit_script` and `rig_script` in `resources/heroes/`.
 2. `HeroCatalog` auto-discovers every `HeroDef` in that directory (ordered by id)
-3. The hero appears in `PauseMenu` and `HeroShowcase` automatically.
+3. The hero appears in `PauseMenu` and the `HeroPreview` dropdowns automatically.
 
 ## Testing
 
