@@ -1,29 +1,27 @@
 @tool
 @abstract
-class_name ShowcaseUtils
+class_name CharacterShowcase
 extends Node3D
+## Shared showcase scaffold for heroes and monsters: the active character is
+## auto-discovered and selectable via an inspector dropdown and a runtime
+## overlay; rig subclasses add form/pose items.
 
-var _hero := HeroRegistry.definition(HeroRegistry.default_id)
-
+var _character: CharacterDef
 var _rebuilt := false
 var _rig: Node3D
 var _ui: CanvasLayer
-
-var _hero_opt: OptionButton
+var _character_opt: OptionButton
 
 class Item:
 	var opt: OptionButton
 	var name: StringName
 	var show_ui_ge: int
-	var utils: ShowcaseUtils
-	func _init(utils_: ShowcaseUtils, name_: StringName, show_ui_ge_ := 0) -> void:
+	var utils: CharacterShowcase
+	func _init(utils_: CharacterShowcase, name_: StringName, show_ui_ge_ := 0) -> void:
 		self.name = name_
 		self.show_ui_ge = show_ui_ge_
 		self.utils = utils_
 	var _val: StringName
-	func _set_hero(h: HeroDef) -> void:
-		_val = h.get("default_"+String(name))
-		assert(_val != null)
 	var val: StringName:
 		get: return _val
 		set(v):
@@ -32,45 +30,49 @@ class Item:
 
 	var names: Array[StringName]:
 		get:
-			var meth_name: StringName = name+"_names"
+			var meth_name: StringName = name + "_names"
 			var _rig := utils._rig
-			if _rig.has_method(meth_name):
+			if _rig != null and _rig.has_method(meth_name):
 				return _rig.call(meth_name)
 			return []
 
 @abstract
-func get_pose_item() -> Item
-
-@abstract
 func get_items() -> Array[Item]
 
-func add_item(name: StringName) -> void:
-	get_items().append(Item.new(self, name))
+@abstract
+func _default_character() -> CharacterDef
 
-func _set_hero(h: CharacterDef) -> void:
-	assert(h != null)
-	_hero = h
-	for i in get_items():
-		i._set_hero(h)
+@abstract
+func _characters() -> Array[CharacterDef]
+
+
+func _init() -> void:
+	_character = _default_character()
 
 
 func _ready() -> void:
-	_set_hero(_hero)
+	_sync_item_defaults()
 	_build_ui()
 	_rebuild()
 
 
-## Exposes hero/form/pose as inspector dropdowns whose items come from the
-## roster and the active rig, so they can be changed in the editor without
-## running the scene.
-var hero: StringName:
-	get: return _hero.id
-	set(v): _set_hero_by_id(v)
+## The selected character id; inspector dropdown and runtime overlay target.
+var character: StringName:
+	get: return _character.id
+	set(v): _set_character_by_id(v)
+
+
+func _sync_item_defaults() -> void:
+	for i in get_items():
+		i._val = _character.get("default_" + String(i.name))
+
 
 func _get(k: StringName):
 	for i in get_items():
 		if i.name == k: return i.val
 	return null
+
+
 func _set(k: StringName, v: Variant) -> bool:
 	for i in get_items():
 		if i.name == k:
@@ -78,11 +80,15 @@ func _set(k: StringName, v: Variant) -> bool:
 			return true
 	return false
 
+
+## Exposes character/form/pose as inspector dropdowns whose items come from the
+## registry and the active rig, so they can be changed in the editor without
+## running the scene.
 func _get_property_list() -> Array[Dictionary]:
 	var props: Array[Dictionary] = []
-	var hero_ids := PackedStringArray()
-	for hero_def in HeroRegistry.heroes:
-		hero_ids.append(String(hero_def.id))
+	var character_ids := PackedStringArray()
+	for character_def in _characters():
+		character_ids.append(String(character_def.id))
 	var add_item = func(name_: String, hint: String) -> void:
 		props.append({
 			"name": name_,
@@ -92,7 +98,7 @@ func _get_property_list() -> Array[Dictionary]:
 			"usage": PROPERTY_USAGE_DEFAULT,
 		})
 
-	add_item.call("hero", ",".join(hero_ids))
+	add_item.call("character", ",".join(character_ids))
 	for i in get_items():
 		var names = i.names
 		if names.size() > i.show_ui_ge:
@@ -125,10 +131,14 @@ func _rebuild() -> void:
 			continue
 		remove_child(child)
 		child.queue_free()
-	var rig := _hero.rig_script.new() as Node3D
-	if rig == null:
-		_rig = null
+	if _character is MonsterDef:
+		var monster := TrainingMonster.new()
+		monster.definition = _character
+		add_child(monster)
+		_rig = monster
+		_refresh_widgets()
 		return
+	var rig := _character.rig_script.new() as Node3D
 	_rig = rig
 	rig.name = &"Rig"
 	rig._built = true
@@ -170,25 +180,27 @@ func _populate_animations(ap: AnimationPlayer, rig: Node3D) -> void:
 		ap.add_animation_library(&"", lib)
 
 
-func _resolve_hero(value: Variant) -> HeroDef:
-	if value is HeroDef:
+func _resolve_character(value: Variant) -> CharacterDef:
+	if value is CharacterDef:
 		return value
 	var key := String(value)
-	for hero_def in HeroRegistry.heroes:
-		if String(hero_def.id) == key or hero_def.display_name == key:
-			return hero_def
-	assert(false, "unreachable")
-	return null
+	for character_def in _characters():
+		if String(character_def.id) == key or character_def.display_name == key:
+			return character_def
+	assert(false, "unknown character: %s" % key)
+	return _default_character()
 
 
 func _play_default_animation(ap: AnimationPlayer) -> void:
-	var _pose_item := get_pose_item()
-	if _pose_item == null: return
-	var default_pose := _pose_item.val
-	if default_pose != &"" and ap.has_animation(default_pose):
-		ap.play(default_pose)
-	elif ap.get_animation_list().size() > 0:
-		ap.play(ap.get_animation_list()[0])
+	for i in get_items():
+		if i.name != &"pose":
+			continue
+		var default_pose := i.val
+		if default_pose != &"" and ap.has_animation(default_pose):
+			ap.play(default_pose)
+		elif ap.get_animation_list().size() > 0:
+			ap.play(ap.get_animation_list()[0])
+		return
 
 
 ## Runtime/game-view overlay; the inspector dropdowns cover editor-time selection.
@@ -208,9 +220,23 @@ func _build_ui() -> void:
 	box.offset_bottom = 180.0
 	box.add_theme_constant_override(&"separation", 4)
 	_ui.add_child(box)
-	_hero_opt = _add_row(box, "Hero")
+	_character_opt = _add_row(box, "Character")
+	_character_opt.item_selected.connect(_on_character_selected)
 	for i in get_items():
 		i.opt = _add_row(box, i.name)
+		i.opt.item_selected.connect(_on_item_selected.bind(i))
+
+
+func _on_character_selected(index: int) -> void:
+	var characters := _characters()
+	if index < 0 or index >= characters.size():
+		return
+	_set_character_by_id(characters[index].id)
+
+
+func _on_item_selected(index: int, item: Item) -> void:
+	item.val = StringName(item.opt.get_item_text(index))
+
 
 func _add_row(box: VBoxContainer, label_text: String) -> OptionButton:
 	var label := Label.new()
@@ -222,24 +248,23 @@ func _add_row(box: VBoxContainer, label_text: String) -> OptionButton:
 	return opt
 
 
-func _populate_heroes() -> void:
-	_hero_opt.clear()
-	for i in HeroRegistry.heroes.size():
-		_hero_opt.add_item(HeroRegistry.heroes[i].display_name, i)
-	var idx := HeroRegistry.heroes.find(_hero)
+func _populate_characters() -> void:
+	_character_opt.clear()
+	var characters := _characters()
+	for i in characters.size():
+		_character_opt.add_item(characters[i].display_name, i)
+	var idx := characters.find(_character)
 	if idx >= 0:
-		_hero_opt.select(idx)
+		_character_opt.select(idx)
 
 
-## Repopulates the form/pose lists from the built rig and syncs the selection.
+## Repopulates the character/item lists from the registry and built rig.
 func _refresh_widgets() -> void:
-	_populate_heroes()
-
+	_populate_characters()
 	for it in get_items():
 		it.opt.clear()
 		for n in it.names:
 			it.opt.add_item(n)
-
 		var cur := it.val
 		var idx := -1
 		for i in it.opt.item_count:
@@ -250,8 +275,8 @@ func _refresh_widgets() -> void:
 			it.opt.select(idx)
 
 
-func _set_hero_by_id(id: StringName) -> void:
-	var h := HeroRegistry.definition(id)
-	_set_hero(h)
+func _set_character_by_id(id: StringName) -> void:
+	_character = _resolve_character(id)
+	_sync_item_defaults()
 	_rebuilt = false
 	_rebuild()
