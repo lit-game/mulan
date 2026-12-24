@@ -46,7 +46,6 @@ var _heavy_chain_index := 0
 var _queued_pursuit := false
 var _heavy_e_step_cycle := -1
 var _heavy_e_paid_cycle := -1
-var _heavy_e_refresh_pending := false
 var _pending_impacts: Array[Dictionary] = []
 
 var _sword_phase := SwordPhase.NONE
@@ -207,12 +206,10 @@ func on_deflect(_center: Vector3) -> void:
 	_grant_deflect_reward()
 	match _action.id:
 		MulanMoves.ID_HQ_RUSH, MulanMoves.ID_HQ_SLASH:
-			if petals + 0.0001 >= MulanMoves.MAX_PETALS:
-				_heavy_q_pressing = false
-				_heavy_q_hold = 0.0
-				_heavy_q_consumed = false
-				_queued_pursuit = false
-				_start_pursuit()
+			_heavy_q_pressing = false
+			_heavy_q_hold = 0.0
+			_heavy_q_consumed = false
+			_queued_pursuit = true
 
 
 func on_counter(_center: Vector3) -> void:
@@ -509,8 +506,7 @@ func _finish_action() -> void:
 			_add_resolve(MulanMoves.RESOLVE_ON_LIGHT_T)
 			free_pursuit_ready = true
 		MulanMoves.ID_HQ_SLASH, MulanMoves.ID_HQ_PURSUIT:
-			if _refresh_heavy_e():
-				return
+			pass
 
 	if _buffered_slot != -1:
 		var slot := _buffered_slot
@@ -539,7 +535,6 @@ func _cancel_action_for_roll() -> void:
 	_light_q_recast_left = 0.0
 	_heavy_e_step_cycle = -1
 	_heavy_e_paid_cycle = -1
-	_heavy_e_refresh_pending = false
 	_heavy_q_pressing = false
 	_heavy_q_hold = 0.0
 	_heavy_q_consumed = false
@@ -573,7 +568,6 @@ func _try_start_heavy_e_buffered_action() -> bool:
 		_buffered_slot = -1
 		match slot:
 			Slot.Q:
-				_heavy_e_refresh_pending = true
 				_start_heavy_q_cast()
 				return true
 			Slot.R:
@@ -602,16 +596,6 @@ func _start_heavy_q_cast() -> void:
 		_start_pursuit()
 	else:
 		_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_RUSH))
-
-
-## Restarts Rapid Bloom from its first slash after a short Q interrupt.
-func _refresh_heavy_e() -> bool:
-	if not _heavy_e_refresh_pending:
-		return false
-	_heavy_e_refresh_pending = false
-	if form != MulanMoves.Form.HEAVY:
-		return false
-	return _start_rapid_bloom()
 
 
 func _start_rapid_bloom() -> bool:
@@ -1012,7 +996,6 @@ func _finish_heavy_q_rush() -> void:
 ## pursuit) escalates it to the giant-sword Cangpo Assault.
 func _resolve_heavy_q_followup() -> void:
 	if _heavy_q_pressing and not _heavy_q_consumed:
-		_heavy_e_refresh_pending = false
 		player.set_state(Player.State.FREE)
 		return
 	if _queued_pursuit or _heavy_q_consumed:
