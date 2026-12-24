@@ -37,6 +37,7 @@ var health := MAX_HEALTH
 var hit_radius := HIT_RADIUS
 
 var _alive := true
+var _anim_driven := false
 var _flash := 0.0
 var _squash := 0.0
 var _death_anim := 0.0
@@ -108,10 +109,11 @@ func _process(delta: float) -> void:
 				_revive()
 
 	var death := _death_anim * _death_anim * (3.0 - 2.0 * _death_anim)
-	_visual.rotation_degrees.x = -90.0 * death
-	_visual.position.y = 0.70 * death
-	var scale_factor := lerpf(1.0, 0.82, death) * (1.0 + 0.03 * _attack_glow)
-	_visual.scale = Vector3(1.0 + 0.07 * _squash, 1.0 - 0.11 * _squash, 1.0 + 0.07 * _squash) * scale_factor
+	if not _anim_driven:
+		var pose := _sample_motion(_def().idle_anim, fposmod(_time * 0.5, 1.0))
+		if _attack_phase == AttackPhase.TELEGRAPH:
+			pose = _sample_motion(_def().charge_anim, 1.0 - clampf(_attack_clock / _def().attack_windup, 0.0, 1.0))
+		_apply_pose(pose, death)
 	var body_color := _def().body_color
 	var paper_color := _def().paper_color
 	var seal_color := _def().seal_color
@@ -121,10 +123,20 @@ func _process(delta: float) -> void:
 	_ink_mat.albedo_color = seal_glow.lerp(paper_color, _flash * 0.7)
 
 	_halo.visible = _alive
-	if _halo.visible:
-		_halo.rotation.y += delta * (0.7 + 5.5 * _attack_glow)
+	if _halo.visible and not _anim_driven:
 		_halo.position.y = 2.62 + sin(_time * 1.4) * 0.06
 	_update_attack_marker()
+
+
+## Applies a sampled monster pose (degrees) on top of the death collapse.
+func _apply_pose(pose: Dictionary, death: float) -> void:
+	var visual_rot: Vector3 = pose.get(&"visual", Vector3.ZERO)
+	_visual.rotation_degrees = Vector3(visual_rot.x - 90.0 * death, visual_rot.y, visual_rot.z)
+	_visual.position.y = pose.get(&"hips_pos", Vector3.ZERO).y + 0.70 * death
+	var halo_rot: Vector3 = pose.get(&"halo", Vector3.ZERO)
+	_halo.rotation = Vector3(deg_to_rad(halo_rot.x), deg_to_rad(halo_rot.y), deg_to_rad(halo_rot.z))
+	var scale_factor := lerpf(1.0, 0.82, death) * (1.0 + 0.03 * _attack_glow)
+	_visual.scale = Vector3(1.0 + 0.07 * _squash, 1.0 - 0.11 * _squash, 1.0 + 0.07 * _squash) * scale_factor
 
 
 ## Called by attacks. [param emphasis] is the charge level (0..3).
@@ -254,6 +266,36 @@ func _apply_definition() -> void:
 
 
 const MODEL_SCENE := "res://scenes/characters/training_monster.tscn"
+const MOTION_DIR := "res://resources/motions/monsters"
+
+static var MOTIONS: Dictionary = _load_motions()
+
+static func _load_motions() -> Dictionary:
+	var motions: Dictionary = {}
+	for path in RigAnim.list_tres_paths(MOTION_DIR):
+		var asset = load(path)
+		if asset is MotionDef:
+			motions[StringName(asset.resource_name)] = asset
+	return motions
+
+
+## One motion per authored monster animation, for the showcase AnimationPlayer.
+func animation_moves() -> Array:
+	var moves: Array = []
+	for name in MOTIONS:
+		moves.append([StringName(name), MOTIONS[name]])
+	return moves
+
+
+func _motion(name: StringName) -> MotionDef:
+	return MOTIONS.get(name) as MotionDef
+
+
+func _sample_motion(name: StringName, progress: float) -> Dictionary:
+	var motion := _motion(name)
+	if motion == null:
+		return {}
+	return RigAnim.sample_tracks(motion, clampf(progress, 0.0, 1.0) * motion.length, RigAnim.MONSTER_JOINTS)
 
 func _build_visuals() -> void:
 	var visual_node := get_node_or_null(^"Visual") as Node3D

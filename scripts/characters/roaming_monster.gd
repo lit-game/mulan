@@ -9,10 +9,6 @@ enum RoamAttack { LUNGE, SLAM }
 const ROAM_SPEED := 2.35
 const ROAM_TURN_SPEED := 12.0
 const ROAM_PREFERRED_RANGE := 1.35
-const LUNGE_WINDUP := 0.55
-const SLAM_WINDUP := 0.95
-const LUNGE_RECOVER := 0.45
-const SLAM_RECOVER := 0.70
 const LUNGE_RANGE := 2.8
 const LUNGE_DASH := 2.1
 const LUNGE_HIT_RANGE := 1.55
@@ -21,7 +17,9 @@ const ROAMING_DEFINITION_PATH := "res://resources/monsters/roaming_monster.tres"
 
 var _roam_attack := RoamAttack.LUNGE
 var _roam_next := RoamAttack.LUNGE
-var _roam_windup := LUNGE_WINDUP
+var _roam_windup := 0.55
+var _roam_duration := 1.0
+var _roam_elapsed := 0.0
 
 
 func _ready() -> void:
@@ -86,6 +84,8 @@ func _process(delta: float) -> void:
 	if not attacks_enabled:
 		return
 	super._process(delta)
+	if _attack_phase != AttackPhase.IDLE:
+		_roam_elapsed += delta
 	_apply_roam_anticipation()
 
 
@@ -104,6 +104,8 @@ func _begin_roam_attack(_dir: Vector3, dist: float) -> void:
 	_roam_attack = _roam_next
 	_roam_next = RoamAttack.SLAM if _roam_next == RoamAttack.LUNGE else RoamAttack.LUNGE
 	_roam_windup = _roam_def().lunge_windup if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_windup
+	_roam_duration = _roam_windup + (_roam_def().lunge_recover if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_recover)
+	_roam_elapsed = 0.0
 	_attack_clock = _roam_windup
 	_attack_phase = AttackPhase.TELEGRAPH
 	if _roam_attack == RoamAttack.SLAM:
@@ -132,24 +134,25 @@ func _execute_roam_attack(target: Player, dir: Vector3, dist: float) -> void:
 
 
 func _apply_roam_anticipation() -> void:
-	if _visual == null:
+	if _visual == null or _anim_driven:
 		return
-	if _attack_phase != AttackPhase.TELEGRAPH:
+	if _attack_phase == AttackPhase.IDLE:
 		_visual.rotation_degrees = Vector3.ZERO
+		_visual.scale = Vector3.ONE
 		return
-	var progress := 1.0 - clampf(_attack_clock / _roam_windup, 0.0, 1.0)
-	if _roam_attack == RoamAttack.LUNGE:
-		_visual.rotation_degrees = Vector3(18.0 * progress, 0.0, 0.0)
-		_visual.scale *= Vector3(1.0 + 0.10 * progress, 1.0 - 0.18 * progress, 1.0 + 0.10 * progress)
-	else:
-		_visual.rotation_degrees = Vector3(-10.0 * progress, 360.0 * progress, 0.0)
-		_visual.scale *= Vector3(1.0 - 0.06 * progress, 1.0 + 0.14 * progress, 1.0 - 0.06 * progress)
+	var anim: StringName = _roam_def().lunge_anim if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_anim
+	var pose := _sample_motion(anim, _roam_elapsed / _roam_duration)
+	var visual_rot: Vector3 = pose.get(&"visual", Vector3.ZERO)
+	_visual.rotation_degrees = visual_rot
+	var scale_factor := 1.0 + 0.06 * clampf(_roam_elapsed / _roam_windup, 0.0, 1.0)
+	_visual.scale = Vector3(scale_factor, 1.0 / scale_factor, scale_factor)
 	if _marker != null and _marker.visible:
 		_marker.global_position = global_position
 
 
 func _cancel_attack() -> void:
 	_attack_phase = AttackPhase.IDLE
+	_roam_elapsed = 0.0
 	_attack_clock = _def().attack_cooldown / attack_frequency
 	_attack_glow = 0.0
 	if _marker != null:

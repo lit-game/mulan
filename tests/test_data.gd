@@ -118,6 +118,8 @@ func _test_content_resources() -> void:
 	_check(idle_pose != null and idle_pose.get_track_count() >= 15, "Mulan poses are editable animation resources")
 	_check(load("res://resources/monsters/training_monster.tres") is MonsterDef, "training monster is an editable resource")
 	_check(load("res://resources/monsters/roaming_monster.tres") is RoamingMonsterDef, "roaming monster is an editable resource")
+	for name in ["idle", "charge_seal", "lunge", "slam"]:
+		_check(load("res://resources/motions/monsters/%s.tres" % name) is MotionDef, "%s monster motion is an editable resource" % name)
 	_check((load("res://resources/worlds/ink_arena.tres") as ArenaDef).pillars.size() == 7, "arena is an editable resource")
 	_check(load("res://resources/worlds/paper_dawn.tres") is WorldDef, "world lighting is an editable resource")
 	_check(load("res://resources/ui/ink_theme.tres") is UiThemeDef, "UI theme is an editable resource")
@@ -173,15 +175,23 @@ func _test_content_resources() -> void:
 	var monster_showcase: MonsterPreview = load("res://scenes/showcase/monster.tscn").instantiate()
 	ctx._tree.root.add_child(monster_showcase)
 	_check(monster_showcase.character == MonsterRegistry.default_id, "monster showcase defaults to the registry default monster")
-	_check(monster_showcase.get_child_count() == 2, "monster showcase builds the monster and its widget overlay")
+	_check(monster_showcase.get_child_count() == 3, "monster showcase builds the monster and its widget overlay")
 	var monster_prop := {}
 	for prop in monster_showcase.call(&"_get_property_list"):
 		if prop.name == "character":
 			monster_prop = prop
 	_check(monster_prop.get("hint") == PROPERTY_HINT_ENUM and monster_prop.get("hint_string") == "roaming,training", "monster is an inspector dropdown of the roster")
 	monster_showcase.character = &"roaming"
-	var showcase_monster: TrainingMonster = monster_showcase.get_child(1)
-	_check(showcase_monster.definition == MonsterRegistry.definition(&"roaming"), "selecting a monster in the showcase switches the monster")
+	var showcase_monster: TrainingMonster = null
+	for child in monster_showcase.get_children():
+		if child is TrainingMonster:
+			showcase_monster = child
+	_check(showcase_monster != null and showcase_monster.definition == MonsterRegistry.definition(&"roaming"), "selecting a monster in the showcase switches the monster")
+	var monster_anims: PackedStringArray = (monster_showcase.get_node(^"MotionAnim") as AnimationPlayer).get_animation_list()
+	for name in TrainingMonster.MOTIONS:
+		_check(monster_anims.has(String(name)), "monster showcase lists the %s motion" % name)
+	_check(monster_anims.size() == TrainingMonster.MOTIONS.size(), "monster showcase lists every monster motion once")
+	_check(showcase_monster._anim_driven, "monster showcase animation drives the monster")
 	monster_showcase.free()
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	# _check((main.get_node("Player") as Player).hero_roster != null, "player scene exposes its hero roster resource")

@@ -23,6 +23,12 @@ const JOINT_PATHS := {
 	&"heavy_weapon": "Rig/Spin/hips/chest/arm_r/elbow_r/heavy_weapon",
 }
 
+## Monster model joints: the cylinder visual plus the floating seal halo.
+const MONSTER_JOINTS := {
+	&"visual": "Rig/Visual",
+	&"halo": "Rig/Visual/Halo",
+}
+
 
 func rig_id() -> StringName:
 	return StringName(resource_name)
@@ -44,22 +50,24 @@ func sample(time: float) -> Dictionary:
 
 ## Samples an Animation using only native Animation APIs, so it is safe to call
 ## during static initialization in the editor before script methods are attached.
-static func sample_tracks(anim: Animation, time: float) -> Dictionary:
-	var joints: Dictionary = {}
-	for joint in JOINT_PATHS:
-		var track := _find_rotation_track(anim, joint)
+## [param joints] selects the joint set (defaults to the hero rig joints);
+## monster motions pass `RigAnim.MONSTER_JOINTS`.
+static func sample_tracks(anim: Animation, time: float, joints: Dictionary = JOINT_PATHS) -> Dictionary:
+	var sampled: Dictionary = {}
+	for joint in joints:
+		var track := _find_rotation_track(anim, joint, joints)
 		if track < 0:
-			joints[joint] = Vector3.ZERO
+			sampled[joint] = Vector3.ZERO
 			continue
 		var rad: Vector3 = anim.value_track_interpolate(track, time)
-		joints[joint] = Vector3(rad_to_deg(rad.x), rad_to_deg(rad.y), rad_to_deg(rad.z))
+		sampled[joint] = Vector3(rad_to_deg(rad.x), rad_to_deg(rad.y), rad_to_deg(rad.z))
 	var pos_track := _find_position_track(anim)
-	joints[&"hips_pos"] = anim.position_track_interpolate(pos_track, time) if pos_track >= 0 else Vector3.ZERO
-	return joints
+	sampled[&"hips_pos"] = anim.position_track_interpolate(pos_track, time) if pos_track >= 0 else Vector3.ZERO
+	return sampled
 
 
-static func _find_rotation_track(anim: Animation, joint: StringName) -> int:
-	var suffix := "%s:rotation" % JOINT_PATHS[joint]
+static func _find_rotation_track(anim: Animation, joint: StringName, joints: Dictionary = JOINT_PATHS) -> int:
+	var suffix := "%s:rotation" % joints[joint]
 	for i in anim.get_track_count():
 		if String(anim.track_get_path(i)) == suffix:
 			return i
@@ -76,16 +84,15 @@ static func _find_position_track(anim: Animation) -> int:
 ## Builds a multi-key motion at runtime from a single-key pose and a move's
 ## timing, so move motions stay derived from the pose resource (no baked copy).
 static func build_move_motion(move_id: StringName, pose: Animation, duration: float, windup: float, joints: Array = []) -> MotionDef:
+	var joint_set: Dictionary = JOINT_PATHS
 	var motion := MotionDef.new()
 	motion.resource_name = String(move_id)
 	motion.length = duration
 	motion.impact_u = clampf(windup / maxf(duration, 0.001), 0.0, 1.0)
-	var sampled: Dictionary = sample_tracks(pose, 0.0)
+	var sampled: Dictionary = sample_tracks(pose, 0.0, joint_set)
 	var times: PackedFloat32Array = PackedFloat32Array([0.0, windup, duration]) if windup > 0.0 and duration > windup else PackedFloat32Array([0.0, duration])
 	var joint_names: Array = joints if not joints.is_empty() else JOINT_PATHS.keys()
 	for joint in joint_names:
-		if not JOINT_PATHS.has(joint):
-			continue
 		var track := motion.add_track(Animation.TYPE_VALUE)
 		motion.track_set_path(track, NodePath("%s:rotation" % JOINT_PATHS[joint]))
 		var deg: Vector3 = sampled.get(joint, Vector3.ZERO)
@@ -95,7 +102,7 @@ static func build_move_motion(move_id: StringName, pose: Animation, duration: fl
 		if times.size() == 3:
 			motion.track_insert_key(track, times[2], rad)
 	var pos_track := motion.add_track(Animation.TYPE_POSITION_3D)
-	motion.track_set_path(pos_track, NodePath("Rig/Spin/hips"))
+	motion.track_set_path(pos_track, NodePath(JOINT_PATHS.hips))
 	var hips: Vector3 = sampled.get(&"hips_pos", Vector3.ZERO)
 	motion.track_insert_key(pos_track, times[0], Vector3.ZERO)
 	motion.track_insert_key(pos_track, times[1], hips)

@@ -4,3 +4,5 @@
 
 [node name="MonsterShowcase" type="Node3D"]
 script = ExtResource("1_monster")
+
+[node name="MotionAnim" type="AnimationPlayer" parent="."]

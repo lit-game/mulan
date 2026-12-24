@@ -132,10 +132,15 @@ func _rebuild() -> void:
 		remove_child(child)
 		child.queue_free()
 	if _character is MonsterDef:
-		var monster := TrainingMonster.new()
+		var monster := load(TrainingMonster.MODEL_SCENE).instantiate() as TrainingMonster
 		monster.definition = _character
+		monster.name = &"Rig"
 		add_child(monster)
 		_rig = monster
+		if ap != null:
+			_populate_animations(ap, monster)
+			monster._anim_driven = true
+			_play_default_animation(ap)
 		_refresh_widgets()
 		return
 	var rig := _character.rig_script.new() as Node3D
