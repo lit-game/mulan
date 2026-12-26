@@ -21,6 +21,7 @@ func run() -> void:
 	await _test_mulan_guardian_knockback()
 	await _test_mulan_counter_and_heavy_deflect()
 	await _test_mulan_heavy_q_charge_release()
+	await _test_mulan_heavy_q_slash_buffer()
 	await _test_mulan_long_q_and_switch_persistence()
 
 func _test_mulan_default_hero() -> void:
@@ -1021,6 +1022,55 @@ func _test_mulan_heavy_q_charge_release() -> void:
 	_check(await _wait_state(Player.State.FREE, 60), "low-petal Cangpo Assault returns to FREE")
 	_check(_monster.health == before - 55 - low_swords * 46, "low-petal heavy Q deflect deals the slash then the pursuit")
 	await _fresh_monster(600)
+
+func _test_mulan_heavy_q_slash_buffer() -> void:
+	_check(_mulan().get_form() == MulanMoves.Form.HEAVY, "heavy Q slash buffer tests start in heavy form")
+	await _fresh_monster(600)
+	await _settle_at(2.0)
+	var before := _monster.health
+	_mulan().resolve = 1000.0
+	_player.press_slot(Hero.Slot.Q)
+	_player.release_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 5), "heavy Q release starts the rush")
+	# Buffer E during the rush (before the slash begins): ignored.
+	_player.press_slot(Hero.Slot.E)
+	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 40), "the rush finishes into the slash")
+	_check(await _wait_health_at_most(before - 55, 90), "the slash lands its hit")
+	_check(await _wait_state(Player.State.FREE, 90), "a pre-slash buffered skill is ignored and the slash runs to completion")
+	_check(_monster.health == before - 55, "the ignored pre-slash buffer deals no extra damage")
+
+	await _fresh_monster(600)
+	await _settle_at(2.0)
+	before = _monster.health
+	_mulan().resolve = 1000.0
+	_player.press_slot(Hero.Slot.Q)
+	_player.release_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 40), "the rush finishes into the slash for the post-hit buffer")
+	_check(await _wait_health_at_most(before - 55, 90), "the slash lands its hit before the buffer fires")
+	_player.press_slot(Hero.Slot.E)
+	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 30), "the buffered E starts after the slash hit, skipping its recovery")
+	_check(await _wait_health_at_most(before - 55 - 28, 90), "the buffered Rapid Bloom lands its first slash")
+	_check(await _wait_state(Player.State.FREE, 400), "the buffered Rapid Bloom completes")
+
+	# Deflect during the slash with a buffered skill: pursuit fires, then the skill.
+	await _fresh_monster(600)
+	await _settle_at(2.0)
+	before = _monster.health
+	_mulan().resolve = 1000.0
+	_mulan().petals = 1.0
+	_player.press_slot(Hero.Slot.Q)
+	_player.release_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 40), "the rush finishes into the slash for the deflect buffer")
+	_check(await _wait_health_at_most(before - 55, 90), "the slash lands its hit")
+	_deflected_count = 0
+	_check(_player.resolve_enemy_attack(_player.global_position), "the slash deflects during the buffered combo")
+	_player.press_slot(Hero.Slot.E)
+	_check(_mulan()._queued_pursuit, "the deflect queues the Cangpo Assault pursuit")
+	await ctx._tree.physics_frame
+	_check(_mulan()._followup_slot == Hero.Slot.E, "the buffered E is deferred behind the pursuit")
+	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 60), "the deflect pursuit fires at the slash hit")
+	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 60), "the buffered E follows the pursuit")
+	_check(await _wait_state(Player.State.FREE, 400), "the deflect pursuit and buffered E complete")
 
 func _test_mulan_long_q_and_switch_persistence() -> void:
 	await _fresh_monster(350)

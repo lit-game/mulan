@@ -44,6 +44,8 @@ var _heavy_q_hold := 0.0
 var _heavy_q_consumed := false
 var _heavy_chain_index := 0
 var _queued_pursuit := false
+var _followup_slot := -1
+var _followup_attack := false
 var _heavy_e_step_cycle := -1
 var _heavy_e_paid_cycle := -1
 var _pending_impacts: Array[Dictionary] = []
@@ -119,6 +121,8 @@ func on_attack_pressed() -> void:
 			elif _action.id == MulanMoves.ID_LETHROW:
 				_buffered_slot = Slot.E
 			elif _action.id == MulanMoves.ID_HE_RAPID:
+				_buffered_attack = true
+			elif _action.id == MulanMoves.ID_HQ_SLASH:
 				_buffered_attack = true
 
 
@@ -414,6 +418,10 @@ func _tick_action(delta: float) -> void:
 		_finish_heavy_q_rush()
 		return
 
+	if def.id == MulanMoves.ID_HQ_SLASH and _action_hit_index > 0 and (_buffered_slot != -1 or _buffered_attack or _queued_pursuit):
+		_finish_action()
+		return
+
 	if _buffered_attack and def.chain_to != &"":
 		if _attack_held:
 			_chain_buffer_hold += delta
@@ -505,21 +513,68 @@ func _finish_action() -> void:
 			_set_cooldown(Slot.T, MulanMoves.T_COOLDOWN)
 			_add_resolve(MulanMoves.RESOLVE_ON_LIGHT_T)
 			free_pursuit_ready = true
-		MulanMoves.ID_HQ_SLASH, MulanMoves.ID_HQ_PURSUIT:
+		MulanMoves.ID_HQ_SLASH:
 			pass
+		MulanMoves.ID_HQ_PURSUIT:
+			if _followup_slot != -1:
+				var slot := _followup_slot
+				_followup_slot = -1
+				if _start_buffered_slot(slot):
+					return
+			if _followup_attack:
+				_followup_attack = false
+				_start_basic_stage(0)
+				return
+
+	if _queued_pursuit:
+		_followup_slot = _buffered_slot
+		_followup_attack = _buffered_attack
+		_buffered_slot = -1
+		_buffered_attack = false
+		_resolve_heavy_q_followup()
+		return
 
 	if _buffered_slot != -1:
 		var slot := _buffered_slot
 		_buffered_slot = -1
-		if slot == Slot.E and _has_sword():
-			_start_e_recast()
+		if _start_buffered_slot(slot):
 			return
 
-	if _queued_pursuit:
-		_resolve_heavy_q_followup()
+	if _buffered_attack:
+		_buffered_attack = false
+		_start_basic_stage(0)
 		return
 
 	player.set_state(Player.State.FREE)
+
+
+## Starts a buffered skill slot; returns false when nothing fired.
+func _start_buffered_slot(slot: int) -> bool:
+	if form == MulanMoves.Form.LIGHT:
+		match slot:
+			Slot.Q:
+				_start_action(MulanMoves.get_def(MulanMoves.ID_LQ2))
+				return true
+			Slot.E:
+				if _has_sword():
+					_start_e_recast()
+					return true
+		return false
+	match slot:
+		Slot.Q:
+			_start_heavy_q_cast()
+			return true
+		Slot.E:
+			return _start_rapid_bloom()
+		Slot.R:
+			return _start_form_switch()
+		Slot.T:
+			if _cooldowns[Slot.T] <= 0.0 and not is_t_release_active():
+				_cancel_action_for_roll()
+				player.set_state(Player.State.FREE)
+				start_t_release()
+				return true
+	return false
 
 
 func _cancel_action_for_roll() -> void:
@@ -539,6 +594,8 @@ func _cancel_action_for_roll() -> void:
 	_heavy_q_hold = 0.0
 	_heavy_q_consumed = false
 	_queued_pursuit = false
+	_followup_slot = -1
+	_followup_attack = false
 	finish_t_release()
 
 
@@ -667,6 +724,9 @@ func _press_e() -> void:
 				if _action != null and _action.id == MulanMoves.ID_LETHROW:
 					_buffered_slot = Slot.E
 	else:
+		if _action != null and _action.id == MulanMoves.ID_HQ_SLASH:
+			_buffered_slot = Slot.E
+			return
 		if player.get_state() != Player.State.FREE:
 			return
 		if _heavy_q_pressing:
@@ -678,6 +738,9 @@ func _press_r() -> void:
 	if _is_heavy_e_active():
 		if _cooldowns[Slot.R] <= 0.0:
 			_buffered_slot = Slot.R
+		return
+	if _action != null and _action.id == MulanMoves.ID_HQ_SLASH:
+		_buffered_slot = Slot.R
 		return
 	if player.get_state() != Player.State.FREE:
 		return
@@ -704,6 +767,10 @@ func _start_form_switch() -> bool:
 func press_t() -> void:
 	if _is_heavy_e_active():
 		if _cooldowns[Slot.T] <= 0.0:
+			_buffered_slot = Slot.T
+		return
+	if _action != null and _action.id == MulanMoves.ID_HQ_SLASH:
+		if _cooldowns[Slot.T] <= 0.0 and not is_t_release_active():
 			_buffered_slot = Slot.T
 		return
 	if _cooldowns[Slot.T] > 0.0 or is_t_release_active():
