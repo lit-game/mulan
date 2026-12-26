@@ -1,6 +1,6 @@
 @tool
 class_name StickmanRig
-extends Node3D
+extends CharacterRig
 ## Procedural ink stickman rig.
 ##
 ## Builds the whole swordsman from primitives, blends between key poses and
@@ -78,7 +78,6 @@ func pose_names() -> Array[StringName]:
 func form_names() -> Array[StringName]:
 	return []
 
-var _joints: Dictionary = {}
 var _spin: Node3D
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
@@ -88,7 +87,6 @@ var _current: Dictionary = {}
 var _target: Dictionary = {}
 var _current_pos := Vector3.ZERO
 var _target_pos := Vector3.ZERO
-var _active_pose: StringName = &""
 var _built := false
 var _anim_driven := false
 var _time := 0.0
@@ -137,6 +135,7 @@ func set_pose(pose_name: StringName) -> void:
 	_target_pos = pose[&"hips_pos"] as Vector3
 	if pose_name == &"run" or pose_name == &"crouch_run":
 		_run_phase = 0.0
+	_update_weapon_visibility()
 
 
 ## level < 0 hides charge feedback. level is the effective charge level.

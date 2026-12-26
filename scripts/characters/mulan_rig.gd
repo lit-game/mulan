@@ -334,11 +334,12 @@ func _update_weapon_visibility() -> void:
 		return
 	var is_heavy := _form == &"heavy"
 	var hide_right := _active_pose == &"light_throw"
-	_joints[&"weapon"].visible = not is_heavy and not hide_right
+	var is_crouch := _is_crouch_pose()
+	_joints[&"weapon"].visible = not is_heavy and not hide_right and not is_crouch
 	if _joints.has(&"weapon_l"):
-		_joints[&"weapon_l"].visible = not is_heavy
+		_joints[&"weapon_l"].visible = not is_heavy and not is_crouch
 	if _joints.has(&"heavy_weapon"):
-		_joints[&"heavy_weapon"].visible = is_heavy
+		_joints[&"heavy_weapon"].visible = is_heavy and not is_crouch
 
 
 func _procedural_offsets() -> Dictionary:
