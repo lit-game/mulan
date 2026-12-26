@@ -288,6 +288,9 @@ func press_dodge() -> void:
 			if _has_stamina_for_dodge():
 				_buffered_roll = true
 				_hero.on_roll_buffered()
+				if _hero.can_start_buffered_roll():
+					_buffered_roll = false
+					_try_start_roll(_roll_direction())
 			else:
 				dodge_denied.emit()
 

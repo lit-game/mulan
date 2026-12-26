@@ -621,13 +621,24 @@ func _test_mulan_heavy_e_sequence_control() -> void:
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before buffered dodge")
 	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before dodge is buffered")
 	_player.press_dodge()
-	_check(_player.get_state() == Player.State.ATTACK, "buffered dodge does not cancel the active slash")
-	_check(await _wait_state(Player.State.ROLL, 120), "buffered dodge starts Roll after the slash finishes")
+	_check(_player.get_state() == Player.State.ROLL, "dodge cancels Rapid Bloom immediately")
 	_check(is_equal_approx(mulan.get_resolve(), 750.0), "dodge interrupt spends only the completed slash")
 	_check(is_equal_approx(mulan.get_petals(), 1.5), "dodge interrupt keeps the completed slash petal")
 	_check(_monster.health == before - 28, "dodge interrupt lands only the completed slash")
 	_check(await _wait_state(Player.State.FREE, 90), "Rapid Bloom dodge recovery returns to FREE")
 	_check(_monster.health == before - 28, "no further Rapid Bloom slashes land after the dodge")
+
+	await _fresh_monster(500)
+	await _settle_at(2.0)
+	mulan.resolve = 1000.0
+	before = _monster.health
+	_player.press_slot(Hero.Slot.E)
+	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before the jump")
+	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before the jump")
+	_player.press_jump()
+	_check(_player.velocity.y > 0.0, "jump cancels Rapid Bloom immediately and launches the player")
+	_check(_monster.health == before - 28, "jump interrupt lands only the completed slash")
+	_check(await _wait_state(Player.State.FREE, 120), "Rapid Bloom jump recovery returns to FREE")
 
 
 func _test_mulan_heavy_e_long_q_interrupt() -> void:

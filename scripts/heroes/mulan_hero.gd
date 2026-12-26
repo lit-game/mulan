@@ -84,6 +84,14 @@ func on_roll_buffered() -> void:
 	_buffered_slot = -1
 
 
+## Jump cancels Rapid Bloom immediately so the player can jump out of it.
+func on_jump_pressed() -> bool:
+	if _is_heavy_e_active():
+		_cancel_action_for_roll()
+		player.set_state(Player.State.FREE)
+	return false
+
+
 func on_roll_started() -> void:
 	_cancel_action_for_roll()
 
@@ -162,9 +170,7 @@ func can_start_buffered_roll() -> bool:
 		Player.State.ATTACK:
 			if _action == null:
 				return false
-			if _action.id == MulanMoves.ID_HE_RAPID:
-				return _heavy_e_roll_window_open()
-			return _action.can_roll_from(_action_time)
+			return _action.can_roll_from(_action_time) or _action.id == MulanMoves.ID_HE_RAPID
 	return false
 
 
@@ -608,15 +614,6 @@ func _reset_transient() -> void:
 
 func _is_heavy_e_active() -> bool:
 	return _action != null and _action.id == MulanMoves.ID_HE_RAPID and player.get_state() == Player.State.ATTACK
-
-
-func _heavy_e_roll_window_open() -> bool:
-	if _action == null or _action.id != MulanMoves.ID_HE_RAPID:
-		return false
-	var cycle_count := maxi(1, _action.hit_times.size())
-	var cycle := clampi(int(floor((_action_time + 0.0001) / MulanMoves.HEAVY_E_CYCLE_TIME)), 0, cycle_count - 1)
-	var local := _action_time - float(cycle) * MulanMoves.HEAVY_E_CYCLE_TIME
-	return local >= MulanMoves.HEAVY_E_SLASH_END
 
 
 func _try_start_heavy_e_buffered_action() -> bool:
