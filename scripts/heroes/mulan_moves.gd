@@ -29,11 +29,12 @@ const AIR_R_HIT_TIME := 0.10
 const DAMAGE_REDUCTION := 0.5
 
 const CHARGE_HOLD := 0.22
-const LIGHT_Q_RECAST_WINDOW := 2.5
+## Recall (LQ2) window after LQ1 lands.
+const LIGHT_Q_RECAST_WINDOW := 8.0
 ## the windmill spin duration:
 const LIGHT_Q2_RELEASE_TIME := 0.5
-const LIGHT_Q_COOLDOWN := 5.0
-const LIGHT_E_COOLDOWN := 7.0
+const LIGHT_Q_COOLDOWN := 11.0
+const LIGHT_E_COOLDOWN := 11.0
 const LIGHT_R_COOLDOWN := 1.0
 const HEAVY_R_COOLDOWN := 1.0
 const T_COOLDOWN := 40.0

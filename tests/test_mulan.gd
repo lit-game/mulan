@@ -331,7 +331,7 @@ func _test_mulan_light_skills() -> void:
 func _test_mulan_light_q_windmill() -> void:
 	await _fresh_monster(360)
 	await _settle_at(2.0)
-	_check(await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.Q) <= 0.0, 300), "Q cooldown clears before Skywheel Slash windmill test")
+	_check(await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.Q) <= 0.0, int(MulanMoves.LIGHT_Q_COOLDOWN * 60.0) + 30), "Q cooldown clears before Skywheel Slash windmill test")
 	var rig := _player.get_node_or_null("Rig/HeroRig") as MulanRig
 	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "light Q starts Air Split before recast")
@@ -393,7 +393,7 @@ func _test_mulan_light_q_windmill() -> void:
 	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "light Q starts Air Split for the recast-window test")
 	_check(await _wait_until(func() -> bool: return _mulan().is_recast_ready(Hero.Slot.Q), 90), "Air Split opens the tunable Q recast window")
 	var window_frames := 0
-	while _mulan().is_recast_ready(Hero.Slot.Q) and window_frames < 300:
+	while _mulan().is_recast_ready(Hero.Slot.Q) and window_frames < 600:
 		await ctx._tree.physics_frame
 		window_frames += 1
 	_check(not _mulan().is_recast_ready(Hero.Slot.Q), "light Q recast window closes after its tuned duration")
@@ -402,7 +402,7 @@ func _test_mulan_light_q_windmill() -> void:
 
 func _test_mulan_light_e_vertical_blink() -> void:
 	await _fresh_monster(350)
-	_check(await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.E) <= 0.0, 500), "Flower Dance cooldown clears before the vertical blink test")
+	_check(await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.E) <= 0.0, int(MulanMoves.LIGHT_E_COOLDOWN * 60.0) + 30), "Flower Dance cooldown clears before the vertical blink test")
 	_player.global_position = Vector3(24.0, 4.5, 24.0)
 	_player.velocity = Vector3.ZERO
 	_player.set_facing(Vector3.RIGHT)
@@ -432,7 +432,7 @@ func _test_mulan_light_e_vertical_blink() -> void:
 
 func _test_mulan_skills_suspend_gravity() -> void:
 	await _settle_at(2.0)
-	_check(await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.Q) <= 0.0, 400), "Q cooldown clears before the gravity suspension test")
+	_check(await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.Q) <= 0.0, int(MulanMoves.LIGHT_Q_COOLDOWN * 60.0) + 30), "Q cooldown clears before the gravity suspension test")
 	_player.global_position = Vector3(24.0, 8.0, 24.0)
 	_player.velocity = Vector3(0.0, 4.0, 0.0)
 	_player.set_facing(Vector3.RIGHT)
