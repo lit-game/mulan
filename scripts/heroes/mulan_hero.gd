@@ -42,6 +42,7 @@ var _light_q_recast_left := 0.0
 var _will_buff_stacks := 0
 var _will_buff_left := 0.0
 var _will_buff_hit_timer := 0.0
+var _resolve_granted := false
 var _heavy_q_pressing := false
 var _heavy_q_hold := 0.0
 var _heavy_q_consumed := false
@@ -473,6 +474,7 @@ func _start_action(def: MulanMoves.Def) -> void:
 	_action_time = 0.0
 	_action_hit_index = 0
 	_action_spawned = false
+	_resolve_granted = false
 	_action_dir = player.get_facing()
 	_pending_attack = false
 	_pending_hold = 0.0
@@ -871,13 +873,20 @@ func _perform_action_hit(def: MulanMoves.Def, _index: int) -> void:
 	if landed:
 		_will_buff_hit_timer = MulanMoves.WILL_BUFF_HIT_WINDOW
 		if def.resolve_gain > 0:
-			_add_resolve(float(def.resolve_gain) * float(targets.size()))
+			var grant := float(def.resolve_gain) * float(targets.size())
+			if def.resolve_once:
+				if _resolve_granted:
+					grant = 0.0
+				else:
+					grant = float(def.resolve_gain)
+					_resolve_granted = true
+			_add_resolve(grant)
 		if def.petals_per_hit > 0.0:
 			_add_petals(def.petals_per_hit)
 		player.hit_feedback(def.shake, def.hit_stop)
 
 
-func _apply_direct_damage(target: Node3D, amount: int, damage_type: int, hit_pos: Vector3, add_resolve_gain: bool) -> void:
+func _apply_direct_damage(target: Node3D, amount: int, damage_type: int, hit_pos: Vector3, resolve_gain: float = -1.0) -> void:
 	if target == null or not is_instance_valid(target) or not target.has_method(&"take_damage"):
 		return
 	if target.has_method(&"is_alive") and not target.is_alive():
@@ -886,8 +895,8 @@ func _apply_direct_damage(target: Node3D, amount: int, damage_type: int, hit_pos
 	var color := _damage_color(damage_type)
 	target.take_damage(amount, hit_pos, emphasis)
 	CombatFx.hit_ring(player.get_parent(), hit_pos, color, emphasis)
-	if add_resolve_gain:
-		_add_resolve(MulanMoves.RESOLVE_ON_SKILL_HIT)
+	if resolve_gain >= 0.0:
+		_add_resolve(resolve_gain)
 
 
 func _damage_color(damage_type: int) -> Color:
@@ -1001,7 +1010,7 @@ func _attach_sword(target: Node3D) -> void:
 	_sword_life = MulanMoves.LE_LIFETIME
 	_sword_tick_left = MulanMoves.LE_TICK
 	_sword_anchor = target.global_position + Vector3(MulanMoves.LE_ORBIT_RADIUS, 0.0, 0.0)
-	_apply_direct_damage(target, MulanMoves.LE_INITIAL_DAMAGE, MulanMoves.DamageType.FLOW, target.global_position + Vector3(0.0, 1.1, 0.0), true)
+	_apply_direct_damage(target, MulanMoves.LE_INITIAL_DAMAGE, MulanMoves.DamageType.FLOW, target.global_position + Vector3(0.0, 1.1, 0.0), MulanMoves.RESOLVE_ON_LIGHT_E_THROW)
 
 
 func _sword_tick_damage() -> void:
@@ -1009,7 +1018,7 @@ func _sword_tick_damage() -> void:
 		return
 	_apply_direct_damage(
 		_sword_target, MulanMoves.LE_TICK_DAMAGE, MulanMoves.DamageType.FLOW,
-		_sword_target.global_position + Vector3(0.0, 1.1, 0.0), true
+		_sword_target.global_position + Vector3(0.0, 1.1, 0.0), MulanMoves.RESOLVE_ON_SKILL_HIT
 	)
 
 
@@ -1142,7 +1151,7 @@ func _tick_impacts() -> void:
 			var target = impact["target"]
 			if target != null and is_instance_valid(target):
 				var pos: Vector3 = (target as Node3D).global_position + Vector3(0.0, 1.1, 0.0) + (impact["pos"] as Vector3 - (target as Node3D).global_position) * MulanMoves.HEAVY_Q_PURSUIT_HIT_BLEND
-				_apply_direct_damage(target, int(impact["damage"]), MulanMoves.DamageType.ULTIMATE, pos, false)
+				_apply_direct_damage(target, int(impact["damage"]), MulanMoves.DamageType.ULTIMATE, pos, -1.0)
 			player.hit_feedback(0.22, 0.02)
 		else:
 			remaining.append(impact)
@@ -1158,7 +1167,7 @@ func _flush_impacts() -> void:
 		var target = impact["target"]
 		if target != null and is_instance_valid(target):
 			var pos: Vector3 = (target as Node3D).global_position + Vector3(0.0, 1.1, 0.0)
-			_apply_direct_damage(target, int(impact["damage"]), MulanMoves.DamageType.ULTIMATE, pos, false)
+			_apply_direct_damage(target, int(impact["damage"]), MulanMoves.DamageType.ULTIMATE, pos, -1.0)
 
 
 # --- Presentation -----------------------------------------------------------

@@ -19,4 +19,4 @@ lunge_distance = 0.9
 lunge_time = 0.15
 shake = 0.18
 hit_stop = 0.022
-resolve_gain = 25
+resolve_gain = 30
