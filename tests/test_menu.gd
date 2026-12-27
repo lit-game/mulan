@@ -82,6 +82,25 @@ func _test_pause_menu() -> void:
 	_check(saved.load(PauseMenu.SETTINGS_PATH) == OK, "game time setting is saved to disk")
 	_check(is_equal_approx(float(saved.get_value(PauseMenu.SETTINGS_SECTION, PauseMenu.TIME_OF_DAY_KEY, -1.0)), 21.0), "saved game time matches the slider")
 	menu.set_time_of_day(start_time)
+	_check(menu._crit_rate_slider != null and menu._crit_effect_slider != null, "settings include crit rate and effect sliders")
+	_check(is_equal_approx(menu._crit_rate_slider.min_value, PauseMenu.CRIT_RATE_MIN) and is_equal_approx(menu._crit_rate_slider.max_value, PauseMenu.CRIT_RATE_MAX), "crit rate slider spans 5% to 100%")
+	_check(is_equal_approx(menu._crit_effect_slider.min_value, PauseMenu.CRIT_EFFECT_MIN) and is_equal_approx(menu._crit_effect_slider.max_value, PauseMenu.CRIT_EFFECT_MAX), "crit effect slider spans 150% to 300%")
+	_check(is_equal_approx(menu.crit_rate(), PauseMenu.DEFAULT_CRIT_RATE) and is_equal_approx(menu.crit_effect(), PauseMenu.DEFAULT_CRIT_EFFECT), "crit settings default to 5% rate and 150% effect")
+	_check(menu.crit_rate() >= PauseMenu.CRIT_RATE_MIN and menu.crit_rate() <= PauseMenu.CRIT_RATE_MAX, "crit rate stays within range")
+	menu._crit_rate_slider.value = 0.5
+	menu._crit_rate_slider.value_changed.emit(0.5)
+	_check(is_equal_approx(menu.crit_rate(), 0.5), "crit rate setting updates")
+	menu._crit_effect_slider.value = 2.5
+	menu._crit_effect_slider.value_changed.emit(2.5)
+	_check(is_equal_approx(menu.crit_effect(), 2.5), "crit effect setting updates")
+	var crit_saved := ConfigFile.new()
+	_check(crit_saved.load(PauseMenu.SETTINGS_PATH) == OK, "crit settings are saved to disk")
+	_check(is_equal_approx(float(crit_saved.get_value(PauseMenu.SETTINGS_SECTION, PauseMenu.CRIT_RATE_KEY, -1.0)), 0.5), "saved crit rate matches the slider")
+	_check(is_equal_approx(float(crit_saved.get_value(PauseMenu.SETTINGS_SECTION, PauseMenu.CRIT_EFFECT_KEY, -1.0)), 2.5), "saved crit effect matches the slider")
+	menu._crit_rate_slider.value = PauseMenu.DEFAULT_CRIT_RATE
+	menu._crit_rate_slider.value_changed.emit(PauseMenu.DEFAULT_CRIT_RATE)
+	menu._crit_effect_slider.value = PauseMenu.DEFAULT_CRIT_EFFECT
+	menu._crit_effect_slider.value_changed.emit(PauseMenu.DEFAULT_CRIT_EFFECT)
 	menu._auto_respawn_check.button_pressed = true
 	menu._auto_respawn_check.toggled.emit(true)
 	_check(_monster.auto_respawn, "settings can enable monster auto respawn")

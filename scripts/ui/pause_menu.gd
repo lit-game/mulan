@@ -17,6 +17,16 @@ const DEFAULT_TIME_OF_DAY := 12.0
 const TIME_OF_DAY_MIN := 0.0
 const TIME_OF_DAY_MAX := 24.0
 const TIME_OF_DAY_STEP := 0.25
+const CRIT_RATE_KEY := "crit_rate"
+const CRIT_EFFECT_KEY := "crit_effect"
+const DEFAULT_CRIT_RATE := 0.05
+const DEFAULT_CRIT_EFFECT := 1.5
+const CRIT_RATE_MIN := 0.05
+const CRIT_RATE_MAX := 1.0
+const CRIT_RATE_STEP := 0.01
+const CRIT_EFFECT_MIN := 1.5
+const CRIT_EFFECT_MAX := 3.0
+const CRIT_EFFECT_STEP := 0.01
 var ink := INK
 var paper := PAPER
 var dim := DIM
@@ -28,6 +38,7 @@ const DEFAULT_UI_LAYOUT_PATH := "res://resources/ui/pause_menu_layout.tres"
 @export var ui_layout: UiLayout
 
 signal time_of_day_changed(hours: float)
+signal crit_changed(rate: float, effect: float)
 
 var _player: Player
 var _monster: TrainingMonster
@@ -46,10 +57,17 @@ var _auto_respawn_check: CheckButton
 var _undead_check: CheckButton
 var _frequency_slider: HSlider
 var _frequency_value: Label
+var _crit_rate_slider: HSlider
+var _crit_rate_value: Label
+var _crit_effect_slider: HSlider
+var _crit_effect_value: Label
 var _time_slider: HSlider
 var _time_value: Label
 var _time_of_day := DEFAULT_TIME_OF_DAY
 var _syncing_time := false
+var _crit_rate := DEFAULT_CRIT_RATE
+var _crit_effect := DEFAULT_CRIT_EFFECT
+var _syncing_crit := false
 var _hero_option: OptionButton
 var _controls_check: CheckButton
 
@@ -120,8 +138,10 @@ func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_time_of_day = _load_saved_time_of_day()
+	_load_saved_crit()
 	_build()
 	_sync_time_of_day()
+	_sync_crit()
 	if Engine.is_editor_hint():
 		_open = true
 		visible = true
@@ -200,6 +220,14 @@ func frequency_text() -> String:
 
 func time_of_day() -> float:
 	return _time_of_day
+
+
+func crit_rate() -> float:
+	return _crit_rate
+
+
+func crit_effect() -> float:
+	return _crit_effect
 
 
 func time_text() -> String:
@@ -334,124 +362,113 @@ func _build() -> void:
 	monster_back.pressed.connect(func() -> void: close())
 	center.add_child(_monster_panel)
 
-	_settings_panel = _make_panel("SETTINGS", "SettingsPanel", Vector2(460.0, 520.0))
+	_settings_panel = _make_panel("SETTINGS", "SettingsPanel", Vector2(460.0, 720.0))
 	_settings_panel.visible = false
 	var settings_content := _panel_content(_settings_panel)
+	var settings_box := VBoxContainer.new()
+	settings_box.name = "SettingsBox"
+	settings_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	settings_box.offset_left = 24.0
+	settings_box.offset_top = 64.0
+	settings_box.offset_right = -24.0
+	settings_box.offset_bottom = -24.0
+	settings_box.add_theme_constant_override("separation", 10)
+	settings_content.add_child(settings_box)
+
 	_attack_check = CheckButton.new()
 	_attack_check.name = "AttackCheck"
 	_attack_check.text = "Training Monster Attacks"
-	_attack_check.position = Vector2(24.0, 72.0)
-	_attack_check.size = Vector2(412.0, 32.0)
 	_attack_check.add_theme_color_override("font_color", ink)
 	_attack_check.add_theme_color_override("font_hover_color", ink)
 	_attack_check.add_theme_color_override("font_pressed_color", ink)
 	_attack_check.toggled.connect(_on_attack_toggled)
-	settings_content.add_child(_attack_check)
+	settings_box.add_child(_attack_check)
 
-	var frequency_label := Label.new()
-	frequency_label.name = "FrequencyLabel"
-	frequency_label.text = "Monster Attack Frequency"
-	frequency_label.position = Vector2(24.0, 116.0)
-	frequency_label.size = Vector2(412.0, 24.0)
-	frequency_label.add_theme_color_override("font_color", ink)
-	settings_content.add_child(frequency_label)
+	settings_box.add_child(_make_setting_label("Monster Attack Frequency"))
 	_frequency_slider = HSlider.new()
 	_frequency_slider.name = "FrequencySlider"
 	_frequency_slider.min_value = 0.5
 	_frequency_slider.max_value = 3.0
 	_frequency_slider.step = 0.25
-	_frequency_slider.position = Vector2(24.0, 146.0)
-	_frequency_slider.size = Vector2(300.0, 24.0)
-	_frequency_slider.add_theme_color_override("font_color", ink)
 	_frequency_slider.value_changed.connect(_on_frequency_changed)
-	settings_content.add_child(_frequency_slider)
-	_frequency_value = Label.new()
-	_frequency_value.name = "FrequencyValue"
-	_frequency_value.position = Vector2(336.0, 146.0)
-	_frequency_value.size = Vector2(100.0, 24.0)
-	_frequency_value.add_theme_color_override("font_color", ink)
-	settings_content.add_child(_frequency_value)
+	settings_box.add_child(_make_slider_row(_frequency_slider, _make_value_label()))
+	_frequency_value = settings_box.get_child(settings_box.get_child_count() - 1).get_child(1)
 
-	var time_label := Label.new()
-	time_label.name = "TimeLabel"
-	time_label.text = "Game Time"
-	time_label.position = Vector2(24.0, 186.0)
-	time_label.size = Vector2(412.0, 24.0)
-	time_label.add_theme_color_override("font_color", ink)
-	settings_content.add_child(time_label)
+	settings_box.add_child(_make_setting_label("Game Time"))
 	_time_slider = HSlider.new()
 	_time_slider.name = "TimeSlider"
 	_time_slider.min_value = TIME_OF_DAY_MIN
 	_time_slider.max_value = TIME_OF_DAY_MAX
 	_time_slider.step = TIME_OF_DAY_STEP
-	_time_slider.position = Vector2(24.0, 216.0)
-	_time_slider.size = Vector2(300.0, 24.0)
-	_time_slider.add_theme_color_override("font_color", ink)
 	_time_slider.value_changed.connect(_on_time_of_day_changed)
-	settings_content.add_child(_time_slider)
-	_time_value = Label.new()
-	_time_value.name = "TimeValue"
-	_time_value.position = Vector2(336.0, 216.0)
-	_time_value.size = Vector2(100.0, 24.0)
-	_time_value.add_theme_color_override("font_color", ink)
-	settings_content.add_child(_time_value)
+	settings_box.add_child(_make_slider_row(_time_slider, _make_value_label()))
+	_time_value = settings_box.get_child(settings_box.get_child_count() - 1).get_child(1)
+
+	settings_box.add_child(_make_setting_label("Crit Rate"))
+	_crit_rate_slider = HSlider.new()
+	_crit_rate_slider.name = "CritRateSlider"
+	_crit_rate_slider.min_value = CRIT_RATE_MIN
+	_crit_rate_slider.max_value = CRIT_RATE_MAX
+	_crit_rate_slider.step = CRIT_RATE_STEP
+	_crit_rate_slider.value_changed.connect(_on_crit_rate_changed)
+	settings_box.add_child(_make_slider_row(_crit_rate_slider, _make_value_label()))
+	_crit_rate_value = settings_box.get_child(settings_box.get_child_count() - 1).get_child(1)
+
+	settings_box.add_child(_make_setting_label("Crit Effect"))
+	_crit_effect_slider = HSlider.new()
+	_crit_effect_slider.name = "CritEffectSlider"
+	_crit_effect_slider.min_value = CRIT_EFFECT_MIN
+	_crit_effect_slider.max_value = CRIT_EFFECT_MAX
+	_crit_effect_slider.step = CRIT_EFFECT_STEP
+	_crit_effect_slider.value_changed.connect(_on_crit_effect_changed)
+	settings_box.add_child(_make_slider_row(_crit_effect_slider, _make_value_label()))
+	_crit_effect_value = settings_box.get_child(settings_box.get_child_count() - 1).get_child(1)
 
 	_auto_respawn_check = CheckButton.new()
 	_auto_respawn_check.name = "AutoRespawnCheck"
 	_auto_respawn_check.text = "Monster Auto Respawn"
-	_auto_respawn_check.position = Vector2(24.0, 256.0)
-	_auto_respawn_check.size = Vector2(412.0, 32.0)
 	_auto_respawn_check.add_theme_color_override("font_color", ink)
 	_auto_respawn_check.add_theme_color_override("font_hover_color", ink)
 	_auto_respawn_check.add_theme_color_override("font_pressed_color", ink)
 	_auto_respawn_check.toggled.connect(_on_auto_respawn_toggled)
-	settings_content.add_child(_auto_respawn_check)
+	settings_box.add_child(_auto_respawn_check)
 
 	_undead_check = CheckButton.new()
 	_undead_check.name = "UndeadCheck"
 	_undead_check.text = "Player Undead"
-	_undead_check.position = Vector2(24.0, 292.0)
-	_undead_check.size = Vector2(412.0, 32.0)
 	_undead_check.add_theme_color_override("font_color", ink)
 	_undead_check.add_theme_color_override("font_hover_color", ink)
 	_undead_check.add_theme_color_override("font_pressed_color", ink)
 	_undead_check.toggled.connect(_on_undead_toggled)
-	settings_content.add_child(_undead_check)
+	settings_box.add_child(_undead_check)
 
 	_controls_check = CheckButton.new()
 	_controls_check.name = "ControlsCheck"
 	_controls_check.text = "Show Control Buttons"
-	_controls_check.position = Vector2(24.0, 328.0)
-	_controls_check.size = Vector2(412.0, 32.0)
 	_controls_check.add_theme_color_override("font_color", ink)
 	_controls_check.add_theme_color_override("font_hover_color", ink)
 	_controls_check.add_theme_color_override("font_pressed_color", ink)
 	_controls_check.toggled.connect(_on_controls_toggled)
-	settings_content.add_child(_controls_check)
+	settings_box.add_child(_controls_check)
 
-	var hero_label := Label.new()
-	hero_label.name = "HeroLabel"
-	hero_label.text = "Change Hero"
-	hero_label.position = Vector2(24.0, 372.0)
-	hero_label.size = Vector2(412.0, 24.0)
-	hero_label.add_theme_color_override("font_color", ink)
-	settings_content.add_child(hero_label)
+	settings_box.add_child(_make_setting_label("Change Hero"))
 	_hero_option = OptionButton.new()
 	_hero_option.name = "HeroOption"
-	_hero_option.position = Vector2(24.0, 402.0)
-	_hero_option.size = Vector2(412.0, 32.0)
 	_hero_option.add_theme_color_override("font_color", ink)
 	_hero_option.add_theme_color_override("font_hover_color", ink)
 	_hero_option.add_theme_color_override("font_pressed_color", ink)
 	_hero_option.item_selected.connect(_on_hero_selected)
-	settings_content.add_child(_hero_option)
+	settings_box.add_child(_hero_option)
 	_rebuild_hero_options()
+
+	var settings_buttons := HBoxContainer.new()
+	settings_buttons.name = "SettingsButtons"
+	settings_buttons.add_theme_constant_override("separation", 20)
+	settings_box.add_child(settings_buttons)
 	var back_button := _make_button("Back")
 	back_button.name = "SettingsBackButton"
-	back_button.position = Vector2(24.0, 456.0)
-	back_button.size = Vector2(176.0, 44.0)
 	back_button.pressed.connect(func() -> void: _set_page(Page.MAIN))
-	settings_content.add_child(back_button)
+	settings_buttons.add_child(back_button)
 	center.add_child(_settings_panel)
 
 	_confirm_panel = _make_panel("Quit game?", "ConfirmPanel", Vector2(360.0, 180.0))
@@ -526,6 +543,29 @@ func _make_button(text: String) -> Button:
 	button.add_theme_color_override("font_pressed_color", ink)
 	button.add_theme_color_override("font_focus_color", ink)
 	return button
+
+
+func _make_setting_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_color_override("font_color", ink)
+	return label
+
+
+func _make_value_label() -> Label:
+	var label := Label.new()
+	label.custom_minimum_size = Vector2(96.0, 0.0)
+	label.add_theme_color_override("font_color", ink)
+	return label
+
+
+func _make_slider_row(slider: HSlider, value_label: Label) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(slider)
+	row.add_child(value_label)
+	return row
 
 
 func go_back() -> void:
@@ -647,6 +687,69 @@ func _save_time_of_day() -> void:
 	var config := ConfigFile.new()
 	config.load(SETTINGS_PATH)
 	config.set_value(SETTINGS_SECTION, TIME_OF_DAY_KEY, _time_of_day)
+	config.save(SETTINGS_PATH)
+
+
+func _on_crit_rate_changed(value: float) -> void:
+	if _syncing_crit:
+		return
+	_crit_rate = clampf(value, CRIT_RATE_MIN, CRIT_RATE_MAX)
+	_update_crit_text()
+	_save_crit()
+	crit_changed.emit(_crit_rate, _crit_effect)
+
+
+func _on_crit_effect_changed(value: float) -> void:
+	if _syncing_crit:
+		return
+	_crit_effect = clampf(value, CRIT_EFFECT_MIN, CRIT_EFFECT_MAX)
+	_update_crit_text()
+	_save_crit()
+	crit_changed.emit(_crit_rate, _crit_effect)
+
+
+func _sync_crit() -> void:
+	_syncing_crit = true
+	if _crit_rate_slider != null:
+		_crit_rate_slider.value = _crit_rate
+	if _crit_effect_slider != null:
+		_crit_effect_slider.value = _crit_effect
+	_syncing_crit = false
+	_update_crit_text()
+
+
+func _update_crit_text() -> void:
+	if _crit_rate_value != null:
+		_crit_rate_value.text = "%.0f%%" % (_crit_rate * 100.0)
+	if _crit_effect_value != null:
+		_crit_effect_value.text = "%.0f%%" % (_crit_effect * 100.0)
+
+
+func _load_saved_crit() -> void:
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) != OK:
+		_crit_rate = DEFAULT_CRIT_RATE
+		_crit_effect = DEFAULT_CRIT_EFFECT
+		return
+	_crit_rate = _read_crit_value(config, CRIT_RATE_KEY, DEFAULT_CRIT_RATE, CRIT_RATE_MIN, CRIT_RATE_MAX)
+	_crit_effect = _read_crit_value(config, CRIT_EFFECT_KEY, DEFAULT_CRIT_EFFECT, CRIT_EFFECT_MIN, CRIT_EFFECT_MAX)
+
+
+func _read_crit_value(config: ConfigFile, key: String, fallback: float, low: float, high: float) -> float:
+	var stored: Variant = config.get_value(SETTINGS_SECTION, key, fallback)
+	if not (stored is float or stored is int):
+		return fallback
+	var value := float(stored)
+	if is_nan(value):
+		return fallback
+	return clampf(value, low, high)
+
+
+func _save_crit() -> void:
+	var config := ConfigFile.new()
+	config.load(SETTINGS_PATH)
+	config.set_value(SETTINGS_SECTION, CRIT_RATE_KEY, _crit_rate)
+	config.set_value(SETTINGS_SECTION, CRIT_EFFECT_KEY, _crit_effect)
 	config.save(SETTINGS_PATH)
 
 
