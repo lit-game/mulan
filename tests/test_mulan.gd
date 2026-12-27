@@ -279,12 +279,13 @@ func _test_mulan_light_basics_and_charge() -> void:
 	before = _monster.health
 	resolve_before = _mulan().get_resolve()
 	_player.press_attack()
-	_check(await _wait_move(MulanMoves.ID_LCHARGED, 40), "holding LMB starts Whirlwind Petals in light form")
-	_check(await _wait_health_at_most(before - 64, 90), "Whirlwind Petals lands four hits for 64")
+	_check(await _wait_move(MulanMoves.ID_L1, 40), "holding LMB starts the first light chain phase before Whirlwind Petals")
+	_check(await _wait_move(MulanMoves.ID_LCHARGED, 60), "Whirlwind Petals follows the first light chain phase")
+	_check(await _wait_health_at_most(before - 18 - 64, 90), "Whirlwind Petals lands its four hits after the opening slash")
 	_player.release_attack()
 	_check(await _wait_state(Player.State.FREE, 50), "charged light basic recovers to FREE")
-	_check(_monster.health == before - 64, "charged light basic deals exactly 64")
-	_check(is_equal_approx(_mulan().get_resolve(), resolve_before + 100.0), "four charged light hits grant 100 Resolve")
+	_check(_monster.health == before - 18 - 64, "charged light basic deals the opening slash plus Whirlwind Petals")
+	_check(is_equal_approx(_mulan().get_resolve(), resolve_before + 25.0 + 100.0), "the opening slash and four charged light hits grant Resolve")
 
 func _test_mulan_light_skills() -> void:
 	await _fresh_monster(360)
@@ -859,6 +860,7 @@ func _test_mulan_counter_and_heavy_deflect() -> void:
 	_check(_player.hits_taken == first_r_hits_before, "heavy R deflect negates the enemy hit")
 	_check(_hud.get_callout() == "DEFLECT", "heavy R deflect shows the DEFLECT callout")
 	_check(is_equal_approx(_mulan().get_resolve(), MulanMoves.RESOLVE_ON_DEFLECT), "heavy R deflect grants Swift Blade Will from the deflect")
+	_check(_mulan().perfect_counter_ready, "heavy R deflect arms the Attack After Perfect Dodge counter")
 	_check(is_equal_approx(_mulan().get_petals(), MulanMoves.PETALS_ON_DEFLECT), "heavy R deflect grants Cangpo petals immediately")
 	_check(_player.active_skill() != null and _player.active_skill().id == MulanMoves.ID_HR_SWITCH, "heavy R deflect keeps Blooming Return active")
 	_check(await _wait_state(Player.State.FREE, 50), "Blooming Return returns to FREE")

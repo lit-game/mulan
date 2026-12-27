@@ -44,6 +44,7 @@ var _heavy_q_hold := 0.0
 var _heavy_q_consumed := false
 var _heavy_chain_index := 0
 var _queued_pursuit := false
+var _charged_pending := false
 var _followup_slot := -1
 var _followup_attack := false
 var _heavy_e_step_cycle := -1
@@ -215,6 +216,8 @@ func on_deflect(_center: Vector3) -> void:
 		return
 	_grant_deflect_reward()
 	match _action.id:
+		MulanMoves.ID_LR_SWITCH, MulanMoves.ID_HR_SWITCH:
+			perfect_counter_ready = true
 		MulanMoves.ID_HQ_RUSH, MulanMoves.ID_HQ_SLASH:
 			_heavy_q_pressing = false
 			_heavy_q_hold = 0.0
@@ -486,7 +489,11 @@ func _start_charged_basic() -> void:
 		perfect_counter_ready = false
 		_start_action(MulanMoves.get_def(MulanMoves.ID_LCOUNTER if form == MulanMoves.Form.LIGHT else MulanMoves.ID_HCOUNTER))
 		return
-	_start_action(MulanMoves.get_def(MulanMoves.ID_LCHARGED if form == MulanMoves.Form.LIGHT else MulanMoves.ID_HCHARGED))
+	if form == MulanMoves.Form.LIGHT:
+		_charged_pending = true
+		_start_action(MulanMoves.get_def(MulanMoves.ID_L1))
+		return
+	_start_action(MulanMoves.get_def(MulanMoves.ID_HCHARGED))
 
 
 func _finish_action() -> void:
@@ -497,6 +504,11 @@ func _finish_action() -> void:
 	_action_spawned = false
 
 	match finished.id:
+		MulanMoves.ID_L1:
+			if _charged_pending:
+				_charged_pending = false
+				_start_action(MulanMoves.get_def(MulanMoves.ID_LCHARGED))
+				return
 		MulanMoves.ID_HCHARGED:
 			if _attack_held:
 				_start_action(MulanMoves.get_def(MulanMoves.ID_HCHARGED_FOLLOW))
@@ -594,6 +606,7 @@ func _cancel_action_for_roll() -> void:
 	_chain_buffer_hold = 0.0
 	_buffered_slot = -1
 	_light_q_recast_left = 0.0
+	_charged_pending = false
 	_heavy_e_step_cycle = -1
 	_heavy_e_paid_cycle = -1
 	_heavy_q_pressing = false
