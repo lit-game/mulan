@@ -64,6 +64,7 @@ var _profile_style_a := PROFILE_STYLE_TIGER
 var _profile_style_b := PROFILE_STYLE_SEA
 var _profile_option_a: OptionButton
 var _profile_option_b: OptionButton
+var _locale_option: OptionButton
 var _monster_options: VBoxContainer
 var _monster_center: MonsterControlCenter
 var _attack_check: CheckButton
@@ -356,13 +357,13 @@ func _build() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(center)
 
-	_main_panel = _make_panel("PAUSED", "MainPanel", Vector2(360.0, 280.0))
+	_main_panel = _make_panel(tr("PAUSED"), "MainPanel", Vector2(360.0, 280.0))
 	var main_content := _panel_content(_main_panel)
-	var settings_button := _make_button("Settings")
+	var settings_button := _make_button(tr("Settings"))
 	settings_button.name = "SettingsButton"
-	var main_back_button := _make_button("BACK")
+	var main_back_button := _make_button(tr("BACK"))
 	main_back_button.name = "MainBackButton"
-	var exit_button := _make_button("Exit")
+	var exit_button := _make_button(tr("Exit"))
 	exit_button.name = "ExitButton"
 	_place_column(main_content, [settings_button, main_back_button, exit_button], Vector2(24.0, 76.0), Vector2(312.0, 44.0), 14.0)
 	settings_button.pressed.connect(func() -> void: _set_page(Page.SETTINGS))
@@ -372,7 +373,7 @@ func _build() -> void:
 		_confirm_panel.visible = true)
 	center.add_child(_main_panel)
 
-	_monster_panel = _make_panel("MONSTER CONTROL", "MonsterPanel", Vector2(420.0, 360.0))
+	_monster_panel = _make_panel(tr("MONSTER CONTROL"), "MonsterPanel", Vector2(420.0, 360.0))
 	_monster_panel.visible = false
 	var monster_content := _panel_content(_monster_panel)
 	_monster_options = VBoxContainer.new()
@@ -381,9 +382,9 @@ func _build() -> void:
 	_monster_options.size = Vector2(372.0, 180.0)
 	_monster_options.add_theme_constant_override("separation", 10)
 	monster_content.add_child(_monster_options)
-	var respawn_button := _make_button("Respawn Monster")
+	var respawn_button := _make_button(tr("Respawn Monster"))
 	respawn_button.name = "RespawnButton"
-	var monster_back := _make_button("Back")
+	var monster_back := _make_button(tr("Back"))
 	monster_back.name = "MonsterBackButton"
 	_place_row(monster_content, [respawn_button, monster_back], Vector2(24.0, 268.0), Vector2(176.0, 44.0), 20.0)
 	respawn_button.pressed.connect(func() -> void:
@@ -392,7 +393,7 @@ func _build() -> void:
 	monster_back.pressed.connect(func() -> void: close())
 	center.add_child(_monster_panel)
 
-	_settings_panel = _make_panel("SETTINGS", "SettingsPanel", Vector2(460.0, 720.0))
+	_settings_panel = _make_panel(tr("SETTINGS"), "SettingsPanel", Vector2(460.0, 720.0))
 	_settings_panel.visible = false
 	var settings_content := _panel_content(_settings_panel)
 	var settings_box := VBoxContainer.new()
@@ -407,14 +408,14 @@ func _build() -> void:
 
 	_attack_check = CheckButton.new()
 	_attack_check.name = "AttackCheck"
-	_attack_check.text = "Training Monster Attacks"
+	_attack_check.text = tr("Training Monster Attacks")
 	_attack_check.add_theme_color_override("font_color", ink)
 	_attack_check.add_theme_color_override("font_hover_color", ink)
 	_attack_check.add_theme_color_override("font_pressed_color", ink)
 	_attack_check.toggled.connect(_on_attack_toggled)
 	settings_box.add_child(_attack_check)
 
-	settings_box.add_child(_make_setting_label("Monster Attack Frequency"))
+	settings_box.add_child(_make_setting_label(tr("Monster Attack Frequency")))
 	_frequency_slider = HSlider.new()
 	_frequency_slider.name = "FrequencySlider"
 	_frequency_slider.min_value = 0.5
@@ -424,7 +425,7 @@ func _build() -> void:
 	settings_box.add_child(_make_slider_row(_frequency_slider, _make_value_label()))
 	_frequency_value = settings_box.get_child(settings_box.get_child_count() - 1).get_child(1)
 
-	settings_box.add_child(_make_setting_label("Game Time"))
+	settings_box.add_child(_make_setting_label(tr("Game Time")))
 	_time_slider = HSlider.new()
 	_time_slider.name = "TimeSlider"
 	_time_slider.min_value = TIME_OF_DAY_MIN
@@ -434,7 +435,7 @@ func _build() -> void:
 	settings_box.add_child(_make_slider_row(_time_slider, _make_value_label()))
 	_time_value = settings_box.get_child(settings_box.get_child_count() - 1).get_child(1)
 
-	settings_box.add_child(_make_setting_label("Crit Rate"))
+	settings_box.add_child(_make_setting_label(tr("Crit Rate")))
 	_crit_rate_slider = HSlider.new()
 	_crit_rate_slider.name = "CritRateSlider"
 	_crit_rate_slider.min_value = CRIT_RATE_MIN
@@ -444,7 +445,7 @@ func _build() -> void:
 	settings_box.add_child(_make_slider_row(_crit_rate_slider, _make_value_label()))
 	_crit_rate_value = settings_box.get_child(settings_box.get_child_count() - 1).get_child(1)
 
-	settings_box.add_child(_make_setting_label("Crit Effect"))
+	settings_box.add_child(_make_setting_label(tr("Crit Effect")))
 	_crit_effect_slider = HSlider.new()
 	_crit_effect_slider.name = "CritEffectSlider"
 	_crit_effect_slider.min_value = CRIT_EFFECT_MIN
@@ -456,7 +457,7 @@ func _build() -> void:
 
 	_auto_respawn_check = CheckButton.new()
 	_auto_respawn_check.name = "AutoRespawnCheck"
-	_auto_respawn_check.text = "Monster Auto Respawn"
+	_auto_respawn_check.text = tr("Monster Auto Respawn")
 	_auto_respawn_check.add_theme_color_override("font_color", ink)
 	_auto_respawn_check.add_theme_color_override("font_hover_color", ink)
 	_auto_respawn_check.add_theme_color_override("font_pressed_color", ink)
@@ -465,7 +466,7 @@ func _build() -> void:
 
 	_undead_check = CheckButton.new()
 	_undead_check.name = "UndeadCheck"
-	_undead_check.text = "Player Undead"
+	_undead_check.text = tr("Player Undead")
 	_undead_check.add_theme_color_override("font_color", ink)
 	_undead_check.add_theme_color_override("font_hover_color", ink)
 	_undead_check.add_theme_color_override("font_pressed_color", ink)
@@ -474,14 +475,14 @@ func _build() -> void:
 
 	_controls_check = CheckButton.new()
 	_controls_check.name = "ControlsCheck"
-	_controls_check.text = "Show Control Buttons"
+	_controls_check.text = tr("Show Control Buttons")
 	_controls_check.add_theme_color_override("font_color", ink)
 	_controls_check.add_theme_color_override("font_hover_color", ink)
 	_controls_check.add_theme_color_override("font_pressed_color", ink)
 	_controls_check.toggled.connect(_on_controls_toggled)
 	settings_box.add_child(_controls_check)
 
-	settings_box.add_child(_make_setting_label("Change Hero"))
+	settings_box.add_child(_make_setting_label(tr("Change Hero")))
 	_hero_option = OptionButton.new()
 	_hero_option.name = "HeroOption"
 	_hero_option.add_theme_color_override("font_color", ink)
@@ -491,27 +492,37 @@ func _build() -> void:
 	settings_box.add_child(_hero_option)
 	_rebuild_hero_options()
 
+	settings_box.add_child(_make_setting_label(tr("Language")))
+	_locale_option = OptionButton.new()
+	_locale_option.name = "LocaleOption"
+	_locale_option.add_theme_color_override("font_color", ink)
+	_locale_option.add_theme_color_override("font_hover_color", ink)
+	_locale_option.add_theme_color_override("font_pressed_color", ink)
+	_locale_option.item_selected.connect(_on_locale_selected)
+	settings_box.add_child(_locale_option)
+	_rebuild_locale_options()
+
 	var settings_buttons := HBoxContainer.new()
 	settings_buttons.name = "SettingsButtons"
 	settings_buttons.add_theme_constant_override("separation", 20)
 	settings_box.add_child(settings_buttons)
-	var back_button := _make_button("Back")
+	var back_button := _make_button(tr("Back"))
 	back_button.name = "SettingsBackButton"
 	back_button.pressed.connect(func() -> void: _set_page(Page.MAIN))
 	settings_buttons.add_child(back_button)
-	var profile_button := _make_button("Hero Profile")
+	var profile_button := _make_button(tr("Hero Profile"))
 	profile_button.name = "HeroProfileButton"
 	profile_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	profile_button.pressed.connect(func() -> void: _set_page(Page.PROFILE))
 	settings_buttons.add_child(profile_button)
 	center.add_child(_settings_panel)
 
-	_profile_panel = _make_panel("Hero Profile", "ProfilePanel", Vector2(460.0, 320.0))
+	_profile_panel = _make_panel(tr("Hero Profile"), "ProfilePanel", Vector2(460.0, 320.0))
 	_profile_panel.visible = false
 	var profile_content := _panel_content(_profile_panel)
 	var style_a_label := Label.new()
 	style_a_label.name = "ProfileStyleALabel"
-	style_a_label.text = "Lineage"
+	style_a_label.text = tr("Lineage")
 	style_a_label.position = Vector2(24.0, 72.0)
 	style_a_label.size = Vector2(412.0, 24.0)
 	style_a_label.add_theme_color_override("font_color", ink)
@@ -527,7 +538,7 @@ func _build() -> void:
 	profile_content.add_child(_profile_option_a)
 	var style_b_label := Label.new()
 	style_b_label.name = "ProfileStyleBLabel"
-	style_b_label.text = "Lineage"
+	style_b_label.text = tr("Lineage")
 	style_b_label.position = Vector2(24.0, 152.0)
 	style_b_label.size = Vector2(412.0, 24.0)
 	style_b_label.add_theme_color_override("font_color", ink)
@@ -541,7 +552,7 @@ func _build() -> void:
 	_profile_option_b.add_theme_color_override("font_pressed_color", ink)
 	_profile_option_b.item_selected.connect(_on_profile_style_b_selected)
 	profile_content.add_child(_profile_option_b)
-	var profile_back := _make_button("Back")
+	var profile_back := _make_button(tr("Back"))
 	profile_back.name = "ProfileBackButton"
 	profile_back.position = Vector2(24.0, 240.0)
 	profile_back.size = Vector2(176.0, 44.0)
@@ -550,12 +561,12 @@ func _build() -> void:
 	center.add_child(_profile_panel)
 	_rebuild_profile_options()
 
-	_confirm_panel = _make_panel("Quit game?", "ConfirmPanel", Vector2(360.0, 180.0))
+	_confirm_panel = _make_panel(tr("Quit game?"), "ConfirmPanel", Vector2(360.0, 180.0))
 	_confirm_panel.visible = false
 	var confirm_content := _panel_content(_confirm_panel)
-	var confirm_yes := _make_button("Yes, quit")
+	var confirm_yes := _make_button(tr("Yes quit"))
 	confirm_yes.name = "ConfirmYesButton"
-	var confirm_no := _make_button("Cancel")
+	var confirm_no := _make_button(tr("Cancel"))
 	confirm_no.name = "ConfirmNoButton"
 	_place_row(confirm_content, [confirm_yes, confirm_no], Vector2(24.0, 96.0), Vector2(148.0, 44.0), 20.0)
 	confirm_yes.pressed.connect(func() -> void: get_tree().quit())
@@ -844,6 +855,48 @@ func _on_hero_selected(index: int) -> void:
 	_sync_hero_profile()
 
 
+func _rebuild_locale_options() -> void:
+	if _locale_option == null:
+		return
+	_locale_option.clear()
+	for locale in _available_locales():
+		_locale_option.add_item(_locale_name(locale), _available_locales().find(locale))
+	_sync_locale_option()
+
+
+func _sync_locale_option() -> void:
+	if _locale_option == null:
+		return
+	var current := TranslationServer.get_locale()
+	var index := _available_locales().find(current)
+	_locale_option.select(maxi(0, index))
+
+
+func _on_locale_selected(index: int) -> void:
+	var locales := _available_locales()
+	if index < 0 or index >= locales.size():
+		return
+	_i18n().set_locale(locales[index])
+
+
+func _i18n() -> Node:
+	return Engine.get_main_loop().root.get_node_or_null("I18n")
+
+
+func _available_locales() -> Array[String]:
+	var node := _i18n()
+	if node != null and node.has_method(&"get_available_locales"):
+		return node.get_available_locales()
+	return ["en", "zh_CN"]
+
+
+func _locale_name(locale: String) -> String:
+	var node := _i18n()
+	if node != null and node.has_method(&"get_locale_name"):
+		return node.get_locale_name(locale)
+	return locale
+
+
 func _sync_hero_option() -> void:
 	if _hero_option == null:
 		return
@@ -891,11 +944,11 @@ func _rebuild_profile_options() -> void:
 	if _profile_option_a == null or _profile_option_b == null:
 		return
 	_profile_option_a.clear()
-	_profile_option_a.add_item("Unflinching Tiger Might", ProfileStyleA.TIGER)
-	_profile_option_a.add_item("Army Vanguard", ProfileStyleA.ARMY)
+	_profile_option_a.add_item(tr("Unflinching Tiger Might"), ProfileStyleA.TIGER)
+	_profile_option_a.add_item(tr("Army Vanguard"), ProfileStyleA.ARMY)
 	_profile_option_b.clear()
-	_profile_option_b.add_item("Endless Battle", ProfileStyleB.SEA)
-	_profile_option_b.add_item("Selfless Fervor", ProfileStyleB.FOCUS)
+	_profile_option_b.add_item(tr("Endless Battle"), ProfileStyleB.SEA)
+	_profile_option_b.add_item(tr("Selfless Fervor"), ProfileStyleB.FOCUS)
 	_sync_profile_options()
 
 

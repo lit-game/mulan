@@ -98,7 +98,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_reborn_button = Button.new()
 	_reborn_button.name = "RebornButton"
-	_reborn_button.text = "Reborn"
+	_reborn_button.text = tr("Reborn")
 	_reborn_button.visible = false
 	_reborn_button.add_theme_font_size_override("font_size", 20)
 	_reborn_button.add_theme_color_override("font_color", ink)

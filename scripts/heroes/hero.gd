@@ -25,7 +25,7 @@ func hero_id() -> StringName:
 
 
 func display_name() -> String:
-	return definition.display_name if definition != null else "HERO"
+	return tr(definition.display_name) if definition != null else "HERO"
 
 
 func accent_color() -> Color:

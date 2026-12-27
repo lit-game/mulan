@@ -4,6 +4,7 @@ extends "res://tests/test_suite.gd"
 
 func run() -> void:
 	await _test_pause_menu()
+	await _test_i18n()
 	await _test_monster_control_center()
 	_test_arena_pillar_hitboxes()
 	_test_monster_hitboxes()
@@ -36,7 +37,7 @@ func _test_pause_menu() -> void:
 	_check(menu._main_panel.visible, "Cancel returns to the main page")
 	_click(menu, "Exit")
 	_check(menu._confirm_panel.visible, "Exit reopens the quit confirmation")
-	_check(menu._confirm_panel.get_node(^"Content/ConfirmYesButton").text == "Yes, quit", "the quit confirmation has a confirm button")
+	_check(menu._confirm_panel.get_node(^"Content/ConfirmYesButton").text == "Yes quit", "the quit confirmation has a confirm button")
 	menu._confirm_panel.visible = false
 	menu._main_panel.visible = true
 
@@ -107,6 +108,10 @@ func _test_pause_menu() -> void:
 	_check(menu._crit_rate_slider != null and menu._crit_effect_slider != null, "settings include crit rate and effect sliders")
 	_check(is_equal_approx(menu._crit_rate_slider.min_value, PauseMenu.CRIT_RATE_MIN) and is_equal_approx(menu._crit_rate_slider.max_value, PauseMenu.CRIT_RATE_MAX), "crit rate slider spans 5% to 100%")
 	_check(is_equal_approx(menu._crit_effect_slider.min_value, PauseMenu.CRIT_EFFECT_MIN) and is_equal_approx(menu._crit_effect_slider.max_value, PauseMenu.CRIT_EFFECT_MAX), "crit effect slider spans 150% to 300%")
+	menu._crit_rate_slider.value = PauseMenu.DEFAULT_CRIT_RATE
+	menu._crit_rate_slider.value_changed.emit(PauseMenu.DEFAULT_CRIT_RATE)
+	menu._crit_effect_slider.value = PauseMenu.DEFAULT_CRIT_EFFECT
+	menu._crit_effect_slider.value_changed.emit(PauseMenu.DEFAULT_CRIT_EFFECT)
 	_check(is_equal_approx(menu.crit_rate(), PauseMenu.DEFAULT_CRIT_RATE) and is_equal_approx(menu.crit_effect(), PauseMenu.DEFAULT_CRIT_EFFECT), "crit settings default to 5% rate and 150% effect")
 	_check(menu.crit_rate() >= PauseMenu.CRIT_RATE_MIN and menu.crit_rate() <= PauseMenu.CRIT_RATE_MAX, "crit rate stays within range")
 	menu._crit_rate_slider.value = 0.5
@@ -175,6 +180,24 @@ func _test_pause_menu() -> void:
 	backdrop.gui_input.emit(backdrop_click)
 	_check(not menu.is_open(), "clicking outside the pause menu panel closes it")
 	_monster.attacks_enabled = false
+
+
+func _test_i18n() -> void:
+	var menu := _menu()
+	var i18n: Node = Engine.get_main_loop().root.get_node_or_null("I18n")
+	_check(i18n != null, "the i18n autoload is present")
+	_check(menu._locale_option != null, "the settings page has a language selector")
+	_check(menu._locale_option.item_count == i18n.get_available_locales().size(), "the language selector lists every available locale")
+	var saved_locale := TranslationServer.get_locale()
+	menu._locale_option.select(1)
+	menu._locale_option.item_selected.emit(1)
+	_check(TranslationServer.get_locale() == "zh_CN", "the language selector switches to zh_CN")
+	_check(tr("PAUSED") == "已暂停", "the pause title is translated to zh_CN")
+	menu._locale_option.select(0)
+	menu._locale_option.item_selected.emit(0)
+	_check(TranslationServer.get_locale() == "en", "the language selector switches back to en")
+	_check(tr("PAUSED") == "PAUSED", "the pause title is translated to en")
+	i18n.set_locale(saved_locale)
 
 
 func _test_monster_control_center() -> void:

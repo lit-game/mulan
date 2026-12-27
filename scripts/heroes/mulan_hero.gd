@@ -1476,14 +1476,14 @@ func _draw_petal_hud(hud: Control, center: Vector2, rotation: float, length: flo
 func _slot_snapshots() -> Array:
 	var slots: Array = []
 	if form == MulanMoves.Form.LIGHT:
-		slots.append(_slot_data("Q", "AIR SPLIT", _slot_state(Slot.Q), _cooldowns[Slot.Q], _cooldown_total(Slot.Q)))
-		slots.append(_slot_data("E", "FLOWER DANCE", _slot_state(Slot.E), _cooldowns[Slot.E], _cooldown_total(Slot.E)))
-		slots.append(_slot_data("R", "BLOOMING EDGE", _slot_state(Slot.R), _slot_cooldown(Slot.R), _cooldown_total(Slot.R), "HEAVY"))
+		slots.append(_slot_data("Q", tr("AIR SPLIT"), _slot_state(Slot.Q), _cooldowns[Slot.Q], _cooldown_total(Slot.Q)))
+		slots.append(_slot_data("E", tr("FLOWER DANCE"), _slot_state(Slot.E), _cooldowns[Slot.E], _cooldown_total(Slot.E)))
+		slots.append(_slot_data("R", tr("BLOOMING EDGE"), _slot_state(Slot.R), _slot_cooldown(Slot.R), _cooldown_total(Slot.R), "HEAVY"))
 	else:
-		slots.append(_slot_data("Q", "CANGPO SLASH", _slot_state(Slot.Q), 0.0, 0.0))
-		slots.append(_slot_data("E", "RAPID BLOOM", _slot_state(Slot.E), 0.0, 0.0))
-		slots.append(_slot_data("R", "BLOOMING EDGE", _slot_state(Slot.R), _slot_cooldown(Slot.R), _cooldown_total(Slot.R), "LIGHT"))
-	slots.append(_slot_data("T", "GUARDIAN BLADE", _slot_state(Slot.T), _cooldowns[Slot.T], _cooldown_total(Slot.T)))
+		slots.append(_slot_data("Q", tr("CANGPO SLASH"), _slot_state(Slot.Q), 0.0, 0.0))
+		slots.append(_slot_data("E", tr("RAPID BLOOM"), _slot_state(Slot.E), 0.0, 0.0))
+		slots.append(_slot_data("R", tr("BLOOMING EDGE"), _slot_state(Slot.R), _slot_cooldown(Slot.R), _cooldown_total(Slot.R), "LIGHT"))
+	slots.append(_slot_data("T", tr("GUARDIAN BLADE"), _slot_state(Slot.T), _cooldowns[Slot.T], _cooldown_total(Slot.T)))
 	return slots
 
 
