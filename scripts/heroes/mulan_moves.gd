@@ -19,6 +19,12 @@ const RESOLVE_ON_LIGHT_Q1 := 230
 const RESOLVE_ON_LIGHT_Q2 := 220
 const RESOLVE_ON_LIGHT_COUNTER := 100
 const RESOLVE_ON_HEAVY_R_ATTACK := 50
+## 忘我酣战: consumed Cangpo stacks grant attack power for a duration.
+const ATTACK_STACK_DURATION := 10.0
+const ATTACK_STACK_MAX := 6
+## 瀚海鏖兵: Cangpo Slash with at least this many petals deals amplified damage.
+const SEA_SLASH_PETAL_THRESHOLD := 2.0
+const SEA_SLASH_DAMAGE_MULT := 1.5
 const RESOLVE_PER_HEAVY_E_SLASH := 250.0
 const RESOLVE_ON_DEFLECT := 500.0
 const PETALS_ON_DEFLECT := 2.0

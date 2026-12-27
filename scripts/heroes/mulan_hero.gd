@@ -21,6 +21,13 @@ var resolve := 0.0
 var petals := 0.0
 var perfect_counter_ready := false
 var free_pursuit_ready := false
+## Hero Profile styles (synced from the pause menu).
+var profile_style_a := PauseMenu.ProfileStyleA.TIGER
+var profile_style_b := PauseMenu.ProfileStyleB.SEA
+var crit_rate := 0.05
+var crit_effect := 1.5
+var _attack_stacks := 0
+var _attack_stack_left := 0.0
 
 var _now := 0.0
 var _action: MulanMoves.Def = null
@@ -318,14 +325,56 @@ func _add_petals(amount: float) -> void:
 	petals = clampf(petals + amount, 0.0, MulanMoves.MAX_PETALS)
 
 
+## 忘我酣战: each consumed Cangpo stack grants +5% attack for 10s, max 6 stacks.
+func _grant_attack_stacks(stacks: int) -> void:
+	if profile_style_b != PauseMenu.ProfileStyleB.FOCUS:
+		return
+	_attack_stacks = mini(_attack_stacks + stacks, MulanMoves.ATTACK_STACK_MAX)
+	_attack_stack_left = MulanMoves.ATTACK_STACK_DURATION
+
+
+## Syncs the hero profile and crit settings from the pause menu.
+func configure_profile(style_a: int, style_b: int, rate: float, effect: float) -> void:
+	profile_style_a = style_a
+	profile_style_b = style_b
+	crit_rate = rate
+	crit_effect = effect
+
+
+func _attack_multiplier() -> float:
+	if profile_style_b != PauseMenu.ProfileStyleB.FOCUS:
+		return 1.0
+	return 1.0 + 0.05 * float(_attack_stacks)
+
+
+## Rolls the crit system; returns the damage multiplier when the hit crits.
+func _roll_crit(base: int) -> int:
+	if randf() >= crit_rate:
+		return base
+	return int(round(float(base) * crit_effect))
+
+
+func _tick_attack_stacks(delta: float) -> void:
+	if _attack_stack_left > 0.0:
+		_attack_stack_left = maxf(0.0, _attack_stack_left - delta)
+		if _attack_stack_left <= 0.0:
+			_attack_stacks = 0
+
+
 func _grant_deflect_reward() -> void:
 	_add_resolve(MulanMoves.RESOLVE_ON_DEFLECT)
-	_add_petals(MulanMoves.PETALS_ON_DEFLECT)
+	# 不怯虎威: each deflect grants two petals (4 stacks of Cangpo).
+	var petals := MulanMoves.PETALS_ON_DEFLECT
+	if profile_style_a == PauseMenu.ProfileStyleA.TIGER:
+		petals *= 2.0
+	_add_petals(petals)
 
 
 func _spend_petals_for_pursuit() -> int:
 	var whole := int(floor(petals + 0.0001))
 	petals = maxf(0.0, petals - float(whole))
+	# 忘我酣战: every consumed Cangpo stack (half a petal) grants attack power.
+	_grant_attack_stacks(whole * 2)
 	return whole
 
 
@@ -333,6 +382,7 @@ func _spend_petals_for_pursuit() -> int:
 
 func tick(delta: float) -> void:
 	_now += delta
+	_tick_attack_stacks(delta)
 	for i in _cooldowns.size():
 		if _cooldowns[i] > 0.0:
 			_cooldowns[i] = maxf(0.0, _cooldowns[i] - delta)
@@ -858,9 +908,18 @@ func _perform_action_hit(def: MulanMoves.Def, _index: int) -> void:
 
 	var landed := false
 	var targets := player.collect_hits(def.hit_range, def.hit_arc)
+	var is_heavy_e := def.id == MulanMoves.ID_HE_RAPID
+	# 瀚海鏖兵: Cangpo Slash with at least two Cangpo petals deals amplified damage.
+	var slash_mult := 1.0
+	if def.id == MulanMoves.ID_HQ_SLASH and profile_style_b == PauseMenu.ProfileStyleB.SEA and petals >= MulanMoves.SEA_SLASH_PETAL_THRESHOLD:
+		slash_mult = MulanMoves.SEA_SLASH_DAMAGE_MULT
 	for target in targets:
 		var hit_pos: Vector3 = target.global_position + Vector3(0.0, 1.1, 0.0)
-		target.take_damage(def.damage, hit_pos, emphasis)
+		var damage := _roll_crit(def.damage)
+		if is_heavy_e and profile_style_a == PauseMenu.ProfileStyleA.ARMY and damage > def.damage:
+			# 军锋临阵: a Heavy E crit grants one extra Cangpo stack (half a petal).
+			_add_petals(0.5)
+		target.take_damage(int(round(float(damage) * slash_mult * _attack_multiplier())), hit_pos, emphasis)
 		if def.knockback > 0.0 and target.has_method(&"apply_knockback"):
 			var away: Vector3 = target.global_position - player.global_position
 			away.y = 0.0

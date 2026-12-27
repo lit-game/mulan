@@ -4,7 +4,7 @@ extends CanvasLayer
 ## ESC pause menu: main page with Settings/Exit, settings page with training
 ## monster attacks and hero selection.
 
-enum Page { MAIN, SETTINGS, MONSTERS }
+enum Page { MAIN, SETTINGS, MONSTERS, PROFILE }
 
 const INK := Color(0.11, 0.10, 0.09)
 const PAPER := Color(0.96, 0.93, 0.86)
@@ -27,6 +27,14 @@ const CRIT_RATE_STEP := 0.01
 const CRIT_EFFECT_MIN := 1.5
 const CRIT_EFFECT_MAX := 3.0
 const CRIT_EFFECT_STEP := 0.01
+const PROFILE_STYLE_A_KEY := "profile_style_a"
+const PROFILE_STYLE_B_KEY := "profile_style_b"
+enum ProfileStyleA { TIGER, ARMY }
+enum ProfileStyleB { SEA, FOCUS }
+const PROFILE_STYLE_TIGER := ProfileStyleA.TIGER
+const PROFILE_STYLE_ARMY := ProfileStyleA.ARMY
+const PROFILE_STYLE_SEA := ProfileStyleB.SEA
+const PROFILE_STYLE_FOCUS := ProfileStyleB.FOCUS
 var ink := INK
 var paper := PAPER
 var dim := DIM
@@ -39,6 +47,7 @@ const DEFAULT_UI_LAYOUT_PATH := "res://resources/ui/pause_menu_layout.tres"
 
 signal time_of_day_changed(hours: float)
 signal crit_changed(rate: float, effect: float)
+signal profile_changed(style_a: int, style_b: int)
 
 var _player: Player
 var _monster: TrainingMonster
@@ -50,6 +59,11 @@ var _main_panel: Control
 var _settings_panel: Control
 var _monster_panel: Control
 var _confirm_panel: Control
+var _profile_panel: Control
+var _profile_style_a := PROFILE_STYLE_TIGER
+var _profile_style_b := PROFILE_STYLE_SEA
+var _profile_option_a: OptionButton
+var _profile_option_b: OptionButton
 var _monster_options: VBoxContainer
 var _monster_center: MonsterControlCenter
 var _attack_check: CheckButton
@@ -139,9 +153,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_time_of_day = _load_saved_time_of_day()
 	_load_saved_crit()
+	_load_saved_profile()
 	_build()
 	_sync_time_of_day()
 	_sync_crit()
+	_sync_profile_options()
 	if Engine.is_editor_hint():
 		_open = true
 		visible = true
@@ -161,6 +177,15 @@ func bind(player: Player, monster: TrainingMonster) -> void:
 	_sync_frequency()
 	_sync_hero_option()
 	_sync_controls()
+	_sync_hero_profile()
+
+
+func _sync_hero_profile() -> void:
+	if _player == null:
+		return
+	var hero := _player.get_hero()
+	if hero != null and hero.has_method(&"configure_profile"):
+		hero.configure_profile(_profile_style_a, _profile_style_b, _crit_rate, _crit_effect)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -168,6 +193,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		toggle()
+		get_viewport().set_input_as_handled()
+	if _open and _page == Page.SETTINGS and event.is_action_pressed(&"ui_profile"):
+		_set_page(Page.PROFILE)
 		get_viewport().set_input_as_handled()
 
 
@@ -191,6 +219,8 @@ func page_name() -> String:
 			return "main"
 		Page.SETTINGS:
 			return "settings"
+		Page.PROFILE:
+			return "profile"
 	return "monsters"
 
 
@@ -469,7 +499,56 @@ func _build() -> void:
 	back_button.name = "SettingsBackButton"
 	back_button.pressed.connect(func() -> void: _set_page(Page.MAIN))
 	settings_buttons.add_child(back_button)
+	var profile_button := _make_button("Hero Profile")
+	profile_button.name = "HeroProfileButton"
+	profile_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	profile_button.pressed.connect(func() -> void: _set_page(Page.PROFILE))
+	settings_buttons.add_child(profile_button)
 	center.add_child(_settings_panel)
+
+	_profile_panel = _make_panel("Hero Profile", "ProfilePanel", Vector2(460.0, 320.0))
+	_profile_panel.visible = false
+	var profile_content := _panel_content(_profile_panel)
+	var style_a_label := Label.new()
+	style_a_label.name = "ProfileStyleALabel"
+	style_a_label.text = "Lineage"
+	style_a_label.position = Vector2(24.0, 72.0)
+	style_a_label.size = Vector2(412.0, 24.0)
+	style_a_label.add_theme_color_override("font_color", ink)
+	profile_content.add_child(style_a_label)
+	_profile_option_a = OptionButton.new()
+	_profile_option_a.name = "ProfileStyleAOption"
+	_profile_option_a.position = Vector2(24.0, 102.0)
+	_profile_option_a.size = Vector2(412.0, 32.0)
+	_profile_option_a.add_theme_color_override("font_color", ink)
+	_profile_option_a.add_theme_color_override("font_hover_color", ink)
+	_profile_option_a.add_theme_color_override("font_pressed_color", ink)
+	_profile_option_a.item_selected.connect(_on_profile_style_a_selected)
+	profile_content.add_child(_profile_option_a)
+	var style_b_label := Label.new()
+	style_b_label.name = "ProfileStyleBLabel"
+	style_b_label.text = "Lineage"
+	style_b_label.position = Vector2(24.0, 152.0)
+	style_b_label.size = Vector2(412.0, 24.0)
+	style_b_label.add_theme_color_override("font_color", ink)
+	profile_content.add_child(style_b_label)
+	_profile_option_b = OptionButton.new()
+	_profile_option_b.name = "ProfileStyleBOption"
+	_profile_option_b.position = Vector2(24.0, 182.0)
+	_profile_option_b.size = Vector2(412.0, 32.0)
+	_profile_option_b.add_theme_color_override("font_color", ink)
+	_profile_option_b.add_theme_color_override("font_hover_color", ink)
+	_profile_option_b.add_theme_color_override("font_pressed_color", ink)
+	_profile_option_b.item_selected.connect(_on_profile_style_b_selected)
+	profile_content.add_child(_profile_option_b)
+	var profile_back := _make_button("Back")
+	profile_back.name = "ProfileBackButton"
+	profile_back.position = Vector2(24.0, 240.0)
+	profile_back.size = Vector2(176.0, 44.0)
+	profile_back.pressed.connect(func() -> void: _set_page(Page.SETTINGS))
+	profile_content.add_child(profile_back)
+	center.add_child(_profile_panel)
+	_rebuild_profile_options()
 
 	_confirm_panel = _make_panel("Quit game?", "ConfirmPanel", Vector2(360.0, 180.0))
 	_confirm_panel.visible = false
@@ -585,6 +664,7 @@ func _set_page(page: int) -> void:
 	_main_panel.visible = page == Page.MAIN
 	_settings_panel.visible = page == Page.SETTINGS
 	_monster_panel.visible = page == Page.MONSTERS
+	_profile_panel.visible = page == Page.PROFILE
 
 
 func _on_attack_toggled(pressed: bool) -> void:
@@ -696,6 +776,7 @@ func _on_crit_rate_changed(value: float) -> void:
 	_crit_rate = clampf(value, CRIT_RATE_MIN, CRIT_RATE_MAX)
 	_update_crit_text()
 	_save_crit()
+	_sync_hero_profile()
 	crit_changed.emit(_crit_rate, _crit_effect)
 
 
@@ -705,6 +786,7 @@ func _on_crit_effect_changed(value: float) -> void:
 	_crit_effect = clampf(value, CRIT_EFFECT_MIN, CRIT_EFFECT_MAX)
 	_update_crit_text()
 	_save_crit()
+	_sync_hero_profile()
 	crit_changed.emit(_crit_rate, _crit_effect)
 
 
@@ -759,6 +841,7 @@ func _on_hero_selected(index: int) -> void:
 		if index >= 0 and index < ids.size():
 			_player.switch_hero(ids[index])
 	_sync_hero_option()
+	_sync_hero_profile()
 
 
 func _sync_hero_option() -> void:
@@ -788,6 +871,63 @@ func _hero_ids() -> Array[StringName]:
 	if _player != null:
 		return _player._hero_ids()
 	return HeroRegistry.ids()
+
+
+func _on_profile_style_a_selected(index: int) -> void:
+	_profile_style_a = index
+	_save_profile()
+	_sync_hero_profile()
+	profile_changed.emit(_profile_style_a, _profile_style_b)
+
+
+func _on_profile_style_b_selected(index: int) -> void:
+	_profile_style_b = index
+	_save_profile()
+	_sync_hero_profile()
+	profile_changed.emit(_profile_style_a, _profile_style_b)
+
+
+func _rebuild_profile_options() -> void:
+	if _profile_option_a == null or _profile_option_b == null:
+		return
+	_profile_option_a.clear()
+	_profile_option_a.add_item("Unflinching Tiger Might", ProfileStyleA.TIGER)
+	_profile_option_a.add_item("Army Vanguard", ProfileStyleA.ARMY)
+	_profile_option_b.clear()
+	_profile_option_b.add_item("Endless Battle", ProfileStyleB.SEA)
+	_profile_option_b.add_item("Selfless Fervor", ProfileStyleB.FOCUS)
+	_sync_profile_options()
+
+
+func _sync_profile_options() -> void:
+	if _profile_option_a != null:
+		_profile_option_a.select(_profile_style_a)
+	if _profile_option_b != null:
+		_profile_option_b.select(_profile_style_b)
+
+
+func _load_saved_profile() -> void:
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) != OK:
+		return
+	_profile_style_a = int(config.get_value(SETTINGS_SECTION, PROFILE_STYLE_A_KEY, PROFILE_STYLE_TIGER))
+	_profile_style_b = int(config.get_value(SETTINGS_SECTION, PROFILE_STYLE_B_KEY, PROFILE_STYLE_SEA))
+
+
+func _save_profile() -> void:
+	var config := ConfigFile.new()
+	config.load(SETTINGS_PATH)
+	config.set_value(SETTINGS_SECTION, PROFILE_STYLE_A_KEY, _profile_style_a)
+	config.set_value(SETTINGS_SECTION, PROFILE_STYLE_B_KEY, _profile_style_b)
+	config.save(SETTINGS_PATH)
+
+
+func profile_style_a() -> int:
+	return _profile_style_a
+
+
+func profile_style_b() -> int:
+	return _profile_style_b
 
 func _sync_monster_options() -> void:
 	if _monster_options == null or _monster_center == null:

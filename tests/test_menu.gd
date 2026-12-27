@@ -41,6 +41,28 @@ func _test_pause_menu() -> void:
 	menu._main_panel.visible = true
 
 	_click(menu, "Settings")
+	_click(menu, "Hero Profile")
+	_check(menu.page_name() == "profile", "Hero Profile opens the profile page")
+	_check(menu._profile_option_a != null and menu._profile_option_b != null, "the profile page offers both style choices")
+	_check(menu._profile_option_a.get_item_text(0) == "Unflinching Tiger Might" and menu._profile_option_a.get_item_text(1) == "Army Vanguard", "the first profile choice lists both styles")
+	_check(menu._profile_option_b.get_item_text(0) == "Endless Battle" and menu._profile_option_b.get_item_text(1) == "Selfless Fervor", "the second profile choice lists both styles")
+	_check(menu.profile_style_a() == PauseMenu.ProfileStyleA.TIGER, "the default first profile style is 不怯虎威")
+	_check(menu.profile_style_b() == PauseMenu.ProfileStyleB.SEA, "the default second profile style is 瀚海鏖兵")
+	menu._profile_option_a.select(PauseMenu.ProfileStyleA.ARMY)
+	menu._profile_option_a.item_selected.emit(PauseMenu.ProfileStyleA.ARMY)
+	_check(menu.profile_style_a() == PauseMenu.ProfileStyleA.ARMY, "the first profile style can be switched")
+	menu._profile_option_b.select(PauseMenu.ProfileStyleB.FOCUS)
+	menu._profile_option_b.item_selected.emit(PauseMenu.ProfileStyleB.FOCUS)
+	_check(menu.profile_style_b() == PauseMenu.ProfileStyleB.FOCUS, "the second profile style can be switched")
+	menu._profile_option_a.select(PauseMenu.ProfileStyleA.TIGER)
+	menu._profile_option_a.item_selected.emit(PauseMenu.ProfileStyleA.TIGER)
+	menu._profile_option_b.select(PauseMenu.ProfileStyleB.SEA)
+	menu._profile_option_b.item_selected.emit(PauseMenu.ProfileStyleB.SEA)
+	_click(menu, "Back")
+	_check(menu.page_name() == "settings", "the profile page returns to settings")
+	_click(menu, "Back")
+
+	_click(menu, "Settings")
 	_check(menu.page_name() == "settings", "Settings opens the settings page")
 	menu._attack_check.button_pressed = false
 	menu._attack_check.toggled.emit(false)

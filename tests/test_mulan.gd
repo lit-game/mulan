@@ -10,6 +10,7 @@ func run() -> void:
 	await _test_mulan_light_basics_and_charge()
 	await _test_mulan_light_skills()
 	await _test_mulan_will_buff()
+	await _test_mulan_profile_styles()
 	await _test_mulan_light_q_windmill()
 	await _test_mulan_light_e_vertical_blink()
 	await _test_mulan_skills_suspend_gravity()
@@ -367,6 +368,51 @@ func _test_mulan_will_buff() -> void:
 	await ctx._tree.process_frame
 	_check(is_equal_approx(_mulan().get_resolve(), idle_resolve), "the Will buff stops generating without an enemy hit")
 	await _wait_state(Player.State.FREE, 60)
+	await _settle_at(2.0)
+
+func _test_mulan_profile_styles() -> void:
+	await _fresh_monster(400)
+	await _settle_at(2.0)
+	# 不怯虎威: each deflect grants two petals (4 stacks of Cangpo).
+	_mulan().profile_style_a = PauseMenu.ProfileStyleA.TIGER
+	_mulan().petals = 0.0
+	_mulan().resolve = 0.0
+	_mulan()._grant_deflect_reward()
+	_check(is_equal_approx(_mulan().get_petals(), MulanMoves.PETALS_ON_DEFLECT * 2.0), "不怯虎威 doubles the Cangpo petals from a deflect")
+	_mulan().petals = 0.0
+	# 瀚海鏖兵: Cangpo Slash with at least two petals deals amplified damage.
+	_mulan().profile_style_b = PauseMenu.ProfileStyleB.SEA
+	_mulan().profile_style_a = PauseMenu.ProfileStyleA.TIGER
+	_mulan().petals = 2.0
+	_mulan().resolve = 0.0
+	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.R) <= 0.0, 90)
+	await _wait_until(func() -> bool: return _player.is_on_floor(), 30)
+	_player.press_slot(Hero.Slot.R)
+	await _wait_state(Player.State.FREE, 60)
+	var before_slash := _monster.health
+	_player.press_slot(Hero.Slot.Q)
+	_player.release_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 60), "瀚海鏖兵 Cangpo Slash starts")
+	var slash_def := MulanMoves.get_def(MulanMoves.ID_HQ_SLASH)
+	await _wait_health_at_most(before_slash - int(float(slash_def.damage) * MulanMoves.SEA_SLASH_DAMAGE_MULT), 40)
+	# 忘我酣战: consumed Cangpo stacks grant attack power.
+	_mulan().profile_style_b = PauseMenu.ProfileStyleB.FOCUS
+	_mulan()._attack_stacks = 0
+	_mulan()._attack_stack_left = 0.0
+	_mulan()._grant_attack_stacks(4)
+	_check(_mulan()._attack_stacks == 4, "忘我酣战 grants attack stacks from consumed Cangpo")
+	_check(is_equal_approx(_mulan()._attack_multiplier(), 1.2), "忘我酣战 attack multiplier scales with stacks")
+	await _wait_state(Player.State.FREE, 60)
+	_mulan().profile_style_a = PauseMenu.ProfileStyleA.TIGER
+	_mulan().profile_style_b = PauseMenu.ProfileStyleB.SEA
+	_mulan()._attack_stacks = 0
+	_mulan()._attack_stack_left = 0.0
+	# Return to light form for the following tests.
+	if _mulan().get_form() == MulanMoves.Form.HEAVY:
+		await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.R) <= 0.0, 90)
+		await _wait_until(func() -> bool: return _player.is_on_floor(), 30)
+		_player.press_slot(Hero.Slot.R)
+		await _wait_state(Player.State.FREE, 60)
 	await _settle_at(2.0)
 
 func _test_mulan_light_q_windmill() -> void:
@@ -892,6 +938,7 @@ func _test_mulan_counter_and_heavy_deflect() -> void:
 	await _settle_at(2.0)
 	_mulan().resolve = 0.0
 	_mulan().petals = 0.0
+	await _wait_until(func() -> bool: return _player.is_on_floor(), 30)
 	_player.press_slot(Hero.Slot.R)
 	_check(_mulan().get_form() == MulanMoves.Form.LIGHT, "heavy R switches Mulan back to light form")
 	_check(await _wait_move(MulanMoves.ID_HR_SWITCH, 10), "heavy R starts Blooming Return")
@@ -903,7 +950,7 @@ func _test_mulan_counter_and_heavy_deflect() -> void:
 	_check(_hud.get_callout() == "DEFLECT", "heavy R deflect shows the DEFLECT callout")
 	_check(is_equal_approx(_mulan().get_resolve(), MulanMoves.RESOLVE_ON_DEFLECT), "heavy R deflect grants Swift Blade Will from the deflect")
 	_check(_mulan().perfect_counter_ready, "heavy R deflect arms the Attack After Perfect Dodge counter")
-	_check(is_equal_approx(_mulan().get_petals(), MulanMoves.PETALS_ON_DEFLECT), "heavy R deflect grants Cangpo petals immediately")
+	_check(is_equal_approx(_mulan().get_petals(), MulanMoves.PETALS_ON_DEFLECT * 2.0), "heavy R deflect grants Cangpo petals immediately")
 	_check(_player.active_skill() != null and _player.active_skill().id == MulanMoves.ID_HR_SWITCH, "heavy R deflect keeps Blooming Return active")
 	_check(await _wait_state(Player.State.FREE, 50), "Blooming Return returns to FREE")
 	_check(is_equal_approx(_mulan().get_resolve(), MulanMoves.RESOLVE_ON_DEFLECT + MulanMoves.RESOLVE_ON_HEAVY_R_ATTACK), "Blooming Return grants its hit Swift Blade Will after deflecting")
@@ -1074,11 +1121,11 @@ func _test_mulan_heavy_q_charge_release() -> void:
 	_check(_player.hits_taken == hits_before, "low-petal heavy Q deflect negates the enemy hit")
 	_check(_hud.get_callout() == "DEFLECT", "low-petal heavy Q slash deflect shows the DEFLECT callout")
 	_check(is_equal_approx(_mulan().get_resolve(), 100.0 + MulanMoves.RESOLVE_ON_DEFLECT), "low-petal heavy Q deflect grants Swift Blade Will")
-	_check(is_equal_approx(_mulan().get_petals(), 3.0), "low-petal heavy Q deflect grants Cangpo petals")
+	_check(is_equal_approx(_mulan().get_petals(), 4.0), "low-petal heavy Q deflect grants Cangpo petals")
 	_check(_mulan()._queued_pursuit, "low-petal heavy Q deflect queues the Cangpo Assault pursuit")
 	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 60), "low-petal heavy Q deflect triggers Cangpo Assault when the slash finishes")
-	var low_swords := 1 + int(floor(3.0 + 0.0001))
-	_check(is_equal_approx(_mulan().get_petals(), 3.0 - float(low_swords - 1)), "low-petal heavy Q deflect spends petals on pursuit swords")
+	var low_swords := 1 + int(floor(4.0 + 0.0001))
+	_check(is_equal_approx(_mulan().get_petals(), 4.0 - float(low_swords - 1)), "low-petal heavy Q deflect spends petals on pursuit swords")
 	_check(await _wait_health_at_most(before - low_swords * 46, 90), "low-petal Cangpo Assault lands its giant swords")
 	_check(await _wait_state(Player.State.FREE, 60), "low-petal Cangpo Assault returns to FREE")
 	_check(_monster.health == before - 55 - low_swords * 46, "low-petal heavy Q deflect deals the slash then the pursuit")
