@@ -31,6 +31,12 @@ const DAMAGE_REDUCTION := 0.5
 const CHARGE_HOLD := 0.22
 ## Recall (LQ2) window after LQ1 lands.
 const LIGHT_Q_RECAST_WINDOW := 8.0
+## Light Q/E casts grant a stacking Swift Blade Will regeneration buff.
+const WILL_BUFF_DURATION := 15.0
+const WILL_BUFF_RATE := 30.0
+const WILL_BUFF_MAX_STACKS := 3
+## The buff only regenerates Will while the hero keeps landing hits.
+const WILL_BUFF_HIT_WINDOW := 0.25
 ## the windmill spin duration:
 const LIGHT_Q2_RELEASE_TIME := 0.5
 const LIGHT_Q_COOLDOWN := 11.0

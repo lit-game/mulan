@@ -9,6 +9,7 @@ func run() -> void:
 	await _test_mulan_airborne_r()
 	await _test_mulan_light_basics_and_charge()
 	await _test_mulan_light_skills()
+	await _test_mulan_will_buff()
 	await _test_mulan_light_q_windmill()
 	await _test_mulan_light_e_vertical_blink()
 	await _test_mulan_skills_suspend_gravity()
@@ -298,7 +299,9 @@ func _test_mulan_light_skills() -> void:
 	_check(await _wait_health_at_most(before - 60, 70), "Air Split lands three hits for 60")
 	_check(await _wait_state(Player.State.FREE, 40), "Air Split returns to FREE")
 	_check(_mulan().is_recast_ready(Hero.Slot.Q), "Air Split opens its Q recast window")
-	_check(is_equal_approx(_mulan().get_resolve(), minf(MulanMoves.MAX_RESOLVE, resolve_before + 375.0)), "Air Split grants Resolve on each hit")
+	_check(_mulan()._will_buff_stacks == 1 and _mulan()._will_buff_left > 0.0, "Air Split grants the stacking Will buff")
+	_check(_mulan().get_resolve() >= resolve_before + 375.0 - 0.01, "Air Split grants Resolve on each hit")
+	_check(_mulan().get_resolve() <= resolve_before + 375.0 + MulanMoves.WILL_BUFF_RATE * 2.0, "the Will buff regenerates Resolve over time")
 	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_LQ2, 10), "recasting light Q starts Skywheel Slash")
 	_check(await _wait_health_at_most(before - 60 - 96, 90), "Skywheel Slash lands four hits for 96")
@@ -328,6 +331,42 @@ func _test_mulan_light_skills() -> void:
 	_check(await _wait_state(Player.State.FREE, 50), "Gathered Bloom returns to FREE")
 	_check(not _mulan().is_recast_ready(Hero.Slot.E), "E recast consumes the thrown blade")
 	_check(_mulan().get_cooldown(Hero.Slot.E) > 0.0, "E recast places Flower Dance on cooldown")
+
+func _test_mulan_will_buff() -> void:
+	await _fresh_monster(400)
+	await _settle_at(2.0)
+	_mulan().resolve = 0.0
+	_mulan()._will_buff_stacks = 0
+	_mulan()._will_buff_left = 0.0
+	await _wait_state(Player.State.FREE, 60)
+	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.Q) <= 0.0, int(MulanMoves.LIGHT_Q_COOLDOWN * 60.0) + 30)
+	# First light Q cast: one stack.
+	_player.press_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "light Q starts for the Will buff")
+	_check(_mulan()._will_buff_stacks == 1, "the first light Q cast grants one Will stack")
+	await _wait_state(Player.State.FREE, 40)
+	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.Q) <= 0.0, int(MulanMoves.LIGHT_Q_COOLDOWN * 60.0) + 30)
+	# Second light Q cast: refreshes and stacks to two.
+	var hp_before := _monster.health
+	_player.press_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "second light Q cast refreshes the Will buff")
+	_check(_mulan()._will_buff_stacks == 2, "the second light Q cast stacks the Will buff to two")
+	_check(await _wait_health_at_most(hp_before - 60, 60), "the second Air Split lands on the monster")
+	# The buff regenerates Resolve at 30/s per stack while hitting an enemy.
+	var resolve_before := _mulan().get_resolve()
+	_check(_mulan()._will_buff_hit_timer > 0.0, "the Will buff hit window is active after a landed hit")
+	await ctx._tree.process_frame
+	await ctx._tree.process_frame
+	_check(_mulan().get_resolve() > resolve_before, "the Will buff regenerates Resolve while hitting an enemy")
+	_check(_mulan()._will_buff_left > 0.0, "the Will buff is still active")
+	# No Will is generated when not hitting an enemy.
+	_mulan()._will_buff_hit_timer = 0.0
+	var idle_resolve := _mulan().get_resolve()
+	await ctx._tree.process_frame
+	await ctx._tree.process_frame
+	_check(is_equal_approx(_mulan().get_resolve(), idle_resolve), "the Will buff stops generating without an enemy hit")
+	await _wait_state(Player.State.FREE, 60)
+	await _settle_at(2.0)
 
 func _test_mulan_light_q_windmill() -> void:
 	await _fresh_monster(360)
@@ -454,7 +493,9 @@ func _test_mulan_skills_suspend_gravity() -> void:
 func _test_mulan_form_and_heavy_moves() -> void:
 	await _fresh_monster(500)
 	await _settle_at(2.0)
+	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.R) <= 0.0, 90)
 	var before := _monster.health
+	await _wait_until(func() -> bool: return _player.is_on_floor(), 30)
 	_player.press_slot(Hero.Slot.R)
 	_check(_mulan().get_form() == MulanMoves.Form.HEAVY, "light R switches Mulan to heavy form immediately")
 	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.R), MulanMoves.LIGHT_R_COOLDOWN), "light R starts its 1s cooldown")

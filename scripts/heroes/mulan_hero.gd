@@ -39,6 +39,9 @@ var _buffered_slot := -1
 var _cooldowns: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _cooldown_totals: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _light_q_recast_left := 0.0
+var _will_buff_stacks := 0
+var _will_buff_left := 0.0
+var _will_buff_hit_timer := 0.0
 var _heavy_q_pressing := false
 var _heavy_q_hold := 0.0
 var _heavy_q_consumed := false
@@ -304,6 +307,12 @@ func _add_resolve(amount: float) -> void:
 	resolve = clampf(resolve + amount, 0.0, MulanMoves.MAX_RESOLVE)
 
 
+## A light Q/E cast adds a Will regeneration stack and refreshes its duration.
+func _grant_will_buff() -> void:
+	_will_buff_stacks = mini(_will_buff_stacks + 1, MulanMoves.WILL_BUFF_MAX_STACKS)
+	_will_buff_left = MulanMoves.WILL_BUFF_DURATION
+
+
 func _add_petals(amount: float) -> void:
 	petals = clampf(petals + amount, 0.0, MulanMoves.MAX_PETALS)
 
@@ -328,6 +337,13 @@ func tick(delta: float) -> void:
 			_cooldowns[i] = maxf(0.0, _cooldowns[i] - delta)
 	if _light_q_recast_left > 0.0:
 		_light_q_recast_left = maxf(0.0, _light_q_recast_left - delta)
+	if _will_buff_left > 0.0:
+		_will_buff_left = maxf(0.0, _will_buff_left - delta)
+		_will_buff_hit_timer = maxf(0.0, _will_buff_hit_timer - delta)
+		if _will_buff_hit_timer > 0.0:
+			_add_resolve(MulanMoves.WILL_BUFF_RATE * float(_will_buff_stacks) * delta)
+		if _will_buff_left <= 0.0:
+			_will_buff_stacks = 0
 
 	_tick_sword(delta)
 	_tick_impacts()
@@ -607,6 +623,9 @@ func _cancel_action_for_roll() -> void:
 	_buffered_slot = -1
 	_light_q_recast_left = 0.0
 	_charged_pending = false
+	_will_buff_stacks = 0
+	_will_buff_left = 0.0
+	_will_buff_hit_timer = 0.0
 	_heavy_e_step_cycle = -1
 	_heavy_e_paid_cycle = -1
 	_heavy_q_pressing = false
@@ -689,10 +708,12 @@ func _press_q() -> void:
 			Player.State.FREE:
 				if _light_q_recast_left > 0.0:
 					_light_q_recast_left = 0.0
+					_grant_will_buff()
 					_start_action(MulanMoves.get_def(MulanMoves.ID_LQ2))
 				elif _cooldowns[Slot.Q] <= 0.0:
 					_set_cooldown(Slot.Q, MulanMoves.LIGHT_Q_COOLDOWN)
 					_light_q_recast_left = 0.0
+					_grant_will_buff()
 					_start_action(MulanMoves.get_def(MulanMoves.ID_LQ1))
 			Player.State.ATTACK:
 				if _action != null and _action.id == MulanMoves.ID_LQ1:
@@ -727,8 +748,10 @@ func _press_e() -> void:
 		match player.get_state():
 			Player.State.FREE:
 				if _has_sword():
+					_grant_will_buff()
 					_start_e_recast()
 				elif _cooldowns[Slot.E] <= 0.0:
+					_grant_will_buff()
 					_start_action(MulanMoves.get_def(MulanMoves.ID_LETHROW))
 			Player.State.ATTACK:
 				if _action != null and _action.id == MulanMoves.ID_LETHROW:
@@ -805,6 +828,9 @@ func _on_form_changed() -> void:
 	if form == MulanMoves.Form.HEAVY:
 		_light_q_recast_left = 0.0
 		_buffered_slot = -1
+		_will_buff_stacks = 0
+		_will_buff_left = 0.0
+		_will_buff_hit_timer = 0.0
 		if _has_sword():
 			_clear_sword(true)
 	else:
@@ -843,6 +869,7 @@ func _perform_action_hit(def: MulanMoves.Def, _index: int) -> void:
 		landed = true
 
 	if landed:
+		_will_buff_hit_timer = MulanMoves.WILL_BUFF_HIT_WINDOW
 		if def.resolve_gain > 0:
 			_add_resolve(float(def.resolve_gain) * float(targets.size()))
 		if def.petals_per_hit > 0.0:
