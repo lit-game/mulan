@@ -28,6 +28,18 @@ func _test_pause_menu() -> void:
 	_check(menu.is_monster_attack_checked(), "training monster attacks are enabled by default")
 	_check(not menu.is_auto_respawn_checked(), "monster auto respawn is off by default")
 
+	_click(menu, "Exit")
+	_check(menu._confirm_panel.visible, "Exit opens a quit confirmation")
+	_check(not menu._main_panel.visible, "the confirmation hides the main page")
+	_click(menu, "Cancel")
+	_check(not menu._confirm_panel.visible, "Cancel dismisses the quit confirmation")
+	_check(menu._main_panel.visible, "Cancel returns to the main page")
+	_click(menu, "Exit")
+	_check(menu._confirm_panel.visible, "Exit reopens the quit confirmation")
+	_check(menu._confirm_panel.get_node(^"Content/ConfirmYesButton").text == "Yes, quit", "the quit confirmation has a confirm button")
+	menu._confirm_panel.visible = false
+	menu._main_panel.visible = true
+
 	_click(menu, "Settings")
 	_check(menu.page_name() == "settings", "Settings opens the settings page")
 	menu._attack_check.button_pressed = false

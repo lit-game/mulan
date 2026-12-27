@@ -38,6 +38,7 @@ var _root: Control
 var _main_panel: Control
 var _settings_panel: Control
 var _monster_panel: Control
+var _confirm_panel: Control
 var _monster_options: VBoxContainer
 var _monster_center: MonsterControlCenter
 var _attack_check: CheckButton
@@ -308,7 +309,9 @@ func _build() -> void:
 	_place_column(main_content, [settings_button, main_back_button, exit_button], Vector2(24.0, 76.0), Vector2(312.0, 44.0), 14.0)
 	settings_button.pressed.connect(func() -> void: _set_page(Page.SETTINGS))
 	main_back_button.pressed.connect(func() -> void: close())
-	exit_button.pressed.connect(func() -> void: get_tree().quit())
+	exit_button.pressed.connect(func() -> void:
+		_main_panel.visible = false
+		_confirm_panel.visible = true)
 	center.add_child(_main_panel)
 
 	_monster_panel = _make_panel("MONSTER CONTROL", "MonsterPanel", Vector2(420.0, 360.0))
@@ -450,6 +453,20 @@ func _build() -> void:
 	back_button.pressed.connect(func() -> void: _set_page(Page.MAIN))
 	settings_content.add_child(back_button)
 	center.add_child(_settings_panel)
+
+	_confirm_panel = _make_panel("Quit game?", "ConfirmPanel", Vector2(360.0, 180.0))
+	_confirm_panel.visible = false
+	var confirm_content := _panel_content(_confirm_panel)
+	var confirm_yes := _make_button("Yes, quit")
+	confirm_yes.name = "ConfirmYesButton"
+	var confirm_no := _make_button("Cancel")
+	confirm_no.name = "ConfirmNoButton"
+	_place_row(confirm_content, [confirm_yes, confirm_no], Vector2(24.0, 96.0), Vector2(148.0, 44.0), 20.0)
+	confirm_yes.pressed.connect(func() -> void: get_tree().quit())
+	confirm_no.pressed.connect(func() -> void:
+		_confirm_panel.visible = false
+		_main_panel.visible = true)
+	center.add_child(_confirm_panel)
 	_apply_ui_layout()
 
 
