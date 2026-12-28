@@ -19,11 +19,6 @@ config/icon="uid://cvlvai25pmf8m"
 
 I18n="*res://scripts/i18n/i18n.gd"
 
-[internationalization]
-
-locale/fallback="en"
-locale/translations=PackedStringArray("res://resources/i18n/ui_zh_CN.zh_CN.translation")
-
 [display]
 
 window/size/viewport_width=1280
@@ -59,7 +54,6 @@ ui_profile={
 "script": null
 )]
 }
-
 move_forward={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,
@@ -535,6 +529,10 @@ interact={
 [input_devices]
 
 joypads/ignore_joypad_on_unfocused_application=true
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://resources/i18n/ui_zh_CN.zh_CN.translation")
 
 [physics]
 

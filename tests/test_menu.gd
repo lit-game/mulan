@@ -55,6 +55,13 @@ func _test_pause_menu() -> void:
 	menu._profile_option_b.select(PauseMenu.ProfileStyleB.FOCUS)
 	menu._profile_option_b.item_selected.emit(PauseMenu.ProfileStyleB.FOCUS)
 	_check(menu.profile_style_b() == PauseMenu.ProfileStyleB.FOCUS, "the second profile style can be switched")
+	_check(menu._will_buff_check != null and menu._will_buff_check.button_pressed, "the Will Buff toggle is on by default")
+	menu._will_buff_check.button_pressed = false
+	menu._will_buff_check.toggled.emit(false)
+	_check(not _player.get_hero().will_buff_enabled, "the Will Buff toggle disables the hero buff")
+	menu._will_buff_check.button_pressed = true
+	menu._will_buff_check.toggled.emit(true)
+	_check(_player.get_hero().will_buff_enabled, "the Will Buff toggle re-enables the hero buff")
 	menu._profile_option_a.select(PauseMenu.ProfileStyleA.TIGER)
 	menu._profile_option_a.item_selected.emit(PauseMenu.ProfileStyleA.TIGER)
 	menu._profile_option_b.select(PauseMenu.ProfileStyleB.SEA)

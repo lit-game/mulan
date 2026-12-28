@@ -29,6 +29,7 @@ const CRIT_EFFECT_MAX := 3.0
 const CRIT_EFFECT_STEP := 0.01
 const PROFILE_STYLE_A_KEY := "profile_style_a"
 const PROFILE_STYLE_B_KEY := "profile_style_b"
+const PROFILE_WILL_BUFF_KEY := "profile_will_buff"
 enum ProfileStyleA { TIGER, ARMY }
 enum ProfileStyleB { SEA, FOCUS }
 const PROFILE_STYLE_TIGER := ProfileStyleA.TIGER
@@ -62,8 +63,10 @@ var _confirm_panel: Control
 var _profile_panel: Control
 var _profile_style_a := PROFILE_STYLE_TIGER
 var _profile_style_b := PROFILE_STYLE_SEA
+var _profile_will_buff := true
 var _profile_option_a: OptionButton
 var _profile_option_b: OptionButton
+var _will_buff_check: CheckButton
 var _locale_option: OptionButton
 var _monster_options: VBoxContainer
 var _monster_center: MonsterControlCenter
@@ -187,6 +190,8 @@ func _sync_hero_profile() -> void:
 	var hero := _player.get_hero()
 	if hero != null and hero.has_method(&"configure_profile"):
 		hero.configure_profile(_profile_style_a, _profile_style_b, _crit_rate, _crit_effect)
+	if hero != null and "will_buff_enabled" in hero:
+		hero.will_buff_enabled = _profile_will_buff
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -552,9 +557,19 @@ func _build() -> void:
 	_profile_option_b.add_theme_color_override("font_pressed_color", ink)
 	_profile_option_b.item_selected.connect(_on_profile_style_b_selected)
 	profile_content.add_child(_profile_option_b)
+	_will_buff_check = CheckButton.new()
+	_will_buff_check.name = "WillBuffCheck"
+	_will_buff_check.text = tr("Will Buff")
+	_will_buff_check.position = Vector2(24.0, 226.0)
+	_will_buff_check.size = Vector2(412.0, 32.0)
+	_will_buff_check.add_theme_color_override("font_color", ink)
+	_will_buff_check.add_theme_color_override("font_hover_color", ink)
+	_will_buff_check.add_theme_color_override("font_pressed_color", ink)
+	_will_buff_check.toggled.connect(_on_will_buff_toggled)
+	profile_content.add_child(_will_buff_check)
 	var profile_back := _make_button(tr("Back"))
 	profile_back.name = "ProfileBackButton"
-	profile_back.position = Vector2(24.0, 240.0)
+	profile_back.position = Vector2(24.0, 272.0)
 	profile_back.size = Vector2(176.0, 44.0)
 	profile_back.pressed.connect(func() -> void: _set_page(Page.SETTINGS))
 	profile_content.add_child(profile_back)
@@ -940,6 +955,12 @@ func _on_profile_style_b_selected(index: int) -> void:
 	profile_changed.emit(_profile_style_a, _profile_style_b)
 
 
+func _on_will_buff_toggled(pressed: bool) -> void:
+	_profile_will_buff = pressed
+	_save_profile()
+	_sync_hero_profile()
+
+
 func _rebuild_profile_options() -> void:
 	if _profile_option_a == null or _profile_option_b == null:
 		return
@@ -957,6 +978,8 @@ func _sync_profile_options() -> void:
 		_profile_option_a.select(_profile_style_a)
 	if _profile_option_b != null:
 		_profile_option_b.select(_profile_style_b)
+	if _will_buff_check != null:
+		_will_buff_check.button_pressed = _profile_will_buff
 
 
 func _load_saved_profile() -> void:
@@ -965,6 +988,7 @@ func _load_saved_profile() -> void:
 		return
 	_profile_style_a = int(config.get_value(SETTINGS_SECTION, PROFILE_STYLE_A_KEY, PROFILE_STYLE_TIGER))
 	_profile_style_b = int(config.get_value(SETTINGS_SECTION, PROFILE_STYLE_B_KEY, PROFILE_STYLE_SEA))
+	_profile_will_buff = bool(config.get_value(SETTINGS_SECTION, PROFILE_WILL_BUFF_KEY, true))
 
 
 func _save_profile() -> void:
@@ -972,6 +996,7 @@ func _save_profile() -> void:
 	config.load(SETTINGS_PATH)
 	config.set_value(SETTINGS_SECTION, PROFILE_STYLE_A_KEY, _profile_style_a)
 	config.set_value(SETTINGS_SECTION, PROFILE_STYLE_B_KEY, _profile_style_b)
+	config.set_value(SETTINGS_SECTION, PROFILE_WILL_BUFF_KEY, _profile_will_buff)
 	config.save(SETTINGS_PATH)
 
 

@@ -13,7 +13,7 @@ const MAX_PETALS := 4.0
 const RESOLVE_ON_BASIC_HIT := 25
 const RESOLVE_ON_SKILL_HIT := 125
 const RESOLVE_ON_LIGHT_T := MAX_RESOLVE
-const RESOLVE_ON_LIGHT_E_THROW := 230
+const RESOLVE_ON_LIGHT_E_THROW := 220
 const RESOLVE_ON_LIGHT_E_RECAST := 280
 const RESOLVE_ON_LIGHT_Q1 := 230
 const RESOLVE_ON_LIGHT_Q2 := 220
@@ -47,8 +47,6 @@ const LIGHT_Q_RECAST_WINDOW := 8.0
 const WILL_BUFF_DURATION := 15.0
 const WILL_BUFF_RATE := 30.0
 const WILL_BUFF_MAX_STACKS := 3
-## The buff only regenerates Will while the hero keeps landing hits.
-const WILL_BUFF_HIT_WINDOW := 0.25
 ## the windmill spin duration:
 const LIGHT_Q2_RELEASE_TIME := 0.5
 const LIGHT_Q_COOLDOWN := 11.0

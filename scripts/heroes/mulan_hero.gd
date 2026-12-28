@@ -48,7 +48,8 @@ var _cooldown_totals: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _light_q_recast_left := 0.0
 var _will_buff_stacks := 0
 var _will_buff_left := 0.0
-var _will_buff_hit_timer := 0.0
+## Toggles the passive Will regeneration buff (off for deterministic tests).
+var will_buff_enabled := true
 var _resolve_granted := false
 var _heavy_q_pressing := false
 var _heavy_q_hold := 0.0
@@ -317,6 +318,8 @@ func _add_resolve(amount: float) -> void:
 
 ## A light Q/E cast adds a Will regeneration stack and refreshes its duration.
 func _grant_will_buff() -> void:
+	if not will_buff_enabled:
+		return
 	_will_buff_stacks = mini(_will_buff_stacks + 1, MulanMoves.WILL_BUFF_MAX_STACKS)
 	_will_buff_left = MulanMoves.WILL_BUFF_DURATION
 
@@ -388,11 +391,9 @@ func tick(delta: float) -> void:
 			_cooldowns[i] = maxf(0.0, _cooldowns[i] - delta)
 	if _light_q_recast_left > 0.0:
 		_light_q_recast_left = maxf(0.0, _light_q_recast_left - delta)
-	if _will_buff_left > 0.0:
+	if will_buff_enabled and _will_buff_left > 0.0:
 		_will_buff_left = maxf(0.0, _will_buff_left - delta)
-		_will_buff_hit_timer = maxf(0.0, _will_buff_hit_timer - delta)
-		if _will_buff_hit_timer > 0.0:
-			_add_resolve(MulanMoves.WILL_BUFF_RATE * float(_will_buff_stacks) * delta)
+		_add_resolve(MulanMoves.WILL_BUFF_RATE * float(_will_buff_stacks) * delta)
 		if _will_buff_left <= 0.0:
 			_will_buff_stacks = 0
 
@@ -675,9 +676,6 @@ func _cancel_action_for_roll() -> void:
 	_buffered_slot = -1
 	_light_q_recast_left = 0.0
 	_charged_pending = false
-	_will_buff_stacks = 0
-	_will_buff_left = 0.0
-	_will_buff_hit_timer = 0.0
 	_heavy_e_step_cycle = -1
 	_heavy_e_paid_cycle = -1
 	_heavy_q_pressing = false
@@ -880,9 +878,6 @@ func _on_form_changed() -> void:
 	if form == MulanMoves.Form.HEAVY:
 		_light_q_recast_left = 0.0
 		_buffered_slot = -1
-		_will_buff_stacks = 0
-		_will_buff_left = 0.0
-		_will_buff_hit_timer = 0.0
 		if _has_sword():
 			_clear_sword(true)
 	else:
@@ -930,7 +925,6 @@ func _perform_action_hit(def: MulanMoves.Def, _index: int) -> void:
 		landed = true
 
 	if landed:
-		_will_buff_hit_timer = MulanMoves.WILL_BUFF_HIT_WINDOW
 		if def.resolve_gain > 0:
 			var grant := float(def.resolve_gain) * float(targets.size())
 			if def.resolve_once:
@@ -1077,7 +1071,7 @@ func _sword_tick_damage() -> void:
 		return
 	_apply_direct_damage(
 		_sword_target, MulanMoves.LE_TICK_DAMAGE, MulanMoves.DamageType.FLOW,
-		_sword_target.global_position + Vector3(0.0, 1.1, 0.0), MulanMoves.RESOLVE_ON_SKILL_HIT
+		_sword_target.global_position + Vector3(0.0, 1.1, 0.0), -1.0
 	)
 
 

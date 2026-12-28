@@ -294,6 +294,7 @@ func _test_mulan_light_skills() -> void:
 	await _settle_at(2.0)
 	var before := _monster.health
 	var resolve_before := _mulan().get_resolve()
+	_mulan().will_buff_enabled = true
 	_player.press_slot(Hero.Slot.Q)
 	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.Q), MulanMoves.LIGHT_Q_COOLDOWN), "light Q starts its full cooldown")
 	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "light Q press starts Air Split")
@@ -301,8 +302,9 @@ func _test_mulan_light_skills() -> void:
 	_check(await _wait_state(Player.State.FREE, 40), "Air Split returns to FREE")
 	_check(_mulan().is_recast_ready(Hero.Slot.Q), "Air Split opens its Q recast window")
 	_check(_mulan()._will_buff_stacks == 1 and _mulan()._will_buff_left > 0.0, "Air Split grants the stacking Will buff")
-	_check(_mulan().get_resolve() >= resolve_before + 690.0 - 0.01, "Air Split grants Resolve on each hit")
-	_check(_mulan().get_resolve() <= resolve_before + 690.0 + MulanMoves.WILL_BUFF_RATE * 2.0, "the Will buff regenerates Resolve over time")
+	_check(_mulan().get_resolve() >= resolve_before + 220.0 - 0.01, "Air Split grants Resolve for the phase")
+	_check(_mulan().get_resolve() <= resolve_before + 220.0 + MulanMoves.WILL_BUFF_RATE * 2.0, "the Will buff regenerates Resolve over time")
+	_mulan().will_buff_enabled = false
 	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_LQ2, 10), "recasting light Q starts Skywheel Slash")
 	_check(await _wait_health_at_most(before - 60 - 96, 90), "Skywheel Slash lands four hits for 96")
@@ -320,7 +322,7 @@ func _test_mulan_light_skills() -> void:
 	_check(await _wait_state(Player.State.FREE, 40), "Flower Dance throw returns to FREE")
 	_check(_mulan().is_recast_ready(Hero.Slot.E), "thrown blade enables the E recast")
 	_check(_slot_state(_player.get_hero_snapshot(), "E") == "recast", "orbiting blade marks E as recast ready")
-	_check(is_equal_approx(_mulan().get_resolve(), minf(MulanMoves.MAX_RESOLVE, resolve_before + 125.0)), "thrown blade attach grants Resolve")
+	_check(is_equal_approx(_mulan().get_resolve(), minf(MulanMoves.MAX_RESOLVE, resolve_before + MulanMoves.RESOLVE_ON_LIGHT_E_THROW)), "thrown blade attach grants Resolve")
 	_check(await _wait_health_at_most(before - 32, 90), "attached blade starts its orbit damage ticks")
 	_check(await _wait_state(Player.State.FREE, 20), "player is FREE while the blade orbits")
 	var recast_from := _player.global_position
@@ -337,6 +339,7 @@ func _test_mulan_will_buff() -> void:
 	await _fresh_monster(400)
 	await _settle_at(2.0)
 	_mulan().resolve = 0.0
+	_mulan().will_buff_enabled = true
 	_mulan()._will_buff_stacks = 0
 	_mulan()._will_buff_left = 0.0
 	await _wait_state(Player.State.FREE, 60)
@@ -353,20 +356,18 @@ func _test_mulan_will_buff() -> void:
 	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "second light Q cast refreshes the Will buff")
 	_check(_mulan()._will_buff_stacks == 2, "the second light Q cast stacks the Will buff to two")
 	_check(await _wait_health_at_most(hp_before - 60, 60), "the second Air Split lands on the monster")
-	# The buff regenerates Resolve at 30/s per stack while hitting an enemy.
+	# The buff regenerates Resolve at 30/s per stack for its full duration.
 	_mulan().resolve = 0.0
 	var resolve_before := _mulan().get_resolve()
-	_check(_mulan()._will_buff_hit_timer > 0.0, "the Will buff hit window is active after a landed hit")
+	_check(_mulan()._will_buff_left > 0.0, "the Will buff is active after a landed hit")
 	await ctx._tree.process_frame
 	await ctx._tree.process_frame
-	_check(_mulan().get_resolve() > resolve_before, "the Will buff regenerates Resolve while hitting an enemy")
-	_check(_mulan()._will_buff_left > 0.0, "the Will buff is still active")
-	# No Will is generated when not hitting an enemy.
-	_mulan()._will_buff_hit_timer = 0.0
+	_check(_mulan().get_resolve() > resolve_before, "the Will buff regenerates Resolve over time")
+	# The buff keeps generating for its full duration without further hits.
 	var idle_resolve := _mulan().get_resolve()
 	await ctx._tree.process_frame
 	await ctx._tree.process_frame
-	_check(is_equal_approx(_mulan().get_resolve(), idle_resolve), "the Will buff stops generating without an enemy hit")
+	_check(_mulan().get_resolve() > idle_resolve, "the Will buff keeps generating without further hits")
 	await _wait_state(Player.State.FREE, 60)
 	await _settle_at(2.0)
 
@@ -603,6 +604,7 @@ func _test_mulan_form_and_heavy_moves() -> void:
 	await _settle_at(4.1)
 	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.E), 0.0), "heavy E exposes no cooldown")
 	before = _monster.health
+	_mulan().resolve = 1000.0
 	resolve_before = _mulan().get_resolve()
 	var petals_before := _mulan().get_petals()
 	var slashes := mini(4, int(floor((resolve_before + 0.0001) / MulanMoves.RESOLVE_PER_HEAVY_E_SLASH)))
