@@ -134,8 +134,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _ensure_hero(id: StringName) -> Hero:
 	if not _heroes.has(id):
 		var definition := _hero_definition(id)
-		assert(definition != null)
-		assert(definition.kit_script != null)
+		if definition == null or definition.kit_script == null:
+			return null
 		_heroes[id] = definition.kit_script.new() as Hero
 	var hero := _heroes[id] as Hero
 	if hero != null:

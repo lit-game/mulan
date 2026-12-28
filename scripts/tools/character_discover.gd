@@ -13,7 +13,7 @@ func discover() -> Array[CharacterDef]:
 	var result: Array[CharacterDef] = []
 	for path in RigAnim.list_tres_paths(DIR):
 		var asset: Variant = load(path)
-		assert(asset is CharacterDef)
-		result.append(asset)
+		if asset is CharacterDef:
+			result.append(asset)
 	result.sort_custom(func(a: CharacterDef, b: CharacterDef) -> bool: return String(a.id) < String(b.id))
 	return result

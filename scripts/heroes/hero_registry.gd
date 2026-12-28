@@ -18,9 +18,11 @@ static func _discover() -> Array[HeroDef]:
 	return result
 
 
-static var _heroes_val := _discover()
+static var _heroes_val: Array[HeroDef] = []
 static var heroes: Array[HeroDef]:
 	get:
+		if _heroes_val.is_empty():
+			_heroes_val = _discover()
 		return _heroes_val
 
 

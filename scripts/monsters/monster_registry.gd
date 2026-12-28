@@ -11,14 +11,16 @@ const DIR := "res://resources/monsters"
 static func _discover() -> Array[MonsterDef]:
 	var result: Array[MonsterDef] = []
 	for asset in CharacterDiscover.new(DIR).discover():
-		assert(asset is MonsterDef)
-		result.append(asset)
+		if asset is MonsterDef:
+			result.append(asset)
 	return result
 
 
-static var _monsters_val := _discover()
+static var _monsters_val: Array[MonsterDef] = []
 static var monsters: Array[MonsterDef]:
 	get:
+		if _monsters_val.is_empty():
+			_monsters_val = _discover()
 		return _monsters_val
 
 
