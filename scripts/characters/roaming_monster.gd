@@ -141,7 +141,10 @@ func _apply_roam_anticipation() -> void:
 		_visual.scale = Vector3.ONE
 		return
 	var anim: StringName = _roam_def().lunge_anim if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_anim
-	var pose := _sample_motion(anim, _roam_elapsed / _roam_duration)
+	var charge_anim: StringName = _roam_def().charge_anim
+	var recover_time := maxf(_roam_duration - _roam_windup, 0.001)
+	var pose := _sample_motion(charge_anim, _roam_elapsed / _roam_windup) if _roam_elapsed < _roam_windup \
+						else _sample_motion(anim, (_roam_elapsed - _roam_windup) / recover_time)
 	var visual_rot: Vector3 = pose.get(&"visual", Vector3.ZERO)
 	_visual.rotation_degrees = visual_rot
 	var scale_factor := 1.0 + 0.06 * clampf(_roam_elapsed / _roam_windup, 0.0, 1.0)
