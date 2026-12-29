@@ -75,6 +75,7 @@ func _fresh_monster(min_health := 360) -> void:
 	_mulan().crit_rate = 0.0
 	_mulan().crit_effect = 1.0
 	_mulan().will_buff_enabled = false
+	_mulan().profile_style_a = PauseMenu.ProfileStyleA.ARMY
 	_mulan().profile_style_b = PauseMenu.ProfileStyleB.FOCUS
 	_mulan()._attack_stacks = 0
 	_mulan()._attack_stack_left = 0.0

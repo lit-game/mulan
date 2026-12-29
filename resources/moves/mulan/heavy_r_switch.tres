@@ -20,7 +20,6 @@ roll_from = 0.25
 shake = 0.28
 hit_stop = 0.035
 resolve_gain = 50
-petals_per_hit = 2.0
 defense_from = 0.0
 defense_to = 0.24
 defense_kind = 2

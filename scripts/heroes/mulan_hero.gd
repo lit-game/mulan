@@ -2,7 +2,7 @@ class_name MulanHero
 extends Hero
 ## Hua Mulan: dual-blade / heavy-sword form-switching hero.
 ##
-## Resources: Swift Blade Will (0..1000) and Cangpo petals (0..4).
+## Resources: Swift Blade Will (0..1000) and Cangpo marks (0..8).
 ## All move numbers live in MulanMoves. Skills execute as short atomic actions
 ## that can be dodge-cancelled once their roll_from window opens.
 
@@ -18,7 +18,10 @@ enum SwordPhase { NONE, FLYING, ATTACHED, LANDED }
 
 var form: int = MulanMoves.Form.LIGHT
 var resolve := 0.0
-var petals := 0.0
+var marks := 0
+var petals: float:
+	get:
+		return float(marks) / MulanMoves.MARKS_PER_PETAL
 var perfect_counter_ready := false
 var free_pursuit_ready := false
 ## Hero Profile styles (synced from the pause menu).
@@ -324,8 +327,8 @@ func _grant_will_buff() -> void:
 	_will_buff_left = MulanMoves.WILL_BUFF_DURATION
 
 
-func _add_petals(amount: float) -> void:
-	petals = clampf(petals + amount, 0.0, MulanMoves.MAX_PETALS)
+func _add_marks(amount: int) -> void:
+	marks = clampi(marks + amount, 0, MulanMoves.MAX_MARKS)
 
 
 ## 忘我酣战: each consumed Cangpo stack grants +5% attack for 10s, max 6 stacks.
@@ -367,18 +370,15 @@ func _tick_attack_stacks(delta: float) -> void:
 func _grant_deflect_reward() -> void:
 	_add_resolve(MulanMoves.RESOLVE_ON_DEFLECT)
 	# 不怯虎威: each deflect grants two petals (4 stacks of Cangpo).
-	var petals := MulanMoves.PETALS_ON_DEFLECT
 	if profile_style_a == PauseMenu.ProfileStyleA.TIGER:
-		petals *= 2.0
-	_add_petals(petals)
+		_add_marks(MulanMoves.MARKS_ON_DEFLECT)
 
 
-func _spend_petals_for_pursuit() -> int:
-	var whole := int(floor(petals + 0.0001))
-	petals = maxf(0.0, petals - float(whole))
-	# 忘我酣战: every consumed Cangpo stack (half a petal) grants attack power.
-	_grant_attack_stacks(whole * 2)
-	return whole
+func _spend_marks_for_pursuit() -> int:
+	var spent := marks
+	marks = 0
+	_grant_attack_stacks(spent)
+	return spent
 
 
 # --- Frame tick -------------------------------------------------------------
@@ -461,7 +461,8 @@ func _tick_heavy_e_sequence(def: MulanMoves.Def, delta: float) -> bool:
 		if resolve + 0.0001 < MulanMoves.RESOLVE_PER_HEAVY_E_SLASH:
 			_finish_action()
 			return true
-		resolve = maxf(0.0, resolve - MulanMoves.RESOLVE_PER_HEAVY_E_SLASH)
+		_add_resolve(-MulanMoves.RESOLVE_PER_HEAVY_E_SLASH)
+		_add_marks(1)
 		_heavy_e_paid_cycle = cycle
 
 	if local >= MulanMoves.HEAVY_E_SLASH_END:
@@ -912,8 +913,8 @@ func _perform_action_hit(def: MulanMoves.Def, _index: int) -> void:
 		var hit_pos: Vector3 = target.global_position + Vector3(0.0, 1.1, 0.0)
 		var damage := _roll_crit(def.damage)
 		if is_heavy_e and profile_style_a == PauseMenu.ProfileStyleA.ARMY and damage > def.damage:
-			# 军锋临阵: a Heavy E crit grants one extra Cangpo stack (half a petal).
-			_add_petals(0.5)
+			# 军锋临阵: a Heavy E crit grants one extra Cangpo mark.
+			_add_marks(MulanMoves.MARKS_PER_HEAVY_E_SLASH)
 		target.take_damage(int(round(float(damage) * slash_mult * _attack_multiplier())), hit_pos, emphasis)
 		if def.knockback > 0.0 and target.has_method(&"apply_knockback"):
 			var away: Vector3 = target.global_position - player.global_position
@@ -934,8 +935,6 @@ func _perform_action_hit(def: MulanMoves.Def, _index: int) -> void:
 					grant = float(def.resolve_gain)
 					_resolve_granted = true
 			_add_resolve(grant)
-		if def.petals_per_hit > 0.0:
-			_add_petals(def.petals_per_hit)
 		player.hit_feedback(def.shake, def.hit_stop)
 
 
@@ -1172,8 +1171,7 @@ func _resolve_heavy_q_followup() -> void:
 
 
 func _start_pursuit() -> void:
-	var whole_petals := _spend_petals_for_pursuit()
-	var sword_count := whole_petals * 2
+	var sword_count := _spend_marks_for_pursuit()
 	var target := _find_locked_enemy()
 	var center := player.global_position + player.get_facing() * MulanMoves.HEAVY_Q_PURSUIT_AHEAD_OFFSET
 	if target != null:
@@ -1366,6 +1364,7 @@ func snapshot() -> Dictionary:
 			"label": "CANGPO PETALS",
 			"filled": petals,
 			"max": MulanMoves.MAX_PETALS,
+			"marks": marks,
 			"color": PETAL_RED,
 		},
 		"slots": _slot_snapshots(),
@@ -1410,12 +1409,12 @@ func _draw_resolve_ring_hud(hud: Control, center: Vector2, radius: float) -> voi
 
 
 func _draw_petal_arc_hud(hud: Control, center: Vector2, radius: float) -> void:
-	var maximum := int(MulanMoves.MAX_PETALS)
+	var maximum := MulanMoves.MAX_PETALS
 	var thickness := maxf(4.0, radius * 0.09)
 	var span := 2.10
 	var start := -span * 0.5
 	var end := span * 0.5
-	var filled_ratio := clampf(petals / float(maximum), 0.0, 1.0)
+	var filled_ratio := clampf(float(marks) / float(maximum), 0.0, 1.0)
 
 	hud.draw_arc(center, radius, start, end, 48, Color(0.03, 0.05, 0.09, 0.72), thickness + 4.0, true)
 	hud.draw_arc(center, radius, start, end, 48, Color(0.08, 0.10, 0.15, 0.66), thickness, true)
@@ -1432,7 +1431,7 @@ func _draw_petal_arc_hud(hud: Control, center: Vector2, radius: float) -> void:
 		var angle := start + span * t
 		var pos := center + Vector2(cos(angle), sin(angle)) * petal_radius
 		var rotation := angle + PI * 0.5
-		var amount := clampf(petals - float(i), 0.0, 1.0)
+		var amount := clampf(float(marks) / float(MulanMoves.MARKS_PER_PETAL) - float(i), 0.0, 1.0)
 		_draw_petal_hud(hud, pos, rotation, petal_len, petal_width, amount)
 
 

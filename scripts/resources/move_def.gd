@@ -28,7 +28,6 @@ extends Resource
 @export var hit_stop: float = 0.0
 @export var resolve_gain: int = 0
 @export var resolve_once: bool = false
-@export var petals_per_hit: float = 0.0
 @export var stamina_cost: float = 0.0
 @export var spawn_at: float = -1.0
 @export var iframe_from: float = -1.0

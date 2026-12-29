@@ -19,7 +19,6 @@ windup = 0.17
 roll_from = 0.93
 shake = 0.22
 hit_stop = 0.025
-petals_per_hit = 0.5
 super_armor = true
 reduction = 0.5
 reduction_from = 0.0

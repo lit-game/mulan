@@ -9,7 +9,9 @@ enum DamageType { NORMAL, FLOW, ULTIMATE }
 enum Form { LIGHT, HEAVY }
 
 const MAX_RESOLVE := 1000.0
-const MAX_PETALS := 4.0
+const MARKS_PER_PETAL := 2
+const MAX_PETALS := 4
+const MAX_MARKS := MAX_PETALS * MARKS_PER_PETAL
 const RESOLVE_ON_BASIC_HIT := 25
 const RESOLVE_ON_SKILL_HIT := 125
 const RESOLVE_ON_LIGHT_T := MAX_RESOLVE
@@ -19,17 +21,19 @@ const RESOLVE_ON_LIGHT_Q1 := 230
 const RESOLVE_ON_LIGHT_Q2 := 220
 const RESOLVE_ON_LIGHT_COUNTER := 100
 const RESOLVE_ON_HEAVY_R_ATTACK := 50
-## 忘我酣战: consumed Cangpo stacks grant attack power for a duration.
+## 忘我酣战: each consumed Cangpo petal grants +5% attack for 10s, max 6 petals.
 const ATTACK_STACK_DURATION := 10.0
 const ATTACK_STACK_MAX := 6
-## 瀚海鏖兵: Cangpo Slash with at least this many petals deals amplified damage.
-const SEA_SLASH_PETAL_THRESHOLD := 2.0
+## 瀚海鏖兵: Cangpo Slash with at least two Cangpo petals deals amplified damage.
+const SEA_SLASH_PETAL_THRESHOLD := 2
 const SEA_SLASH_DAMAGE_MULT := 1.5
 const RESOLVE_PER_HEAVY_E_SLASH := 250.0
 const RESOLVE_ON_DEFLECT := 500.0
-const PETALS_ON_DEFLECT := 2.0
+const DEFLECT_PETALS_BASE := 0
+const DEFLECT_PETALS_TIGER := 2
+const MARKS_ON_DEFLECT := DEFLECT_PETALS_TIGER * MARKS_PER_PETAL
 const RESOLVE_ON_HEAVY_R := RESOLVE_ON_DEFLECT
-const PETALS_PER_HEAVY_E_SLASH := 0.5
+const MARKS_PER_HEAVY_E_SLASH := 1
 const HEAVY_OBSERVE_Q_FULL := 3.3
 const HEAVY_Q_RUSH_TIME := 0.30
 const HEAVY_Q_SLASH_TIME := 0.78
@@ -202,7 +206,6 @@ class Def:
 	var hit_stop: float = 0.0
 	var resolve_gain: int = 0
 	var resolve_once: bool = false
-	var petals_per_hit: float = 0.0
 	var spawn_at: float = -1.0
 	var iframe_from: float = -1.0
 	var iframe_to: float = -1.0
@@ -244,7 +247,6 @@ class Def:
 		d.hit_stop = asset.hit_stop
 		d.resolve_gain = asset.resolve_gain
 		d.resolve_once = asset.resolve_once
-		d.petals_per_hit = asset.petals_per_hit
 		d.spawn_at = asset.spawn_at
 		d.iframe_from = asset.iframe_from
 		d.iframe_to = asset.iframe_to
