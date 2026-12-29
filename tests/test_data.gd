@@ -118,7 +118,7 @@ func _test_content_resources() -> void:
 	_check(idle_pose != null and idle_pose.get_track_count() >= 15, "Mulan poses are editable animation resources")
 	_check(load("res://resources/monsters/training_monster.tres") is MonsterDef, "training monster is an editable resource")
 	_check(load("res://resources/monsters/roaming_monster.tres") is RoamingMonsterDef, "roaming monster is an editable resource")
-	for name in ["idle", "charge_seal", "lunge", "slam"]:
+	for name in ["idle", "charge_seal", "charge", "attack", "lunge", "slam"]:
 		_check(load("res://resources/motions/monsters/%s.tres" % name) is MotionDef, "%s monster motion is an editable resource" % name)
 	_check((load("res://resources/worlds/ink_arena.tres") as ArenaDef).pillars.size() == 7, "arena is an editable resource")
 	_check(load("res://resources/worlds/paper_dawn.tres") is WorldDef, "world lighting is an editable resource")
