@@ -743,14 +743,14 @@ func _test_mulan_heavy_e_long_q_interrupt() -> void:
 	await _fresh_monster(800)
 	await _settle_at(2.0)
 	mulan.resolve = 1000.0
-	mulan.petals = 2.0
+	mulan.petals = 2.5
 	var before := _monster.health
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before the long Q")
 	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before the long Q")
 	var after_first := _monster.health
 	var petals_before := mulan.get_petals()
-	var expected_swords := 1 + int(floor(petals_before + 0.0001))
+	var expected_swords := 6
 	_player.press_slot(Hero.Slot.Q)
 	_check(_player.active_skill() != null and _player.active_skill().get(&"id") == MulanMoves.ID_HQ_RUSH, "holding Q during Rapid Bloom starts Cangpo Advance immediately")
 	_check(mulan._heavy_q_pressing, "Q during Rapid Bloom starts tracking the held charge")
@@ -765,7 +765,7 @@ func _test_mulan_heavy_e_long_q_interrupt() -> void:
 	_player.release_slot(Hero.Slot.Q)
 	_check(await _wait_health_at_most(after_first - expected_swords * 46, 100), "held-Q Cangpo Assault lands its giant swords")
 	_check(_monster.health == after_first - expected_swords * 46, "held Q during Rapid Bloom skips Cangpo Slash")
-	_check(is_equal_approx(mulan.get_petals(), petals_before - float(expected_swords - 1)), "held Q during Rapid Bloom spends whole petals on Cangpo Assault")
+	_check(is_zero_approx(mulan.get_petals()), "held Q during Rapid Bloom spends all whole petals on Cangpo Assault")
 	_check(await _wait_state(Player.State.FREE, 120), "long Q during Rapid Bloom ends in FREE without resuming E")
 	for i in 30:
 		await ctx._tree.physics_frame
@@ -856,6 +856,8 @@ func _test_mulan_guardian_and_pursuit() -> void:
 	await _settle_at(2.0)
 	var before := _monster.health
 	var petals_before := _mulan().get_petals()
+	_mulan().petals = 1.0
+	petals_before = 1.0
 	var camera := _player.get_parent().get_node("OrbitCamera") as OrbitCamera
 	var rig := _player.get_node("Rig/HeroRig")
 	_player.press_slot(Hero.Slot.T)
@@ -899,12 +901,12 @@ func _test_mulan_guardian_and_pursuit() -> void:
 	_check(is_equal_approx(_mulan().get_petals(), petals_before), "Guardian Blade does not consume petals")
 
 	before = _monster.health
-	var expected_swords := 1 + int(floor(petals_before + 0.0001))
+	var expected_swords := 2
 	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 5), "free pursuit starts Cangpo Assault immediately")
 	_check(not _mulan().free_pursuit_ready, "free pursuit is consumed")
-	_check(is_equal_approx(_mulan().get_petals(), petals_before - float(expected_swords - 1)), "Cangpo Assault spends one whole petal per extra sword")
-	_check(await _wait_health_at_most(before - expected_swords * 46, 100), "Cangpo Assault spawns one giant sword per petal plus one")
+	_check(is_zero_approx(_mulan().get_petals()), "Cangpo Assault spends all whole petals")
+	_check(await _wait_health_at_most(before - expected_swords * 46, 100), "Cangpo Assault spawns two giant swords per petal")
 	_check(await _wait_state(Player.State.FREE, 60), "Cangpo Assault returns to FREE")
 	_check(_monster.health == before - expected_swords * 46, "Cangpo Assault giant swords deal exact damage")
 	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.Q), 0.0), "free pursuit does not start Q cooldown")
@@ -936,7 +938,7 @@ func _test_mulan_guardian_knockback() -> void:
 
 func _test_mulan_counter_and_heavy_deflect() -> void:
 	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.R) <= 0.0, 120)
-	await _fresh_monster(350)
+	await _fresh_monster(900)
 	await _settle_at(2.0)
 	_mulan().resolve = 0.0
 	_mulan().petals = 0.0
@@ -1004,6 +1006,7 @@ func _test_mulan_counter_and_heavy_deflect() -> void:
 
 	await _settle_at(2.0)
 	var before_deflect := _monster.health
+	_check(before_deflect >= 500, "counter test starts with a high enough health monster")
 	var petals_before_deflect := _mulan().get_petals()
 	_mulan().resolve = 100.0
 	hits_before = _player.hits_taken
@@ -1022,10 +1025,12 @@ func _test_mulan_counter_and_heavy_deflect() -> void:
 	_check(after_deflect_petals + 0.0001 >= MulanMoves.MAX_PETALS, "rush deflect reaches four Cangpo petals")
 	_check(_mulan()._queued_pursuit, "rush deflect queues the Cangpo Assault pursuit")
 	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 60), "rush deflect triggers Cangpo Assault when the rush finishes")
-	var deflect_swords := 1 + int(floor(after_deflect_petals + 0.0001))
-	_check(is_equal_approx(_mulan().get_petals(), after_deflect_petals - float(deflect_swords - 1)), "rush deflect spends petals on pursuit swords")
-	_check(await _wait_health_at_most(before_deflect - deflect_swords * 46, 100), "rush deflect pursuit lands its giant swords")
-	_check(await _wait_state(Player.State.FREE, 60), "rush deflect pursuit returns to FREE")
+	var deflect_swords := 8
+	_check(is_zero_approx(_mulan().get_petals()), "rush deflect spends whole petals on pursuit swords")
+	var rush_ok := await _wait_health_at_most(before_deflect - deflect_swords * 46, 100)
+	var rush_state := await _wait_state(Player.State.FREE, 60)
+	_check(rush_ok, "rush deflect pursuit lands its giant swords")
+	_check(rush_state, "rush deflect pursuit returns to FREE")
 	_check(_monster.health == before_deflect - deflect_swords * 46, "rush deflect pursuit deals exact damage")
 
 func _test_mulan_heavy_q_charge_release() -> void:
@@ -1101,8 +1106,8 @@ func _test_mulan_heavy_q_charge_release() -> void:
 	_check(_mulan()._queued_pursuit, "released heavy Q slash deflect queues the Cangpo Assault pursuit")
 	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 60), "released heavy Q slash deflect triggers Cangpo Assault when the slash finishes")
 	var expected_deflect_petals := minf(MulanMoves.MAX_PETALS, petals_before + MulanMoves.PETALS_ON_DEFLECT)
-	var deflect_swords := 1 + int(floor(expected_deflect_petals + 0.0001))
-	_check(is_equal_approx(_mulan().get_petals(), expected_deflect_petals - float(deflect_swords - 1)), "released heavy Q slash deflect grants and spends petals")
+	var deflect_swords := int(floor(expected_deflect_petals * 2.0 + 0.0001))
+	_check(is_zero_approx(_mulan().get_petals()), "released heavy Q slash deflect grants and spends whole petals")
 	_check(await _wait_health_at_most(before - 55 - deflect_swords * 46, 100), "released heavy Q slash deflect pursues for giant sword damage")
 	_check(await _wait_state(Player.State.FREE, 60), "released heavy Q slash deflect pursuit returns to FREE")
 	_check(_monster.health == before - 55 - deflect_swords * 46, "released heavy Q slash deflect lands the slash then the pursuit")
@@ -1126,8 +1131,8 @@ func _test_mulan_heavy_q_charge_release() -> void:
 	_check(is_equal_approx(_mulan().get_petals(), 4.0), "low-petal heavy Q deflect grants Cangpo petals")
 	_check(_mulan()._queued_pursuit, "low-petal heavy Q deflect queues the Cangpo Assault pursuit")
 	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 60), "low-petal heavy Q deflect triggers Cangpo Assault when the slash finishes")
-	var low_swords := 1 + int(floor(4.0 + 0.0001))
-	_check(is_equal_approx(_mulan().get_petals(), 4.0 - float(low_swords - 1)), "low-petal heavy Q deflect spends petals on pursuit swords")
+	var low_swords := int(floor(4.0 * 2.0 + 0.0001))
+	_check(is_zero_approx(_mulan().get_petals()), "low-petal heavy Q deflect spends whole petals on pursuit swords")
 	_check(await _wait_health_at_most(before - low_swords * 46, 90), "low-petal Cangpo Assault lands its giant swords")
 	_check(await _wait_state(Player.State.FREE, 60), "low-petal Cangpo Assault returns to FREE")
 	_check(_monster.health == before - 55 - low_swords * 46, "low-petal heavy Q deflect deals the slash then the pursuit")
@@ -1185,17 +1190,17 @@ func _test_mulan_heavy_q_slash_buffer() -> void:
 func _test_mulan_long_q_and_switch_persistence() -> void:
 	await _fresh_monster(350)
 	await _settle_at(2.0)
-	_mulan().petals = 0.0
+	_mulan().petals = 1.0
 	var before := _monster.health
 	var petals_before := _mulan().get_petals()
+	var expected_swords := 2
 	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 240), "holding heavy Q for 3.3s triggers Cangpo Assault")
 	_player.release_slot(Hero.Slot.Q)
-	var expected_swords := 1 + int(floor(petals_before + 0.0001))
 	_check(await _wait_health_at_most(before - expected_swords * 46, 120), "held-Q full charge lands only pursuit damage")
 	_check(await _wait_state(Player.State.FREE, 60), "held-Q Cangpo combo returns to FREE")
 	_check(_monster.health == before - expected_swords * 46, "held-Q full charge skips Cangpo Slash on release")
-	_check(is_equal_approx(_mulan().get_petals(), petals_before - float(expected_swords - 1)), "held-Q pursuit spends whole petals")
+	_check(is_zero_approx(_mulan().get_petals()), "held-Q pursuit spends whole petals")
 	var mulan := _player.get_hero() as MulanHero
 	var resolve_before := mulan.get_resolve()
 	var form_before := mulan.get_form()

@@ -1172,8 +1172,8 @@ func _resolve_heavy_q_followup() -> void:
 
 
 func _start_pursuit() -> void:
-	var extra := _spend_petals_for_pursuit()
-	var sword_count := 1 + extra
+	var whole_petals := _spend_petals_for_pursuit()
+	var sword_count := whole_petals * 2
 	var target := _find_locked_enemy()
 	var center := player.global_position + player.get_facing() * MulanMoves.HEAVY_Q_PURSUIT_AHEAD_OFFSET
 	if target != null:
