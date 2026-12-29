@@ -10,6 +10,8 @@ func run() -> void:
 	await _test_mulan_light_basics_and_charge()
 	await _test_mulan_light_skills()
 	await _test_mulan_will_buff()
+	await _test_mulan_will_buff_requires_enemy()
+	await _test_mulan_will_buff_excludes_r()
 	await _test_mulan_profile_styles()
 	await _test_mulan_light_q_windmill()
 	await _test_mulan_light_e_vertical_blink()
@@ -295,13 +297,15 @@ func _test_mulan_light_skills() -> void:
 	var before := _monster.health
 	var resolve_before := _mulan().get_resolve()
 	_mulan().will_buff_enabled = true
+	_mulan()._will_buff_stacks = 0
+	_mulan()._will_buff_left = 0.0
 	_player.press_slot(Hero.Slot.Q)
 	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.Q), MulanMoves.LIGHT_Q_COOLDOWN), "light Q starts its full cooldown")
 	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "light Q press starts Air Split")
 	_check(await _wait_health_at_most(before - 60, 70), "Air Split lands three hits for 60")
 	_check(await _wait_state(Player.State.FREE, 40), "Air Split returns to FREE")
 	_check(_mulan().is_recast_ready(Hero.Slot.Q), "Air Split opens its Q recast window")
-	_check(_mulan()._will_buff_stacks == 1 and _mulan()._will_buff_left > 0.0, "Air Split grants the stacking Will buff")
+	_check(_mulan()._will_buff_stacks == 1 and _mulan()._will_buff_left > 0.0, "Air Split grants one stacking Will buff per landed skill")
 	_check(_mulan().get_resolve() >= resolve_before + 220.0 - 0.01, "Air Split grants Resolve for the phase")
 	_check(_mulan().get_resolve() <= resolve_before + 220.0 + MulanMoves.WILL_BUFF_RATE * 2.0, "the Will buff regenerates Resolve over time")
 	_mulan().will_buff_enabled = false
@@ -344,18 +348,21 @@ func _test_mulan_will_buff() -> void:
 	_mulan()._will_buff_left = 0.0
 	await _wait_state(Player.State.FREE, 60)
 	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.Q) <= 0.0, int(MulanMoves.LIGHT_Q_COOLDOWN * 60.0) + 30)
-	# First light Q cast: one stack.
-	_player.press_slot(Hero.Slot.Q)
-	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "light Q starts for the Will buff")
-	_check(_mulan()._will_buff_stacks == 1, "the first light Q cast grants one Will stack")
-	await _wait_state(Player.State.FREE, 40)
-	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.Q) <= 0.0, int(MulanMoves.LIGHT_Q_COOLDOWN * 60.0) + 30)
-	# Second light Q cast: refreshes and stacks to two.
+	# First light Q cast: one stack for the landed skill phase.
 	var hp_before := _monster.health
 	_player.press_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "light Q starts for the Will buff")
+	assert(await _wait_health_at_most(hp_before - 60, 60), "the first Air Split lands on the monster")
+	_check(_mulan()._will_buff_stacks == 1, "the first landed light Q cast grants one Will stack")
+	await _wait_state(Player.State.FREE, 40)
+	_mulan()._will_buff_left = 0.0
+	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.Q) <= 0.0, int(MulanMoves.LIGHT_Q_COOLDOWN * 60.0) + 30)
+	# Second light Q cast: refreshes and stacks to two.
+	hp_before = _monster.health
+	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "second light Q cast refreshes the Will buff")
-	_check(_mulan()._will_buff_stacks == 2, "the second light Q cast stacks the Will buff to two")
 	_check(await _wait_health_at_most(hp_before - 60, 60), "the second Air Split lands on the monster")
+	_check(_mulan()._will_buff_stacks == 2, "the second landed light Q cast stacks the Will buff to two")
 	# The buff regenerates Resolve at 30/s per stack for its full duration.
 	_mulan().resolve = 0.0
 	var resolve_before := _mulan().get_resolve()
@@ -370,6 +377,48 @@ func _test_mulan_will_buff() -> void:
 	_check(_mulan().get_resolve() > idle_resolve, "the Will buff keeps generating without further hits")
 	await _wait_state(Player.State.FREE, 60)
 	await _settle_at(2.0)
+
+func _test_mulan_will_buff_requires_enemy() -> void:
+	await _fresh_monster(400)
+	await _settle_at(2.0)
+	_mulan().will_buff_enabled = true
+	_mulan()._will_buff_stacks = 0
+	_mulan()._will_buff_left = 0.0
+	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.Q) <= 0.0, int(MulanMoves.LIGHT_Q_COOLDOWN * 60.0) + 30)
+	_monster.set_active(false)
+	var start_pos := _player.global_position
+	_player.press_slot(Hero.Slot.Q)
+	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "light Q starts against no enemy")
+	_check(await _wait_state(Player.State.FREE, 60), "Air Split whiffs and returns to FREE")
+	_check(_mulan()._will_buff_stacks == 0, "the Will buff does not activate without an enemy")
+	_check(_mulan()._will_buff_left <= 0.0, "the Will buff has no duration without an enemy")
+	_monster.set_active(true)
+	await _settle_at(2.0)
+
+func _test_mulan_will_buff_excludes_r() -> void:
+	await _fresh_monster(400)
+	await _settle_at(2.0)
+	_mulan().will_buff_enabled = true
+	_mulan()._will_buff_stacks = 0
+	_mulan()._will_buff_left = 0.0
+	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.R) <= 0.0, 90)
+	var before := _monster.health
+	_player.press_slot(Hero.Slot.R)
+	_check(await _wait_move(MulanMoves.ID_LR_SWITCH, 10), "light R starts for the Will buff exclusion check")
+	_check(await _wait_health_at_most(before - _move_total_damage(MulanMoves.ID_LR_SWITCH), 60), "light R lands for the Will buff exclusion check")
+	_check(await _wait_state(Player.State.FREE, 50), "light R returns to FREE for the Will buff exclusion check")
+	_check(_mulan()._will_buff_stacks == 0 and _mulan()._will_buff_left <= 0.0, "light R does not start the Will buff")
+	_mulan()._cooldowns[Hero.Slot.R] = 0.0
+	_mulan()._cooldown_totals[Hero.Slot.R] = 0.0
+	before = _monster.health
+	_player.press_slot(Hero.Slot.R)
+	_check(await _wait_move(MulanMoves.ID_HR_SWITCH, 10), "heavy R starts for the Will buff exclusion check")
+	_check(await _wait_health_at_most(before - _move_total_damage(MulanMoves.ID_HR_SWITCH), 60), "heavy R lands for the Will buff exclusion check")
+	_check(await _wait_state(Player.State.FREE, 50), "heavy R returns to FREE for the Will buff exclusion check")
+	_check(_mulan()._will_buff_stacks == 0 and _mulan()._will_buff_left <= 0.0, "heavy R does not start the Will buff")
+	_mulan().will_buff_enabled = false
+	await _settle_at(2.0)
+
 
 func _test_mulan_profile_styles() -> void:
 	await _fresh_monster(400)

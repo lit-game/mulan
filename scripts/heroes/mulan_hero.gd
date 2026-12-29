@@ -319,9 +319,15 @@ func _add_resolve(amount: float) -> void:
 	resolve = clampf(resolve + amount, 0.0, MulanMoves.MAX_RESOLVE)
 
 
-## A light Q/E cast adds a Will regeneration stack and refreshes its duration.
+func _grants_will_buff(id: StringName) -> bool:
+	return id == MulanMoves.ID_LQ1 or id == MulanMoves.ID_LQ2 or id == MulanMoves.ID_LETHROW or id == MulanMoves.ID_LERECAST
+
+
+## A landed light Q/E skill phase adds a Will regeneration stack and refreshes its duration.
 func _grant_will_buff() -> void:
 	if not will_buff_enabled:
+		return
+	if _will_buff_left > 0.0:
 		return
 	_will_buff_stacks = mini(_will_buff_stacks + 1, MulanMoves.WILL_BUFF_MAX_STACKS)
 	_will_buff_left = MulanMoves.WILL_BUFF_DURATION
@@ -759,12 +765,10 @@ func _press_q() -> void:
 			Player.State.FREE:
 				if _light_q_recast_left > 0.0:
 					_light_q_recast_left = 0.0
-					_grant_will_buff()
 					_start_action(MulanMoves.get_def(MulanMoves.ID_LQ2))
 				elif _cooldowns[Slot.Q] <= 0.0:
 					_set_cooldown(Slot.Q, MulanMoves.LIGHT_Q_COOLDOWN)
 					_light_q_recast_left = 0.0
-					_grant_will_buff()
 					_start_action(MulanMoves.get_def(MulanMoves.ID_LQ1))
 			Player.State.ATTACK:
 				if _action != null and _action.id == MulanMoves.ID_LQ1:
@@ -799,10 +803,8 @@ func _press_e() -> void:
 		match player.get_state():
 			Player.State.FREE:
 				if _has_sword():
-					_grant_will_buff()
 					_start_e_recast()
 				elif _cooldowns[Slot.E] <= 0.0:
-					_grant_will_buff()
 					_start_action(MulanMoves.get_def(MulanMoves.ID_LETHROW))
 			Player.State.ATTACK:
 				if _action != null and _action.id == MulanMoves.ID_LETHROW:
@@ -935,6 +937,8 @@ func _perform_action_hit(def: MulanMoves.Def, _index: int) -> void:
 					grant = float(def.resolve_gain)
 					_resolve_granted = true
 			_add_resolve(grant)
+		if _grants_will_buff(def.id):
+			_grant_will_buff()
 		player.hit_feedback(def.shake, def.hit_stop)
 
 
