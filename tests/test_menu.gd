@@ -341,6 +341,18 @@ func _test_monster_hitboxes() -> void:
 
 
 func _test_monster_dead_pose() -> void:
+	_monster.attacks_enabled = true
+	_monster.start_attack_at(Vector3.ZERO)
+	_monster._attack_clock = 0.0
+	for i in 2:
+		await ctx._tree.physics_frame
+	_check(_monster._attack_phase == TrainingMonster.AttackPhase.RECOVER, "training monster enters recovery after the seal hit")
+	var recovery_pose := _monster._visual.rotation_degrees
+	await ctx._tree.physics_frame
+	_check(_monster._visual.rotation_degrees.is_equal_approx(recovery_pose), "training monster does not play an animation during seal recovery")
+	_monster._attack_clock = 0.0
+	_check(await _wait_until(func() -> bool: return _monster._attack_phase == TrainingMonster.AttackPhase.IDLE, 60), "training monster recovers from its seal attack")
+	_monster.attacks_enabled = false
 	_monster.take_damage(_monster.health, Vector3(0.0, 1.1, 0.0), 3)
 	for i in 30:
 		await ctx._tree.physics_frame

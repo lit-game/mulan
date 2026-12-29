@@ -15,4 +15,4 @@ extends MonsterDef
 @export var lunge_hit_range: float = 1.55
 @export var slam_radius: float = 2.35
 @export var lunge_anim: StringName = &"lunge"
-@export var slam_anim: StringName = &"slam"
+@export var slam_anim: StringName = &"charge_seal"

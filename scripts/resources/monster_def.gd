@@ -15,3 +15,4 @@ extends CharacterDef
 ## Motion resources (resources/motions/monsters) driving the monster's animation.
 @export var idle_anim: StringName = &"idle"
 @export var charge_anim: StringName = &"charge_seal"
+@export var attack_anim: StringName = &"attack"

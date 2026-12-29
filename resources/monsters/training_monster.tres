@@ -10,3 +10,5 @@ max_health = 1200
 attack_windup = 0.95
 attack_recover = 0.45
 attack_cooldown = 2.2
+idle_anim = &"idle"
+charge_anim = &"charge_seal"

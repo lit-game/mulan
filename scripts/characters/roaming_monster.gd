@@ -145,7 +145,7 @@ func _apply_roam_anticipation() -> void:
 		_visual.scale = Vector3.ONE
 		return
 	var anim: StringName = _roam_def().lunge_anim if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_anim
-	var attack_anim: StringName = &"attack"
+	var attack_anim: StringName = _roam_def().attack_anim
 	var charge_anim: StringName = _roam_def().charge_anim
 	var attack_time := _roam_elapsed - _roam_windup
 	var pose: Dictionary
