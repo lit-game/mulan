@@ -110,10 +110,7 @@ func _process(delta: float) -> void:
 
 	var death := _death_anim * _death_anim * (3.0 - 2.0 * _death_anim)
 	if not _anim_driven:
-		var pose := _sample_motion(_def().idle_anim, fposmod(_time * 0.5, 1.0))
-		if _attack_phase == AttackPhase.TELEGRAPH:
-			pose = _sample_motion(_def().charge_anim, 1.0 - clampf(_attack_clock / _def().attack_windup, 0.0, 1.0))
-		_apply_pose(pose, death)
+		_apply_pose(_sample_pose(), death)
 	var body_color := _def().body_color
 	var paper_color := _def().paper_color
 	var seal_color := _def().seal_color
@@ -135,7 +132,7 @@ func _apply_pose(pose: Dictionary, death: float) -> void:
 	_visual.position.y = pose.get(&"hips_pos", Vector3.ZERO).y + 0.70 * death
 	var halo_rot: Vector3 = pose.get(&"halo", Vector3.ZERO)
 	_halo.rotation = Vector3(deg_to_rad(halo_rot.x), deg_to_rad(halo_rot.y), deg_to_rad(halo_rot.z))
-	var scale_factor := lerpf(1.0, 0.82, death) * (1.0 + 0.03 * _attack_glow)
+	var scale_factor := lerpf(1.0, 0.82, death) * (1.0 + 0.03 * _attack_glow) * _pose_scale_multiplier()
 	_visual.scale = Vector3(1.0 + 0.07 * _squash, 1.0 - 0.11 * _squash, 1.0 + 0.07 * _squash) * scale_factor
 
 
@@ -297,6 +294,25 @@ func _sample_motion(name: StringName, progress: float) -> Dictionary:
 		return {}
 	return RigAnim.sample_tracks(motion, clampf(progress, 0.0, 1.0) * motion.length, RigAnim.MONSTER_JOINTS)
 
+
+## Returns the pose for the current attack/idle state. Subclasses override this
+## to drive their own attack timeline without touching visual transforms.
+func _sample_pose() -> Dictionary:
+	if _attack_phase == AttackPhase.TELEGRAPH:
+		return _sample_motion(_def().charge_anim, _attack_progress())
+	return _sample_motion(_def().idle_anim, fposmod(_time * 0.5, 1.0))
+
+
+func _attack_progress() -> float:
+	if _attack_phase != AttackPhase.TELEGRAPH:
+		return 0.0
+	return 1.0 - clampf(_attack_clock / maxf(_def().attack_windup, 0.001), 0.0, 1.0)
+
+
+func _pose_scale_multiplier() -> float:
+	return 1.0
+
+
 func _build_visuals() -> void:
 	var visual_node := get_node_or_null(^"Visual") as Node3D
 	var marker_node := get_node_or_null(^"AttackMarker") as Node3D
@@ -329,7 +345,7 @@ func _build_visuals() -> void:
 func _update_attack_marker() -> void:
 	if _marker == null or not _marker.visible:
 		return
-	var progress := 1.0 - clampf(_attack_clock / _def().attack_windup, 0.0, 1.0)
+	var progress := _attack_progress()
 	var pulse := 0.5 + 0.5 * sin(_time * (11.0 + 12.0 * progress))
 	var fill_radius := _def().attack_radius * lerpf(0.18, 1.0, progress)
 	_marker_fill.scale = Vector3(fill_radius, 1.0, fill_radius)

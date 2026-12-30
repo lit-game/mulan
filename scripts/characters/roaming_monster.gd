@@ -17,10 +17,6 @@ const ROAMING_DEFINITION_PATH := "res://resources/monsters/roaming_monster.tres"
 
 var _roam_attack := RoamAttack.LUNGE
 var _roam_next := RoamAttack.LUNGE
-var _roam_windup := 0.55
-var _roam_attack_time := 0.3
-var _roam_recover_time := 0.45
-var _roam_duration := 1.0
 var _roam_elapsed := 0.0
 
 
@@ -85,16 +81,49 @@ func _process(delta: float) -> void:
 		return
 	if not attacks_enabled:
 		return
-	super._process(delta)
 	if _attack_phase != AttackPhase.IDLE:
 		_roam_elapsed += delta
-	_apply_roam_anticipation()
+	super._process(delta)
+
+
+func _sample_pose() -> Dictionary:
+	if _attack_phase == AttackPhase.IDLE:
+		return super._sample_pose()
+	if _attack_phase == AttackPhase.TELEGRAPH:
+		return _sample_motion(_roam_def().charge_anim, _roam_elapsed / maxf(_windup_time(), 0.001))
+	var post_windup := _roam_elapsed - _windup_time()
+	var attack_time := _attack_time()
+	if post_windup < attack_time:
+		return _sample_motion(_roam_def().attack_anim, post_windup / maxf(attack_time, 0.001))
+	return _sample_motion(_recovery_anim(), (post_windup - attack_time) / maxf(_recover_time(), 0.001))
+
+
+func _pose_scale_multiplier() -> float:
+	if _attack_phase == AttackPhase.IDLE:
+		return 1.0
+	return 1.0 + 0.06 * clampf(_roam_elapsed / maxf(_windup_time(), 0.001), 0.0, 1.0)
 
 
 func _roam_def() -> RoamingMonsterDef:
 	if definition is RoamingMonsterDef:
 		return definition as RoamingMonsterDef
 	return load(ROAMING_DEFINITION_PATH) as RoamingMonsterDef
+
+
+func _windup_time() -> float:
+	return _roam_def().lunge_windup if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_windup
+
+
+func _attack_time() -> float:
+	return _roam_def().lunge_attack_time if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_attack_time
+
+
+func _recover_time() -> float:
+	return _roam_def().lunge_recover if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_recover
+
+
+func _recovery_anim() -> StringName:
+	return _roam_def().lunge_anim if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_anim
 
 
 func _face_direction(dir: Vector3, delta: float) -> void:
@@ -105,12 +134,8 @@ func _face_direction(dir: Vector3, delta: float) -> void:
 func _begin_roam_attack(_dir: Vector3, dist: float) -> void:
 	_roam_attack = _roam_next
 	_roam_next = RoamAttack.SLAM if _roam_next == RoamAttack.LUNGE else RoamAttack.LUNGE
-	_roam_windup = _roam_def().lunge_windup if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_windup
-	_roam_attack_time = _roam_def().lunge_attack_time if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_attack_time
-	_roam_recover_time = _roam_def().lunge_recover if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_recover
-	_roam_duration = _roam_windup + _roam_attack_time + _roam_recover_time
 	_roam_elapsed = 0.0
-	_attack_clock = _roam_windup
+	_attack_clock = _windup_time()
 	_attack_phase = AttackPhase.TELEGRAPH
 	if _roam_attack == RoamAttack.SLAM:
 		_marker.visible = true
@@ -128,47 +153,15 @@ func _execute_roam_attack(target: Player, dir: Vector3, dist: float) -> void:
 		if dist - dash <= _roam_def().lunge_hit_range:
 			target.resolve_enemy_attack(global_position)
 		_attack_phase = AttackPhase.RECOVER
-		_attack_clock = _roam_recover_time
+		_attack_clock = _attack_time() + _recover_time()
 	else:
 		CombatFx.enemy_burst(get_parent(), global_position, _roam_def().slam_radius, _def().seal_color)
 		if _flat_distance(target.global_position, global_position) <= _roam_def().slam_radius:
 			target.resolve_enemy_attack(global_position)
 		_attack_phase = AttackPhase.RECOVER
-		_attack_clock = _roam_recover_time
-
-
-func _apply_roam_anticipation() -> void:
-	if _visual == null or _anim_driven:
-		return
-	if _attack_phase == AttackPhase.IDLE:
-		_visual.rotation_degrees = Vector3.ZERO
-		_visual.scale = Vector3.ONE
-		return
-	var anim: StringName = _roam_def().lunge_anim if _roam_attack == RoamAttack.LUNGE else _roam_def().slam_anim
-	var attack_anim: StringName = _roam_def().attack_anim
-	var charge_anim: StringName = _roam_def().charge_anim
-	var attack_time := _roam_elapsed - _roam_windup
-	var pose: Dictionary
-	if _roam_elapsed < _roam_windup:
-		pose = _sample_motion(charge_anim, _roam_elapsed / _roam_windup)
-	elif attack_time < _roam_attack_time:
-		pose = _sample_motion(attack_anim, attack_time / _roam_attack_time)
-	else:
-		pose = _sample_motion(anim, (attack_time - _roam_attack_time) / _roam_recover_time)
-	var visual_rot: Vector3 = pose.get(&"visual", Vector3.ZERO)
-	_visual.rotation_degrees = visual_rot
-	var scale_factor := 1.0 + 0.06 * clampf(_roam_elapsed / _roam_windup, 0.0, 1.0)
-	_visual.scale = Vector3(scale_factor, 1.0 / scale_factor, scale_factor)
-	if _marker != null and _marker.visible:
-		_marker.global_position = global_position
+		_attack_clock = _attack_time() + _recover_time()
 
 
 func _cancel_attack() -> void:
-	_attack_phase = AttackPhase.IDLE
+	super._cancel_attack()
 	_roam_elapsed = 0.0
-	_attack_clock = _def().attack_cooldown / attack_frequency
-	_attack_glow = 0.0
-	if _marker != null:
-		_marker.visible = false
-	if _visual != null:
-		_visual.rotation_degrees = Vector3.ZERO

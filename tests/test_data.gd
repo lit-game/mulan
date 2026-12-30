@@ -119,7 +119,9 @@ func _test_content_resources() -> void:
 	var training_def: MonsterDef = load("res://resources/monsters/training_monster.tres")
 	_check(training_def is MonsterDef, "training monster is an editable resource")
 	_check(training_def.charge_anim == &"charge_seal", "training monster explicitly uses the charge_seal animation")
-	_check(load("res://resources/monsters/roaming_monster.tres") is RoamingMonsterDef, "roaming monster is an editable resource")
+	var roaming_def: RoamingMonsterDef = load("res://resources/monsters/roaming_monster.tres")
+	_check(roaming_def is RoamingMonsterDef, "roaming monster is an editable resource")
+	_check(roaming_def.charge_anim == &"charge", "roaming monster charges with the charge animation")
 	for name in ["idle", "charge", "attack", "lunge", "charge_seal"]:
 		_check(load("res://resources/motions/monsters/%s.tres" % name) is MotionDef, "%s monster motion is an editable resource" % name)
 	_check((load("res://resources/worlds/ink_arena.tres") as ArenaDef).pillars.size() == 7, "arena is an editable resource")

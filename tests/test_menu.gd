@@ -277,13 +277,19 @@ func _test_monster_control_center() -> void:
 	roaming._attack_phase = TrainingMonster.AttackPhase.IDLE
 	_check(await _wait_until(func() -> bool: return roaming._attack_phase == TrainingMonster.AttackPhase.TELEGRAPH, 30), "roaming monster shows attack anticipation")
 	var first_attack: int = roaming._roam_attack
-	var first_windup: float = roaming._roam_windup
+	var first_windup: float = roaming._windup_time()
+	_check(await _wait_until(func() -> bool: return roaming._roam_elapsed >= roaming._windup_time() * 0.5, 30), "roaming monster holds its charge animation during anticipation")
+	var charge_pose := roaming._sample_pose()
+	var expected_charge := roaming._sample_motion(&"charge", roaming._roam_elapsed / roaming._windup_time())
+	var charge_visual: Vector3 = charge_pose.get(&"visual", Vector3.ZERO)
+	var expected_visual: Vector3 = expected_charge.get(&"visual", Vector3.ZERO)
+	_check(charge_visual.is_equal_approx(expected_visual), "roaming monster plays the charge animation before its physical attack")
 	_check(await _wait_until(func() -> bool: return roaming._attack_phase == TrainingMonster.AttackPhase.RECOVER, 120), "roaming monster executes its telegraphed attack")
 	_check(await _wait_until(func() -> bool: return roaming._attack_phase == TrainingMonster.AttackPhase.IDLE, 120), "roaming monster recovers from its attack")
 	roaming._attack_clock = 0.0
 	_check(await _wait_until(func() -> bool: return roaming._attack_phase == TrainingMonster.AttackPhase.TELEGRAPH, 30), "roaming monster starts a second attack")
 	_check(roaming._roam_attack != first_attack, "roaming monster alternates between two attack types")
-	_check(not is_equal_approx(roaming._roam_windup, first_windup), "the two attacks have distinct anticipation times")
+	_check(not is_equal_approx(roaming._windup_time(), first_windup), "the two attacks have distinct anticipation times")
 
 	roaming.attacks_enabled = false
 	center.select_index(0)
