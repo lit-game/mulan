@@ -30,6 +30,7 @@ func _setup_main_scene() -> Node:
 	_hud = main.get_node("Hud/Root") as Hud
 	_player.hitstop_enabled = false
 	_monster.attacks_enabled = false
+	_disable_crit()
 	_player.attack_deflected.connect(_on_attack_deflected)
 	_player.attack_countered.connect(_on_attack_countered)
 	return main
@@ -70,10 +71,21 @@ func _on_attack_countered() -> void:
 func _mulan() -> MulanHero:
 	return _player.get_hero() as MulanHero
 
+func _disable_crit() -> void:
+	var mulan := _mulan()
+	if mulan != null:
+		mulan.crit_rate = 0.0
+		mulan.crit_effect = 1.0
+
+func _enable_crit(rate := 1.0, effect := 1.5) -> void:
+	var mulan := _mulan()
+	if mulan != null:
+		mulan.crit_rate = clampf(rate, 0.0, 1.0)
+		mulan.crit_effect = maxf(effect, 1.0)
+
 func _fresh_monster(min_health := 360) -> void:
 	_monster.auto_respawn = true
-	_mulan().crit_rate = 0.0
-	_mulan().crit_effect = 1.0
+	_disable_crit()
 	_mulan().will_buff_enabled = false
 	_mulan().profile_style_a = PauseMenu.ProfileStyleA.ARMY
 	_mulan().profile_style_b = PauseMenu.ProfileStyleB.FOCUS

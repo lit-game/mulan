@@ -57,6 +57,14 @@ func _mulan() -> MulanHero:
 	return ctx._mulan()
 
 
+func _disable_crit() -> void:
+	ctx._disable_crit()
+
+
+func _enable_crit(rate := 1.0, effect := 1.5) -> void:
+	ctx._enable_crit(rate, effect)
+
+
 func _fresh_monster(min_health := 360) -> void:
 	await ctx._fresh_monster(min_health)
 

@@ -135,6 +135,7 @@ func _test_pause_menu() -> void:
 	menu._crit_rate_slider.value_changed.emit(PauseMenu.DEFAULT_CRIT_RATE)
 	menu._crit_effect_slider.value = PauseMenu.DEFAULT_CRIT_EFFECT
 	menu._crit_effect_slider.value_changed.emit(PauseMenu.DEFAULT_CRIT_EFFECT)
+	_disable_crit()
 	menu._auto_respawn_check.button_pressed = true
 	menu._auto_respawn_check.toggled.emit(true)
 	_check(_monster.auto_respawn, "settings can enable monster auto respawn")
