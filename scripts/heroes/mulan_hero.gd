@@ -66,6 +66,7 @@ var _followup_attack := false
 var _heavy_e_step_cycle := -1
 var _heavy_e_paid_cycle := -1
 var _pending_impacts: Array[Dictionary] = []
+var _pursuit_target: Node3D
 
 var _sword_phase := SwordPhase.NONE
 var _sword_target: Node3D
@@ -504,7 +505,7 @@ func _tick_action(delta: float) -> void:
 		_finish_heavy_q_rush()
 		return
 
-	if def.id == MulanMoves.ID_HQ_SLASH and _action_hit_index > 0 and (_buffered_slot != -1 or _buffered_attack or _queued_pursuit):
+	if def.id == MulanMoves.ID_HQ_SLASH and (_queued_pursuit or (_action_hit_index > 0 and (_buffered_slot != -1 or _buffered_attack))):
 		_finish_action()
 		return
 
@@ -901,9 +902,17 @@ func _perform_action_hit(def: MulanMoves.Def, index: int) -> void:
 	var color := _damage_color(def.damage_type)
 	var emphasis := _emphasis(def.damage_type)
 	var percent := def.damage_percent_at(index)
-	if def.id == MulanMoves.ID_HQ_SLASH and _heavy_q_deflected:
-		percent += MulanMoves.HEAVY_Q_DEFLECT_DAMAGE_PERCENT
-		_heavy_q_deflected = false
+	if def.id == MulanMoves.ID_HQ_PURSUIT:
+		var target := _pursuit_target
+		_pursuit_target = null
+		if _heavy_q_deflected:
+			percent += MulanMoves.HEAVY_Q_DEFLECT_DAMAGE_PERCENT
+			_heavy_q_deflected = false
+		if percent > 0.0 and target != null and is_instance_valid(target):
+			var hit_pos: Vector3 = target.global_position + Vector3(0.0, 1.1, 0.0)
+			_apply_direct_damage(target, attack_damage(percent), def.damage_type, hit_pos, -1.0)
+			player.hit_feedback(def.shake, def.hit_stop)
+		return
 	if percent > 0.0 and def.hit_range > 0.0:
 		CombatFx.slash_arc(
 			player.get_parent(), player.global_position, _action_dir,
@@ -1175,7 +1184,6 @@ func _finish_heavy_q_rush() -> void:
 ## released/charged Q lands the leap slash, and a full charge (or queued
 ## pursuit) escalates it to the giant-sword Cangpo Assault.
 func _resolve_heavy_q_followup() -> void:
-	_heavy_q_deflected = false
 	if _heavy_q_pressing and not _heavy_q_consumed:
 		player.set_state(Player.State.FREE)
 		return
@@ -1190,6 +1198,7 @@ func _start_pursuit() -> void:
 	var sword_count := _spend_marks_for_pursuit()
 	var sword_damage := attack_damage(MulanMoves.HEAVY_Q_PURSUIT_SWORD_PERCENT)
 	var target := _find_locked_enemy()
+	_pursuit_target = target
 	var center := player.global_position + player.get_facing() * MulanMoves.HEAVY_Q_PURSUIT_AHEAD_OFFSET
 	if target != null:
 		center = target.global_position
