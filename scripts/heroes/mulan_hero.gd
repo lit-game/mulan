@@ -1440,7 +1440,7 @@ func _draw_petal_arc_hud(hud: Control, center: Vector2, radius: float) -> void:
 	var span := 2.10
 	var start := -span * 0.5
 	var end := span * 0.5
-	var filled_ratio := clampf(float(marks) / float(maximum), 0.0, 1.0)
+	var filled_ratio := clampf(petals / float(maximum), 0.0, 1.0)
 
 	hud.draw_arc(center, radius, start, end, 48, Color(0.03, 0.05, 0.09, 0.72), thickness + 4.0, true)
 	hud.draw_arc(center, radius, start, end, 48, Color(0.08, 0.10, 0.15, 0.66), thickness, true)
@@ -1462,6 +1462,33 @@ func _draw_petal_arc_hud(hud: Control, center: Vector2, radius: float) -> void:
 
 
 func _draw_petal_hud(hud: Control, center: Vector2, rotation: float, length: float, width: float, amount: float) -> void:
+	amount = clampf(amount, 0.0, 1.0)
+	var points := _petal_polygon(center, rotation, length, width)
+	hud.draw_colored_polygon(points, Color(0.05, 0.07, 0.11, 0.58))
+	if amount <= 0.0:
+		var inactive_outline := points.duplicate()
+		inactive_outline.append(points[0])
+		hud.draw_polyline(inactive_outline, Color(HUD_PAPER, 0.24), 1.3, true)
+		return
+	if amount >= 0.999:
+		hud.draw_circle(center, length * 0.42, Color(PETAL_PINK.r, PETAL_PINK.g, PETAL_PINK.b, 0.10))
+		hud.draw_colored_polygon(points, Color(PETAL_PINK.r, PETAL_PINK.g, PETAL_PINK.b, 0.94))
+		var highlight := _petal_polygon(center, rotation, length * 0.55, width * 0.36)
+		hud.draw_colored_polygon(highlight, Color(1.0, 0.88, 0.94, 0.62))
+	else:
+		var scale := clampf(amount * 2.0, 0.45, 1.0)
+		var diamond_center := center + Vector2(0.0, width * 0.5).rotated(rotation)
+		hud.draw_circle(diamond_center, length * 0.32, Color(PETAL_PINK.r, PETAL_PINK.g, PETAL_PINK.b, 0.10 * amount))
+		var diamond := _petal_diamond_polygon(center, rotation, length, width, scale)
+		hud.draw_colored_polygon(diamond, Color(PETAL_PINK.r, PETAL_PINK.g, PETAL_PINK.b, 0.94))
+		var diamond_highlight := _petal_diamond_polygon(center, rotation, length, width, scale * 0.52)
+		hud.draw_colored_polygon(diamond_highlight, Color(1.0, 0.88, 0.94, 0.62 * amount))
+	var outline := points.duplicate()
+	outline.append(points[0])
+	hud.draw_polyline(outline, Color(HUD_INK, 0.88), 1.7, true)
+
+
+func _petal_polygon(center: Vector2, rotation: float, length: float, width: float) -> PackedVector2Array:
 	var points := PackedVector2Array()
 	var steps := 12
 	var half := length * 0.5
@@ -1473,23 +1500,24 @@ func _draw_petal_hud(hud: Control, center: Vector2, rotation: float, length: flo
 		var t := float(i) / float(steps)
 		var local := Vector2(lerpf(-half, half, t), width * sin(PI * t))
 		points.append(center + local.rotated(rotation))
-	if amount <= 0.0:
-		hud.draw_colored_polygon(points, Color(0.05, 0.07, 0.11, 0.58))
-		var outline := points.duplicate()
-		outline.append(points[0])
-		hud.draw_polyline(outline, Color(HUD_PAPER, 0.24), 1.3, true)
-		return
-	hud.draw_circle(center, length * 0.42, Color(PETAL_PINK.r, PETAL_PINK.g, PETAL_PINK.b, 0.10 * amount))
-	hud.draw_colored_polygon(points, Color(PETAL_PINK.r, PETAL_PINK.g, PETAL_PINK.b, 0.94))
-	var highlight := PackedVector2Array()
-	for i in steps + 1:
-		var t := float(i) / float(steps)
-		var local := Vector2(lerpf(-half * 0.55, half * 0.55, t), -width * 0.36 * sin(PI * t))
-		highlight.append(center + local.rotated(rotation))
-	hud.draw_colored_polygon(highlight, Color(1.0, 0.88, 0.94, 0.62 * amount))
-	var outline := points.duplicate()
-	outline.append(points[0])
-	hud.draw_polyline(outline, Color(HUD_INK, 0.88), 1.7, true)
+	return points
+
+
+func _petal_diamond_polygon(center: Vector2, rotation: float, length: float, width: float, scale: float) -> PackedVector2Array:
+	var half := length * 0.5
+	var side_y := width * 0.5
+	var mid := Vector2(0.0, width * 0.5)
+	var vertices := [
+		Vector2(-half, side_y),
+		Vector2(0.0, -width * 0.08),
+		Vector2(half, side_y),
+		Vector2(0.0, width),
+	]
+	var points := PackedVector2Array()
+	for vertex in vertices:
+		var local: Vector2 = mid + (vertex - mid) * scale
+		points.append(center + local.rotated(rotation))
+	return points
 
 
 func _slot_snapshots() -> Array:
