@@ -9,6 +9,7 @@ display_name = "Dance of Flowers"
 anim = &"light_throw"
 damage_type = 1
 damage_levels = PackedInt32Array()
+damage_percents = PackedFloat32Array(0.40)
 hit_times = PackedFloat32Array()
 hit_arc = 360.0
 resolve_gain = 220

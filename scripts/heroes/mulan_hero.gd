@@ -59,6 +59,7 @@ var _heavy_q_hold := 0.0
 var _heavy_q_consumed := false
 var _heavy_chain_index := 0
 var _queued_pursuit := false
+var _heavy_q_deflected := false
 var _charged_pending := false
 var _followup_slot := -1
 var _followup_attack := false
@@ -238,6 +239,7 @@ func on_deflect(_center: Vector3) -> void:
 			_heavy_q_hold = 0.0
 			_heavy_q_consumed = false
 			_queued_pursuit = true
+			_heavy_q_deflected = true
 
 
 func on_counter(_center: Vector3) -> void:
@@ -689,6 +691,7 @@ func _cancel_action_for_roll() -> void:
 	_heavy_q_hold = 0.0
 	_heavy_q_consumed = false
 	_queued_pursuit = false
+	_heavy_q_deflected = false
 	_followup_slot = -1
 	_followup_attack = false
 	finish_t_release()
@@ -734,6 +737,7 @@ func _start_heavy_q_cast() -> void:
 	_heavy_q_hold = 0.0
 	_heavy_q_consumed = false
 	_queued_pursuit = false
+	_heavy_q_deflected = false
 	if free_pursuit_ready:
 		free_pursuit_ready = false
 		_start_pursuit()
@@ -888,20 +892,25 @@ func _on_form_changed() -> void:
 		_heavy_q_hold = 0.0
 		_heavy_q_consumed = false
 		_queued_pursuit = false
+		_heavy_q_deflected = false
 
 
 # --- Hit resolution / FX ----------------------------------------------------
 
-func _perform_action_hit(def: MulanMoves.Def, _index: int) -> void:
+func _perform_action_hit(def: MulanMoves.Def, index: int) -> void:
 	var color := _damage_color(def.damage_type)
 	var emphasis := _emphasis(def.damage_type)
-	if def.damage > 0 and def.hit_range > 0.0:
+	var percent := def.damage_percent_at(index)
+	if def.id == MulanMoves.ID_HQ_SLASH and _heavy_q_deflected:
+		percent += MulanMoves.HEAVY_Q_DEFLECT_DAMAGE_PERCENT
+		_heavy_q_deflected = false
+	if percent > 0.0 and def.hit_range > 0.0:
 		CombatFx.slash_arc(
 			player.get_parent(), player.global_position, _action_dir,
 			def.hit_range * 0.86, def.hit_arc, color, emphasis
 		)
 
-	if def.damage <= 0:
+	if percent <= 0.0:
 		return
 
 	var landed := false
@@ -911,10 +920,11 @@ func _perform_action_hit(def: MulanMoves.Def, _index: int) -> void:
 	var slash_mult := 1.0
 	if def.id == MulanMoves.ID_HQ_SLASH and profile_style_b == PauseMenu.ProfileStyleB.SEA and petals >= MulanMoves.SEA_SLASH_PETAL_THRESHOLD:
 		slash_mult = MulanMoves.SEA_SLASH_DAMAGE_MULT
+	var base_damage := attack_damage(percent)
 	for target in targets:
 		var hit_pos: Vector3 = target.global_position + Vector3(0.0, 1.1, 0.0)
-		var damage := _roll_crit(def.damage)
-		if is_heavy_e and profile_style_a == PauseMenu.ProfileStyleA.ARMY and damage > def.damage:
+		var damage := _roll_crit(base_damage)
+		if is_heavy_e and profile_style_a == PauseMenu.ProfileStyleA.ARMY and damage > base_damage:
 			# 军锋临阵: a Heavy E crit grants one extra Cangpo mark.
 			_add_marks(MulanMoves.MARKS_PER_HEAVY_E_SLASH)
 		target.take_damage(int(round(float(damage) * slash_mult * _attack_multiplier())), hit_pos, emphasis)
@@ -1066,14 +1076,15 @@ func _attach_sword(target: Node3D) -> void:
 	_sword_life = MulanMoves.LE_LIFETIME
 	_sword_tick_left = MulanMoves.LE_TICK
 	_sword_anchor = target.global_position + Vector3(MulanMoves.LE_ORBIT_RADIUS, 0.0, 0.0)
-	_apply_direct_damage(target, MulanMoves.LE_INITIAL_DAMAGE, MulanMoves.DamageType.FLOW, target.global_position + Vector3(0.0, 1.1, 0.0), MulanMoves.RESOLVE_ON_LIGHT_E_THROW)
+	var throw_percent := MulanMoves.get_def(MulanMoves.ID_LETHROW).damage_percent_at(0)
+	_apply_direct_damage(target, attack_damage(throw_percent), MulanMoves.DamageType.FLOW, target.global_position + Vector3(0.0, 1.1, 0.0), MulanMoves.RESOLVE_ON_LIGHT_E_THROW)
 
 
 func _sword_tick_damage() -> void:
 	if _sword_phase != SwordPhase.ATTACHED or not is_instance_valid(_sword_target):
 		return
 	_apply_direct_damage(
-		_sword_target, MulanMoves.LE_TICK_DAMAGE, MulanMoves.DamageType.FLOW,
+		_sword_target, attack_damage(MulanMoves.LE_TICK_PERCENT), MulanMoves.DamageType.FLOW,
 		_sword_target.global_position + Vector3(0.0, 1.1, 0.0), -1.0
 	)
 
@@ -1164,6 +1175,7 @@ func _finish_heavy_q_rush() -> void:
 ## released/charged Q lands the leap slash, and a full charge (or queued
 ## pursuit) escalates it to the giant-sword Cangpo Assault.
 func _resolve_heavy_q_followup() -> void:
+	_heavy_q_deflected = false
 	if _heavy_q_pressing and not _heavy_q_consumed:
 		player.set_state(Player.State.FREE)
 		return
@@ -1176,6 +1188,7 @@ func _resolve_heavy_q_followup() -> void:
 
 func _start_pursuit() -> void:
 	var sword_count := _spend_marks_for_pursuit()
+	var sword_damage := attack_damage(MulanMoves.HEAVY_Q_PURSUIT_SWORD_PERCENT)
 	var target := _find_locked_enemy()
 	var center := player.global_position + player.get_facing() * MulanMoves.HEAVY_Q_PURSUIT_AHEAD_OFFSET
 	if target != null:
@@ -1191,7 +1204,7 @@ func _start_pursuit() -> void:
 			"time": _now + delay + MulanMoves.HEAVY_Q_PURSUIT_IMPACT_DELAY,
 			"pos": impact_pos,
 			"target": target,
-			"damage": MulanMoves.HEAVY_Q_PURSUIT_DAMAGE,
+			"damage": sword_damage,
 		})
 		MulanFx.giant_sword(player.get_parent(), impact_pos, delay)
 	_start_action(MulanMoves.get_def(MulanMoves.ID_HQ_PURSUIT))

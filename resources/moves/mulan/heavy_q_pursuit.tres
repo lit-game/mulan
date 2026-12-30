@@ -10,6 +10,7 @@ form = 1
 anim = &"leap_slash"
 damage_type = 2
 damage_levels = PackedInt32Array()
+damage_percents = PackedFloat32Array(5.40)
 hit_times = PackedFloat32Array(0.28)
 hit_arc = 360.0
 duration = 0.9

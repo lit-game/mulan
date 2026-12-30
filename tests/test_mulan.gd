@@ -5,6 +5,7 @@ extends "res://tests/test_suite.gd"
 func run() -> void:
 	await _test_mulan_default_hero()
 	await _test_mulan_tuning_data()
+	await _test_mulan_attack_value_scaling()
 	await _test_mulan_r_resolve_requires_hit()
 	await _test_mulan_airborne_r()
 	await _test_mulan_light_basics_and_charge()
@@ -123,6 +124,47 @@ func _test_mulan_tuning_data() -> void:
 	_mulan()._cooldown_totals[Hero.Slot.R] = 0.0
 
 
+func _test_mulan_attack_value_scaling() -> void:
+	var mulan := _mulan()
+	_check(mulan.basic_attack_value > 0.0, "Mulan has a positive basic attack value")
+	var expected_light_basic: Array = [
+		[1.0],
+		[0.69, 0.69],
+		[0.69, 0.69],
+		[0.77, 0.77],
+		[1.96, 1.96],
+	]
+	var basic_matches := true
+	for i in expected_light_basic.size():
+		var basic_def := MulanMoves.get_def(MulanMoves.BASIC_LIGHT_CHAIN[i])
+		if not _percents_match(basic_def.damage_percents, expected_light_basic[i]):
+			basic_matches = false
+	_check(basic_matches, "light basic percentages match [1.0, x2(.69), x2(.69), x2(.77), x2(1.96)]")
+	for id in MulanMoves.MOVE_IDS:
+		var def := MulanMoves.get_def(id)
+		var matches := not def.damage_percents.is_empty()
+		if matches:
+			for percent_value in def.damage_percents:
+				if percent_value <= 0.0:
+					matches = false
+		_check(matches, "%s stores positive percentage damage data" % String(id))
+	await _fresh_monster(500)
+	await _settle_at(2.0)
+	var original := mulan.basic_attack_value
+	var percent := MulanMoves.get_def(MulanMoves.ID_L1).damage_percent_at(0)
+	var before := _monster.health
+	mulan.basic_attack_value = original * 3.0
+	_player.press_attack()
+	await ctx._tree.physics_frame
+	_player.release_attack()
+	_check(await _wait_move(MulanMoves.ID_L1, 50), "light basic starts with a scaled hero attack value")
+	var expected := mulan.attack_damage(percent)
+	_check(await _wait_health_at_most(before - expected, 80), "light basic damage derives from the hero attack value and percentage")
+	mulan.basic_attack_value = original
+	await _wait_state(Player.State.FREE, 60)
+	await _settle_at(2.0)
+
+
 func _test_mulan_r_resolve_requires_hit() -> void:
 	var mulan := _mulan()
 	await _fresh_monster(600)
@@ -154,7 +196,7 @@ func _test_mulan_r_resolve_requires_hit() -> void:
 	var before_light_hit := _monster.health
 	_player.press_slot(Hero.Slot.R)
 	_check(await _wait_move(MulanMoves.ID_LR_SWITCH, 10), "light R starts Blooming Edge to enter heavy form")
-	_check(await _wait_health_at_most(before_light_hit - 44, 60), "Blooming Edge lands its hit")
+	_check(await _wait_health_at_most(before_light_hit - _move_total_damage(MulanMoves.ID_LR_SWITCH), 60), "Blooming Edge lands its hit")
 	_check(is_zero_approx(mulan.get_resolve()), "Blooming Edge grants no Swift Blade Will on hit")
 	_check(mulan.get_petals() == 0, "Blooming Edge grants no Cangpo petals on hit without Unflinching Tiger Migh")
 	_check(await _wait_state(Player.State.FREE, 60), "Blooming Edge returns to FREE before the heavy R hit check")
@@ -167,7 +209,7 @@ func _test_mulan_r_resolve_requires_hit() -> void:
 	_check(await _wait_move(MulanMoves.ID_HR_SWITCH, 10), "heavy R starts Blooming Return for the hit check")
 	_check(is_equal_approx(mulan.get_resolve(), 0.0), "heavy R does not grant Swift Blade Will before landing")
 	_check(mulan.get_petals() == 0, "heavy R does not grant Cangpo petals before landing without Unflinching Tiger Migh")
-	_check(await _wait_health_at_most(before_hit - 38, 60), "Blooming Return lands its hit")
+	_check(await _wait_health_at_most(before_hit - _move_total_damage(MulanMoves.ID_HR_SWITCH), 60), "Blooming Return lands its hit")
 	_check(is_equal_approx(mulan.get_resolve(), MulanMoves.RESOLVE_ON_HEAVY_R_ATTACK), "Blooming Return grants Swift Blade Will when it hits an enemy")
 	_check(mulan.get_petals() == 0, "Blooming Return grants no Cangpo petals on hit without Unflinching Tiger Migh")
 	_check(_player.active_skill() != null and _player.active_skill().id == MulanMoves.ID_HR_SWITCH, "Blooming Return hit does not trigger Cangpo Assault")
@@ -264,7 +306,11 @@ func _test_mulan_light_basics_and_charge() -> void:
 	var before := _monster.health
 	var resolve_before := _mulan().get_resolve()
 	var ids: Array[StringName] = [MulanMoves.ID_L1, MulanMoves.ID_L2, MulanMoves.ID_L3, MulanMoves.ID_L4, MulanMoves.ID_L5]
-	var cumulative: Array[int] = [18, 36, 56, 78, 106]
+	var cumulative: Array[int] = []
+	var light_total := 0
+	for id in ids:
+		light_total += _move_total_damage(id)
+		cumulative.append(light_total)
 	for i in 5:
 		_player.press_attack()
 		await ctx._tree.physics_frame
@@ -274,9 +320,9 @@ func _test_mulan_light_basics_and_charge() -> void:
 			var basic_snapshot := _player.get_hero_snapshot()
 			_check(_slot_state(basic_snapshot, "Q") == "ready", "light basic leaves Q ready")
 			_check(_slot_state(basic_snapshot, "R") == "ready", "light basic does not highlight R")
-		_check(await _wait_health_at_most(before - cumulative[i], 80), "light basic %d deals its share of 106" % [i + 1])
+		_check(await _wait_health_at_most(before - cumulative[i], 80), "light basic %d deals its share of %d" % [i + 1, light_total])
 	_check(await _wait_state(Player.State.FREE, 40), "five light basics return to FREE")
-	_check(_monster.health == before - 106, "five light basics deal exactly 106")
+	_check(_monster.health == before - light_total, "five light basics deal their derived total damage")
 	_check(is_equal_approx(_mulan().get_resolve(), resolve_before + 70.0), "five light basic hits grant 70 Resolve")
 
 	await _settle_at(2.0)
@@ -285,10 +331,12 @@ func _test_mulan_light_basics_and_charge() -> void:
 	_player.press_attack()
 	_check(await _wait_move(MulanMoves.ID_L1, 40), "holding LMB starts the first light chain phase before Whirlwind Petals")
 	_check(await _wait_move(MulanMoves.ID_LCHARGED, 60), "Whirlwind Petals follows the first light chain phase")
-	_check(await _wait_health_at_most(before - 18 - 64, 90), "Whirlwind Petals lands its four hits after the opening slash")
+	var charged_opening := _move_total_damage(MulanMoves.ID_L1)
+	var whirlwind := _move_total_damage(MulanMoves.ID_LCHARGED)
+	_check(await _wait_health_at_most(before - charged_opening - whirlwind, 90), "Whirlwind Petals lands its hits after the opening slash")
 	_player.release_attack()
 	_check(await _wait_state(Player.State.FREE, 50), "charged light basic recovers to FREE")
-	_check(_monster.health == before - 18 - 64, "charged light basic deals the opening slash plus Whirlwind Petals")
+	_check(_monster.health == before - charged_opening - whirlwind, "charged light basic deals the opening slash plus Whirlwind Petals")
 	_check(is_equal_approx(_mulan().get_resolve(), resolve_before + 20.0), "the opening slash and Whirlwind Petals grant 20 Resolve")
 
 func _test_mulan_light_skills() -> void:
@@ -302,7 +350,9 @@ func _test_mulan_light_skills() -> void:
 	_player.press_slot(Hero.Slot.Q)
 	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.Q), MulanMoves.LIGHT_Q_COOLDOWN), "light Q starts its full cooldown")
 	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "light Q press starts Air Split")
-	_check(await _wait_health_at_most(before - 60, 70), "Air Split lands three hits for 60")
+	var air_split := _move_total_damage(MulanMoves.ID_LQ1)
+	var skywheel := _move_total_damage(MulanMoves.ID_LQ2)
+	_check(await _wait_health_at_most(before - air_split, 70), "Air Split lands its derived hits")
 	_check(await _wait_state(Player.State.FREE, 40), "Air Split returns to FREE")
 	_check(_mulan().is_recast_ready(Hero.Slot.Q), "Air Split opens its Q recast window")
 	_check(_mulan()._will_buff_stacks == 1 and _mulan()._will_buff_left > 0.0, "Air Split grants one stacking Will buff per landed skill")
@@ -311,10 +361,10 @@ func _test_mulan_light_skills() -> void:
 	_mulan().will_buff_enabled = false
 	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_LQ2, 10), "recasting light Q starts Skywheel Slash")
-	_check(await _wait_health_at_most(before - 60 - 96, 90), "Skywheel Slash lands four hits for 96")
+	_check(await _wait_health_at_most(before - air_split - skywheel, 90), "Skywheel Slash lands its derived hits")
 	_check(await _wait_state(Player.State.FREE, 40), "Skywheel Slash returns to FREE")
 	_check(not _mulan().is_recast_ready(Hero.Slot.Q), "Q recast window closes after Skywheel Slash")
-	_check(_monster.health == before - 156, "light Q combo deals exactly 156")
+	_check(_monster.health == before - air_split - skywheel, "light Q combo deals its derived total damage")
 
 	await _settle_at(2.0)
 	before = _monster.health
@@ -322,18 +372,20 @@ func _test_mulan_light_skills() -> void:
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_LETHROW, 10), "light E starts Flower Dance throw")
 	_check(_slot_state(_player.get_hero_snapshot(), "E") == "active", "light E highlights the slot while throwing")
-	_check(await _wait_health_at_most(before - 20, 50), "thrown blade attaches and deals 20")
+	var throw_damage := _move_total_damage(MulanMoves.ID_LETHROW)
+	var tick_damage := _mulan().attack_damage(MulanMoves.LE_TICK_PERCENT)
+	_check(await _wait_health_at_most(before - throw_damage, 50), "thrown blade attaches and deals its derived damage")
 	_check(await _wait_state(Player.State.FREE, 40), "Flower Dance throw returns to FREE")
 	_check(_mulan().is_recast_ready(Hero.Slot.E), "thrown blade enables the E recast")
 	_check(_slot_state(_player.get_hero_snapshot(), "E") == "recast", "orbiting blade marks E as recast ready")
 	_check(is_equal_approx(_mulan().get_resolve(), minf(MulanMoves.MAX_RESOLVE, resolve_before + MulanMoves.RESOLVE_ON_LIGHT_E_THROW)), "thrown blade attach grants Resolve")
-	_check(await _wait_health_at_most(before - 32, 90), "attached blade starts its orbit damage ticks")
+	_check(await _wait_health_at_most(before - throw_damage - tick_damage, 90), "attached blade starts its orbit damage ticks")
 	_check(await _wait_state(Player.State.FREE, 20), "player is FREE while the blade orbits")
 	var recast_from := _player.global_position
 	var health_before_recast := _monster.health
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_LERECAST, 10), "light E recast starts Gathered Bloom")
-	_check(await _wait_health_at_most(health_before_recast - 58, 50), "Gathered Bloom slash deals 58")
+	_check(await _wait_health_at_most(health_before_recast - _move_total_damage(MulanMoves.ID_LERECAST), 50), "Gathered Bloom slash deals its derived damage")
 	_check(_player.global_position.distance_to(recast_from) > 0.15, "E recast blinks the player toward the blade")
 	_check(await _wait_state(Player.State.FREE, 50), "Gathered Bloom returns to FREE")
 	_check(not _mulan().is_recast_ready(Hero.Slot.E), "E recast consumes the thrown blade")
@@ -352,7 +404,7 @@ func _test_mulan_will_buff() -> void:
 	var hp_before := _monster.health
 	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "light Q starts for the Will buff")
-	assert(await _wait_health_at_most(hp_before - 60, 60), "the first Air Split lands on the monster")
+	assert(await _wait_health_at_most(hp_before - _move_total_damage(MulanMoves.ID_LQ1), 60), "the first Air Split lands on the monster")
 	_check(_mulan()._will_buff_stacks == 1, "the first landed light Q cast grants one Will stack")
 	await _wait_state(Player.State.FREE, 40)
 	_mulan()._will_buff_left = 0.0
@@ -361,7 +413,7 @@ func _test_mulan_will_buff() -> void:
 	hp_before = _monster.health
 	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_LQ1, 10), "second light Q cast refreshes the Will buff")
-	_check(await _wait_health_at_most(hp_before - 60, 60), "the second Air Split lands on the monster")
+	_check(await _wait_health_at_most(hp_before - _move_total_damage(MulanMoves.ID_LQ1), 60), "the second Air Split lands on the monster")
 	_check(_mulan()._will_buff_stacks == 2, "the second landed light Q cast stacks the Will buff to two")
 	# The buff regenerates Resolve at 30/s per stack for its full duration.
 	_mulan().resolve = 0.0
@@ -449,8 +501,7 @@ func _test_mulan_profile_styles() -> void:
 	_player.press_slot(Hero.Slot.Q)
 	_player.release_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 60), "瀚海鏖兵 Cangpo Slash starts")
-	var slash_def := MulanMoves.get_def(MulanMoves.ID_HQ_SLASH)
-	await _wait_health_at_most(before_slash - int(float(slash_def.damage) * MulanMoves.SEA_SLASH_DAMAGE_MULT), 40)
+	await _wait_health_at_most(before_slash - int(round(float(_move_total_damage(MulanMoves.ID_HQ_SLASH)) * MulanMoves.SEA_SLASH_DAMAGE_MULT)), 40)
 	# 忘我酣战: consumed Cangpo stacks grant attack power.
 	_mulan().profile_style_b = PauseMenu.ProfileStyleB.FOCUS
 	_mulan()._attack_stacks = 0
@@ -486,7 +537,7 @@ func _test_mulan_light_q_windmill() -> void:
 	_check(def.anim == &"light_q_windmill" and MulanRig.MULAN_POSES.has(&"light_q_windmill"), "Skywheel Slash uses the windmill pose")
 	_check(MulanMoves.LIGHT_Q_RECAST_WINDOW > 0.0 and MulanMoves.LIGHT_Q2_RELEASE_TIME > 0.0, "light Q recast window and second-stage release time are separate tuning constants")
 	_check(is_equal_approx(def.duration, MulanMoves.LIGHT_Q2_RELEASE_TIME), "Skywheel Slash duration follows LIGHT_Q2_RELEASE_TIME")
-	_check(def.hit_times.size() == 4 and float(def.hit_times[-1]) < def.duration and float(def.hit_times[0]) > 0.0, "Skywheel Slash hit timings stay inside its tunable duration")
+	_check(def.hit_times.size() == 2 and float(def.hit_times[-1]) < def.duration and float(def.hit_times[0]) > 0.0, "Skywheel Slash hit timings stay inside its tunable duration")
 	_check(is_equal_approx(def.lunge_time, MulanMoves.LIGHT_Q2_RELEASE_TIME * (5.0 / 12.0)) and def.lunge_time < def.duration, "Skywheel Slash lunge timing scales with its tunable duration")
 	var recast_y := _player.global_position.y
 	if rig != null:
@@ -614,7 +665,8 @@ func _test_mulan_form_and_heavy_moves() -> void:
 	_check(light_weapon != null and not light_weapon.visible, "heavy form hides the dual light blades")
 	_check(String(_player.get_hero_snapshot().get("form_id", "")) == "heavy", "heavy snapshot marks heavy form for the HUD")
 	_check(await _wait_move(MulanMoves.ID_LR_SWITCH, 10), "light R starts Blooming Edge")
-	_check(await _wait_health_at_most(before - 44, 60), "Blooming Edge deals 44")
+	var blooming_edge := _move_total_damage(MulanMoves.ID_LR_SWITCH)
+	_check(await _wait_health_at_most(before - blooming_edge, 60), "Blooming Edge deals its derived damage")
 	_check(await _wait_state(Player.State.FREE, 40), "Blooming Edge returns to FREE")
 	_player.toggle_crouch()
 	await ctx._tree.physics_frame
@@ -622,7 +674,7 @@ func _test_mulan_form_and_heavy_moves() -> void:
 	_player.toggle_crouch()
 	await ctx._tree.physics_frame
 	_check(rig != null and heavy_weapon.visible, "standing up shows the great sword again")
-	_check(await _wait_health_at_most(before - 44, 10) and _monster.health == before - 44, "Blooming Edge deals exactly 44")
+	_check(await _wait_health_at_most(before - blooming_edge, 10) and _monster.health == before - blooming_edge, "Blooming Edge deals its exact derived damage")
 
 	var left_hand: Node3D = rig.find_child("weapon_l", true, false) as Node3D if rig != null else null
 	if left_hand != null and heavy_weapon != null:
@@ -641,19 +693,23 @@ func _test_mulan_form_and_heavy_moves() -> void:
 	before = _monster.health
 	var resolve_before := _mulan().get_resolve()
 	var heavy_ids: Array[StringName] = [MulanMoves.ID_H1, MulanMoves.ID_H2, MulanMoves.ID_H3, MulanMoves.ID_H4]
-	var heavy_cumulative: Array[int] = [30, 62, 96, 156]
+	var heavy_cumulative: Array[int] = []
+	var heavy_total := 0
+	for id in heavy_ids:
+		heavy_total += _move_total_damage(id)
+		heavy_cumulative.append(heavy_total)
 	for i in 4:
 		_player.press_attack()
 		await ctx._tree.physics_frame
 		_player.release_attack()
 		_check(await _wait_move(heavy_ids[i], 50), "heavy basic %d is %s" % [i + 1, heavy_ids[i]])
-		_check(await _wait_health_at_most(before - heavy_cumulative[i], 90), "heavy basic %d deals its share of 156" % [i + 1])
+		_check(await _wait_health_at_most(before - heavy_cumulative[i], 90), "heavy basic %d deals its share of %d" % [i + 1, heavy_total])
 		if rig != null:
 			_check(rig._heavy_slash_spin == (i > 0), "heavy basic %d sword spin follows the chain" % [i + 1])
 		if i == 3 and rig != null:
 			_check(rig._active_pose == MulanRig.MOTION_LEAP_SLASH, "heavy basic 4 plays the leap slash motion")
 	_check(await _wait_state(Player.State.FREE, 40), "four heavy basics return to FREE")
-	_check(_monster.health == before - 156, "four heavy basics deal exactly 156")
+	_check(_monster.health == before - heavy_total, "four heavy basics deal their derived total damage")
 	_check(is_equal_approx(_mulan().get_resolve(), resolve_before), "heavy basics do not grant Resolve")
 
 	await _settle_at(4.1)
@@ -673,8 +729,12 @@ func _test_mulan_form_and_heavy_moves() -> void:
 	_player.health = _player.MAX_HEALTH
 	_check(not _player.resolve_enemy_attack(_player.global_position + Vector3(0.0, 0.0, 1.0)), "heavy E hit lands on Mulan")
 	_check(_player.health == _player.MAX_HEALTH - _reduced_enemy_damage(), "heavy E reduces enemy damage by 50%")
+	var rapid_cumulative: Array[int] = []
+	var rapid_total := 0
 	for i in slashes:
-		_check(await _wait_health_at_most(before - (i + 1) * 28, 130), "Rapid Bloom slash %d lands one hit" % [i + 1])
+		rapid_total += _move_damage_at(MulanMoves.ID_HE_RAPID, i)
+		rapid_cumulative.append(rapid_total)
+		_check(await _wait_health_at_most(before - rapid_cumulative[i], 130), "Rapid Bloom slash %d lands one hit" % [i + 1])
 		_check(is_equal_approx(_mulan().get_resolve(), resolve_before - float(i + 1) * MulanMoves.RESOLVE_PER_HEAVY_E_SLASH), "Rapid Bloom consumes 250 Resolve only when slash %d begins" % [i + 1])
 		_check(_mulan().marks == marks_before + (i + 1) * MulanMoves.MARKS_PER_HEAVY_E_SLASH, "Rapid Bloom grants a Cangpo petal by slash %d" % [i + 1])
 		if rig != null:
@@ -687,7 +747,7 @@ func _test_mulan_form_and_heavy_moves() -> void:
 		_check(absf(stepped - MulanMoves.HEAVY_E_STEP_DISTANCE) <= 0.08, "Rapid Bloom slash %d takes one forward step" % [i + 1])
 		previous_z = _player.global_position.z
 	_check(await _wait_state(Player.State.FREE, 130), "Rapid Bloom returns to FREE")
-	_check(_monster.health == before - slashes * 28, "Rapid Bloom deals one slash per 250 Resolve")
+	_check(_monster.health == before - rapid_total, "Rapid Bloom deals one slash per 250 Resolve")
 	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.E), 0.0), "Rapid Bloom does not start a cooldown")
 	_check(is_equal_approx(_mulan().get_resolve(), resolve_before - float(slashes) * MulanMoves.RESOLVE_PER_HEAVY_E_SLASH), "Rapid Bloom consumes 250 Resolve per slash")
 	_check(_mulan().marks == marks_before + slashes * MulanMoves.MARKS_PER_HEAVY_E_SLASH, "Rapid Bloom grants half a Cangpo petal per slash")
@@ -696,15 +756,17 @@ func _test_mulan_heavy_charged_follow_up() -> void:
 	await _fresh_monster(700)
 	await _settle_at(4.5)
 	var before := _monster.health
+	var charged_damage := _move_total_damage(MulanMoves.ID_HCHARGED)
+	var follow_damage := _move_total_damage(MulanMoves.ID_HCHARGED_FOLLOW)
 	_player.press_attack()
 	_check(await _wait_move(MulanMoves.ID_HCHARGED, 40), "holding LMB starts Charging Bull in heavy form")
-	_check(await _wait_health_at_most(before - 68, 80), "Charging Bull forward slash deals 68")
+	_check(await _wait_health_at_most(before - charged_damage, 80), "Charging Bull forward slash deals its derived damage")
 	_check(await _wait_move(MulanMoves.ID_HCHARGED_FOLLOW, 80), "holding LMB through Charging Bull starts the forward follow-up slash")
 	var follow_rig := _player.get_node_or_null("Rig/HeroRig") as MulanRig
 	_check(follow_rig != null and follow_rig._active_pose == MulanRig.MOTION_LEAP_SLASH, "Charging Bull follow-up plays the leap slash motion")
-	_check(await _wait_health_at_most(before - 68 - 48, 80), "Charging Bull follow-up slash deals 48")
+	_check(await _wait_health_at_most(before - charged_damage - follow_damage, 80), "Charging Bull follow-up slash deals its derived damage")
 	_check(await _wait_state(Player.State.FREE, 90), "Charging Bull follow-up ends while LMB remains held")
-	_check(_monster.health == before - 68 - 48, "held Charging Bull combo performs exactly one follow-up")
+	_check(_monster.health == before - charged_damage - follow_damage, "held Charging Bull combo performs exactly one follow-up")
 	_player.release_attack()
 
 	await _fresh_monster(700)
@@ -713,12 +775,12 @@ func _test_mulan_heavy_charged_follow_up() -> void:
 	_player.press_attack()
 	_check(await _wait_move(MulanMoves.ID_HCHARGED, 40), "holding LMB starts Charging Bull before release")
 	_player.release_attack()
-	_check(await _wait_health_at_most(before - 68, 80), "released Charging Bull still lands its forward slash")
+	_check(await _wait_health_at_most(before - charged_damage, 80), "released Charging Bull still lands its forward slash")
 	_check(await _wait_state(Player.State.FREE, 80), "released Charging Bull recovers to FREE")
-	_check(_monster.health == before - 68, "releasing LMB after Charging Bull prevents the follow-up slash")
+	_check(_monster.health == before - charged_damage, "releasing LMB after Charging Bull prevents the follow-up slash")
 	await ctx._tree.physics_frame
 	await ctx._tree.physics_frame
-	_check(_monster.health == before - 68, "released Charging Bull does not add a delayed follow-up hit")
+	_check(_monster.health == before - charged_damage, "released Charging Bull does not add a delayed follow-up hit")
 
 
 func _test_mulan_heavy_e_sequence_control() -> void:
@@ -729,18 +791,22 @@ func _test_mulan_heavy_e_sequence_control() -> void:
 	mulan.resolve = 600.0
 	mulan.marks = 0
 	var before := _monster.health
+	var rapid_one := _move_damage_at(MulanMoves.ID_HE_RAPID, 0)
+	var rapid_two := _move_damage_at(MulanMoves.ID_HE_RAPID, 1)
+	var rapid_pair := rapid_one + rapid_two
+	var short_q_slash := _move_total_damage(MulanMoves.ID_HQ_SLASH)
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts with partial Resolve")
 	_check(is_equal_approx(mulan.get_resolve(), 600.0), "Rapid Bloom does not spend Resolve before the first step")
-	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom first slash lands from 600 Resolve")
+	_check(await _wait_health_at_most(before - rapid_one, 70), "Rapid Bloom first slash lands from 600 Resolve")
 	_check(is_equal_approx(mulan.get_resolve(), 350.0), "Rapid Bloom consumes 250 for the first slash")
 	_check(mulan.marks == 1, "Rapid Bloom earns half a petal on the first slash")
-	_check(_monster.health == before - 28, "Rapid Bloom has dealt only one slash before the next cycle")
-	_check(await _wait_health_at_most(before - 56, 130), "Rapid Bloom second slash lands from 600 Resolve")
+	_check(_monster.health == before - rapid_one, "Rapid Bloom has dealt only one slash before the next cycle")
+	_check(await _wait_health_at_most(before - rapid_pair, 130), "Rapid Bloom second slash lands from 600 Resolve")
 	_check(is_equal_approx(mulan.get_resolve(), 100.0), "Rapid Bloom consumes 250 for the second slash")
 	_check(mulan.marks == 2, "Rapid Bloom earns one Cangpo petal across two slashes")
 	_check(await _wait_state(Player.State.FREE, 130), "Rapid Bloom stops when less than 250 Resolve remains")
-	_check(_monster.health == before - 56, "Rapid Bloom performs exactly two slashes from 600 Resolve")
+	_check(_monster.health == before - rapid_pair, "Rapid Bloom performs exactly two slashes from 600 Resolve")
 	_check(is_equal_approx(mulan.get_resolve(), 100.0), "Rapid Bloom leaves sub-250 Resolve unspent")
 	_check(mulan.marks == 2, "Rapid Bloom leaves exactly one petal after stopping")
 
@@ -751,7 +817,7 @@ func _test_mulan_heavy_e_sequence_control() -> void:
 	before = _monster.health
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before buffered Cangpo Advance")
-	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before Q is buffered")
+	_check(await _wait_health_at_most(before - rapid_one, 70), "Rapid Bloom lands its first slash before Q is buffered")
 	_player.press_slot(Hero.Slot.Q)
 	var active := _player.active_skill()
 	_check(active != null and active.get(&"id") == MulanMoves.ID_HQ_RUSH, "Q during Rapid Bloom starts Cangpo Advance immediately")
@@ -759,9 +825,9 @@ func _test_mulan_heavy_e_sequence_control() -> void:
 	_player.release_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 10), "Cangpo Advance continues after Q is released")
 	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 60), "the Cangpo Advance lands its slash")
-	_check(await _wait_health_at_most(before - 28 - 55, 90), "the short Q slash deals its damage")
+	_check(await _wait_health_at_most(before - rapid_one - short_q_slash, 90), "the short Q slash deals its damage")
 	_check(await _wait_state(Player.State.FREE, 200), "the short Q interrupt ends Rapid Bloom without a refresh")
-	_check(_monster.health == before - 28 - 55, "Rapid Bloom does not resume after the short Q")
+	_check(_monster.health == before - rapid_one - short_q_slash, "Rapid Bloom does not resume after the short Q")
 
 	await _fresh_monster(500)
 	await _settle_at(2.0)
@@ -771,14 +837,14 @@ func _test_mulan_heavy_e_sequence_control() -> void:
 	before = _monster.health
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before buffered dodge")
-	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before dodge is buffered")
+	_check(await _wait_health_at_most(before - rapid_one, 70), "Rapid Bloom lands its first slash before dodge is buffered")
 	_player.press_dodge()
 	_check(_player.get_state() == Player.State.ROLL, "dodge cancels Rapid Bloom immediately")
 	_check(is_equal_approx(mulan.get_resolve(), 750.0), "dodge interrupt spends only the completed slash")
 	_check(mulan.marks == 3, "dodge interrupt keeps the completed slash petal")
-	_check(_monster.health == before - 28, "dodge interrupt lands only the completed slash")
+	_check(_monster.health == before - rapid_one, "dodge interrupt lands only the completed slash")
 	_check(await _wait_state(Player.State.FREE, 90), "Rapid Bloom dodge recovery returns to FREE")
-	_check(_monster.health == before - 28, "no further Rapid Bloom slashes land after the dodge")
+	_check(_monster.health == before - rapid_one, "no further Rapid Bloom slashes land after the dodge")
 
 	await _fresh_monster(500)
 	await _settle_at(2.0)
@@ -786,10 +852,10 @@ func _test_mulan_heavy_e_sequence_control() -> void:
 	before = _monster.health
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before the jump")
-	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before the jump")
+	_check(await _wait_health_at_most(before - rapid_one, 70), "Rapid Bloom lands its first slash before the jump")
 	_player.press_jump()
 	_check(_player.velocity.y > 0.0, "jump cancels Rapid Bloom immediately and launches the player")
-	_check(_monster.health == before - 28, "jump interrupt lands only the completed slash")
+	_check(_monster.health == before - rapid_one, "jump interrupt lands only the completed slash")
 	_check(await _wait_state(Player.State.FREE, 120), "Rapid Bloom jump recovery returns to FREE")
 
 
@@ -800,9 +866,11 @@ func _test_mulan_heavy_e_long_q_interrupt() -> void:
 	mulan.resolve = 1000.0
 	mulan.marks = 8
 	var before := _monster.health
+	var rapid_one := _move_damage_at(MulanMoves.ID_HE_RAPID, 0)
+	var pursuit_sword := _mulan().attack_damage(MulanMoves.HEAVY_Q_PURSUIT_SWORD_PERCENT)
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before the long Q")
-	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before the long Q")
+	_check(await _wait_health_at_most(before - rapid_one, 70), "Rapid Bloom lands its first slash before the long Q")
 	var after_first := _monster.health
 	var expected_swords := 8
 	_player.press_slot(Hero.Slot.Q)
@@ -817,14 +885,14 @@ func _test_mulan_heavy_e_long_q_interrupt() -> void:
 	_check(_monster.health == charge_health, "no Rapid Bloom slash lands during the long Q charge")
 	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 240), "holding Q through Rapid Bloom reaches full charge and triggers Cangpo Assault")
 	_player.release_slot(Hero.Slot.Q)
-	_check(await _wait_health_at_most(after_first - expected_swords * 46, 100), "held-Q Cangpo Assault lands its giant swords")
-	_check(_monster.health == after_first - expected_swords * 46, "held Q during Rapid Bloom skips Cangpo Slash")
+	_check(await _wait_health_at_most(after_first - expected_swords * pursuit_sword, 100), "held-Q Cangpo Assault lands its giant swords")
+	_check(_monster.health == after_first - expected_swords * pursuit_sword, "held Q during Rapid Bloom skips Cangpo Slash")
 	_check(is_zero_approx(mulan.get_petals()), "held Q during Rapid Bloom spends all whole petals on Cangpo Assault")
 	_check(await _wait_state(Player.State.FREE, 120), "long Q during Rapid Bloom ends in FREE without resuming E")
 	for i in 30:
 		await ctx._tree.physics_frame
 	_check(mulan.active_move() == null and _player.get_state() == Player.State.FREE, "Rapid Bloom does not auto-continue after full-charge Q")
-	_check(_monster.health == after_first - expected_swords * 46, "no extra Rapid Bloom slashes land after full-charge Q")
+	_check(_monster.health == after_first - expected_swords * pursuit_sword, "no extra Rapid Bloom slashes land after full-charge Q")
 	_check(is_equal_approx(mulan.get_resolve(), 750.0), "full-charge Q leaves the remaining Rapid Bloom Resolve unspent")
 
 	await _fresh_monster(500)
@@ -834,18 +902,18 @@ func _test_mulan_heavy_e_long_q_interrupt() -> void:
 	before = _monster.health
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before the held-then-released Q")
-	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before the held-then-released Q")
+	_check(await _wait_health_at_most(before - rapid_one, 70), "Rapid Bloom lands its first slash before the held-then-released Q")
 	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_until(func() -> bool: return mulan.active_move() == null and mulan._heavy_q_pressing, 60), "holding Q after the immediate Cangpo Advance continues into its charge")
 	_player.release_slot(Hero.Slot.Q)
 	_check(_player.active_skill() != null and _player.active_skill().get(&"id") == MulanMoves.ID_HQ_RUSH, "releasing a partial Rapid Bloom Q charge starts Cangpo Advance")
 	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 60), "the released partial charge advance reaches Cangpo Slash")
-	_check(await _wait_health_at_most(before - 28 - 55, 90), "the released partial charge slash deals 55")
+	_check(await _wait_health_at_most(before - rapid_one - _move_total_damage(MulanMoves.ID_HQ_SLASH), 90), "the released partial charge slash deals its derived damage")
 	_check(await _wait_state(Player.State.FREE, 120), "the released partial charge slash ends in FREE without resuming E")
 	for i in 30:
 		await ctx._tree.physics_frame
 	_check(mulan.active_move() == null, "Rapid Bloom does not auto-continue after a partial Q charge")
-	_check(_monster.health == before - 28 - 55, "partial Q charge deals slash and Rapid Bloom damage")
+	_check(_monster.health == before - rapid_one - _move_total_damage(MulanMoves.ID_HQ_SLASH), "partial Q charge deals slash and Rapid Bloom damage")
 	_check(is_equal_approx(mulan.get_resolve(), 750.0), "partial Q charge leaves Rapid Bloom Resolve unspent")
 
 
@@ -856,9 +924,12 @@ func _test_mulan_heavy_e_short_q_refresh() -> void:
 	mulan.resolve = 1000.0
 	mulan.marks = 0
 	var before := _monster.health
+	var rapid_one := _move_damage_at(MulanMoves.ID_HE_RAPID, 0)
+	var short_q_slash := _mulan().attack_damage(MulanMoves.get_def(MulanMoves.ID_HQ_SLASH).damage_percent_at(0) + MulanMoves.HEAVY_Q_DEFLECT_DAMAGE_PERCENT)
+	var pursuit_sword := _mulan().attack_damage(MulanMoves.HEAVY_Q_PURSUIT_SWORD_PERCENT)
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before the refresh Q")
-	_check(await _wait_health_at_most(before - 28, 70), "Rapid Bloom lands its first slash before the refresh Q")
+	_check(await _wait_health_at_most(before - rapid_one, 70), "Rapid Bloom lands its first slash before the refresh Q")
 	_player.press_slot(Hero.Slot.Q)
 	_check(_player.active_skill() != null and _player.active_skill().get(&"id") == MulanMoves.ID_HQ_RUSH, "Q interrupts Rapid Bloom immediately without waiting for slash recovery")
 	await ctx._tree.physics_frame
@@ -872,10 +943,11 @@ func _test_mulan_heavy_e_short_q_refresh() -> void:
 	_check(_player.hits_taken == hits_before, "the Q deflect negates the enemy hit")
 	_check(is_equal_approx(mulan.get_resolve(), 1000.0), "the Q deflect refills Resolve")
 	_check(mulan._queued_pursuit, "the Q deflect queues the Cangpo Assault pursuit")
-	_check(await _wait_health_at_most(before - 28 - 55, 100), "Cangpo Slash deals 55 before the pursuit")
+	_check(await _wait_health_at_most(before - rapid_one - short_q_slash, 100), "Cangpo Slash deals its deflected bonus damage before the pursuit")
 	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 60), "the Q deflect fires the Cangpo Assault when the slash finishes")
 	_check(await _wait_state(Player.State.FREE, 120), "the deflect pursuit ends in FREE without resuming Rapid Bloom")
-	_check(_monster.health < before - 28 - 55, "the deflect pursuit lands extra damage")
+	_check(_monster.health == before - rapid_one - short_q_slash - pursuit_sword, "the deflect pursuit lands its derived sword damage")
+	_check(await _wait_health_at_most(before - rapid_one - short_q_slash - pursuit_sword, 120), "the deflect pursuit reaches its exact expected health")
 
 	await _fresh_monster(500)
 	await _settle_at(2.0)
@@ -888,7 +960,8 @@ func _test_mulan_heavy_e_short_q_refresh() -> void:
 	var start_pos := _player.global_position
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 10), "Rapid Bloom starts before turning")
-	_check(await _wait_health_at_most(before - 28, 70), "first Rapid Bloom slash lands before turning")
+	var rapid_pair := rapid_one + _move_damage_at(MulanMoves.ID_HE_RAPID, 1)
+	_check(await _wait_health_at_most(before - rapid_one, 70), "first Rapid Bloom slash lands before turning")
 	var first_pos := _player.global_position
 	var first_step := first_pos - start_pos
 	first_step.y = 0.0
@@ -896,17 +969,17 @@ func _test_mulan_heavy_e_short_q_refresh() -> void:
 	var turned := await _wait_until(func() -> bool: return _player.get_facing().dot(turn_dir) > 0.995, 90)
 	Input.action_release(&"move_right")
 	_check(turned, "holding movement in the recovery gap turns Mulan toward the input")
-	_check(await _wait_health_at_most(before - 56, 130), "second Rapid Bloom slash lands after turning")
+	_check(await _wait_health_at_most(before - rapid_pair, 130), "second Rapid Bloom slash lands after turning")
 	var second_step := _player.global_position - first_pos
 	second_step.y = 0.0
 	_check(absf(second_step.length() - MulanMoves.HEAVY_E_STEP_DISTANCE) <= 0.08, "turned Rapid Bloom step keeps the same step distance")
 	_check(second_step.normalized().dot(turn_dir) > 0.95, "second Rapid Bloom step follows the turn input")
 	_check(await _wait_state(Player.State.FREE, 130), "turned Rapid Bloom sequence returns to FREE")
-	_check(_monster.health == before - 56, "turned Rapid Bloom sequence deals two slashes")
+	_check(_monster.health == before - rapid_pair, "turned Rapid Bloom sequence deals two slashes")
 	_check(is_equal_approx(mulan.get_resolve(), 0.0), "turned Rapid Bloom consumes both available slashes")
 
 func _test_mulan_guardian_and_pursuit() -> void:
-	await _fresh_monster(400)
+	await _fresh_monster(900)
 	await _settle_at(2.0)
 	var before := _monster.health
 	_mulan().marks = 2
@@ -943,7 +1016,8 @@ func _test_mulan_guardian_and_pursuit() -> void:
 	_check(past_iframe, "Guardian Blade reaches the end of its action past the normal i-frame window")
 	_check(_mulan().is_action_invulnerable(), "Guardian Blade stays invulnerable through the whole T release")
 	_check(_player.resolve_enemy_attack(_player.global_position), "enemy attack cannot hit Mulan late in the T release")
-	_check(await _wait_health_at_most(before - 230, 110), "Guardian Blade lands five ultimate hits for 230")
+	var guardian_damage := _move_total_damage(MulanMoves.ID_T_GUARDIAN)
+	_check(await _wait_health_at_most(before - guardian_damage, 110), "Guardian Blade lands its ultimate phases for the derived total")
 	_check(await _wait_state(Player.State.FREE, 60), "Guardian Blade returns to FREE")
 	_check(not _mulan().is_action_invulnerable(), "Mulan is vulnerable again after the T release finishes")
 	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.T), MulanMoves.T_COOLDOWN), "Guardian Blade starts cooldown after finishing")
@@ -955,13 +1029,14 @@ func _test_mulan_guardian_and_pursuit() -> void:
 
 	before = _monster.health
 	var expected_swords := 2
+	var pursuit_sword := _mulan().attack_damage(MulanMoves.HEAVY_Q_PURSUIT_SWORD_PERCENT)
 	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 5), "free pursuit starts Cangpo Assault immediately")
 	_check(not _mulan().free_pursuit_ready, "free pursuit is consumed")
 	_check(is_zero_approx(_mulan().get_petals()), "Cangpo Assault spends all whole petals")
-	_check(await _wait_health_at_most(before - expected_swords * 46, 100), "Cangpo Assault spawns two giant swords per petal")
+	_check(await _wait_health_at_most(before - expected_swords * pursuit_sword, 100), "Cangpo Assault spawns two giant swords per petal")
 	_check(await _wait_state(Player.State.FREE, 60), "Cangpo Assault returns to FREE")
-	_check(_monster.health == before - expected_swords * 46, "Cangpo Assault giant swords deal exact damage")
+	_check(_monster.health == before - expected_swords * pursuit_sword, "Cangpo Assault giant swords deal exact derived damage")
 	_check(is_equal_approx(_mulan().get_cooldown(Hero.Slot.Q), 0.0), "free pursuit does not start Q cooldown")
 
 func _test_mulan_guardian_knockback() -> void:
@@ -1037,9 +1112,10 @@ func _test_mulan_counter_and_heavy_deflect() -> void:
 	_check(_countered_count == 1, "counter emits the countered signal")
 	_check(_player.hits_taken == hits_before, "counter negates the enemy hit")
 	_check(_hud.get_callout() == "COUNTER", "HUD labels the counter callout")
-	_check(await _wait_health_at_most(before_counter - 72, 60), "Swift Twin Slash lands two hits for 72")
+	var counter_damage := _move_total_damage(MulanMoves.ID_LCOUNTER)
+	_check(await _wait_health_at_most(before_counter - counter_damage, 60), "Swift Twin Slash lands its derived hits")
 	_check(await _wait_state(Player.State.FREE, 50), "Swift Twin Slash returns to FREE")
-	_check(_monster.health == before_counter - 72, "Swift Twin Slash deals exact damage")
+	_check(_monster.health == before_counter - counter_damage, "Swift Twin Slash deals its exact derived damage")
 
 	await _wait_until(func() -> bool: return _mulan().get_cooldown(Hero.Slot.R) <= 0.0, 120)
 	await _settle_at(2.0)
@@ -1080,15 +1156,19 @@ func _test_mulan_counter_and_heavy_deflect() -> void:
 	_check(_mulan()._queued_pursuit, "rush deflect queues the Cangpo Assault pursuit")
 	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 60), "rush deflect triggers Cangpo Assault when the rush finishes")
 	var deflect_swords := 8
+	var pursuit_sword := _mulan().attack_damage(MulanMoves.HEAVY_Q_PURSUIT_SWORD_PERCENT)
 	_check(is_zero_approx(_mulan().get_petals()), "rush deflect spends whole petals on pursuit swords")
-	var rush_ok := await _wait_health_at_most(before_deflect - deflect_swords * 46, 100)
+	var rush_ok := await _wait_health_at_most(before_deflect - deflect_swords * pursuit_sword, 100)
 	var rush_state := await _wait_state(Player.State.FREE, 60)
 	_check(rush_ok, "rush deflect pursuit lands its giant swords")
 	_check(rush_state, "rush deflect pursuit returns to FREE")
-	_check(_monster.health == before_deflect - deflect_swords * 46, "rush deflect pursuit deals exact damage")
+	_check(_monster.health == before_deflect - deflect_swords * pursuit_sword, "rush deflect pursuit deals exact derived damage")
 
 func _test_mulan_heavy_q_charge_release() -> void:
 	_check(_mulan().get_form() == MulanMoves.Form.HEAVY, "heavy Q release tests start in heavy form")
+	var slash_damage := _move_total_damage(MulanMoves.ID_HQ_SLASH)
+	var deflected_slash := _mulan().attack_damage(MulanMoves.get_def(MulanMoves.ID_HQ_SLASH).damage_percent_at(0) + MulanMoves.HEAVY_Q_DEFLECT_DAMAGE_PERCENT)
+	var pursuit_sword := _mulan().attack_damage(MulanMoves.HEAVY_Q_PURSUIT_SWORD_PERCENT)
 
 	await _fresh_monster(500)
 	await _settle_at(2.0)
@@ -1109,9 +1189,9 @@ func _test_mulan_heavy_q_charge_release() -> void:
 	_player.health = _player.MAX_HEALTH
 	_check(not _player.resolve_enemy_attack(_player.global_position + Vector3(0.0, 0.0, 1.0)), "heavy Q slash hit lands on Mulan")
 	_check(_player.health == _player.MAX_HEALTH - _reduced_enemy_damage(), "heavy Q slash reduces enemy damage by 50%")
-	_check(await _wait_health_at_most(before - 55, 90), "short heavy Q release slash deals 55")
+	_check(await _wait_health_at_most(before - slash_damage, 90), "short heavy Q release slash deals its derived damage")
 	_check(await _wait_state(Player.State.FREE, 60), "short heavy Q slash returns to FREE")
-	_check(_monster.health == before - 55, "short heavy Q release deals only slash damage")
+	_check(_monster.health == before - slash_damage, "short heavy Q release deals only slash damage")
 	_check(_player.global_position.distance_to(start_pos) > 0.5, "short heavy Q release keeps the rush displacement")
 
 	await _fresh_monster(500)
@@ -1137,9 +1217,9 @@ func _test_mulan_heavy_q_charge_release() -> void:
 	_player.release_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_HQ_RUSH, 5), "releasing heavy Q starts Cangpo Advance rush")
 	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 40), "the rush finishes into Cangpo Slash")
-	_check(await _wait_health_at_most(before - 55, 90), "released heavy Q charge slash deals 55")
+	_check(await _wait_health_at_most(before - slash_damage, 90), "released heavy Q charge slash deals its derived damage")
 	_check(await _wait_state(Player.State.FREE, 60), "released heavy Q slash returns to FREE")
-	_check(_monster.health == before - 55, "released heavy Q charge deals only slash damage")
+	_check(_monster.health == before - slash_damage, "released heavy Q charge deals only slash damage")
 
 	await _fresh_monster(500)
 	await _settle_at(2.0)
@@ -1164,9 +1244,9 @@ func _test_mulan_heavy_q_charge_release() -> void:
 	var expected_deflect_marks: int = min(MulanMoves.MAX_MARKS, marks_before + MulanMoves.MARKS_ON_DEFLECT)
 	var deflect_swords := expected_deflect_marks
 	_check(is_zero_approx(_mulan().get_petals()), "released heavy Q slash deflect grants and spends whole petals")
-	_check(await _wait_health_at_most(before - 55 - deflect_swords * 46, 100), "released heavy Q slash deflect pursues for giant sword damage")
+	_check(await _wait_health_at_most(before - deflected_slash - deflect_swords * pursuit_sword, 100), "released heavy Q slash deflect pursues for giant sword damage")
 	_check(await _wait_state(Player.State.FREE, 60), "released heavy Q slash deflect pursuit returns to FREE")
-	_check(_monster.health == before - 55 - deflect_swords * 46, "released heavy Q slash deflect lands the slash then the pursuit")
+	_check(_monster.health == before - deflected_slash - deflect_swords * pursuit_sword, "released heavy Q slash deflect lands its bonus slash then the pursuit")
 
 	await _fresh_monster(500)
 	await _settle_at(2.0)
@@ -1190,13 +1270,15 @@ func _test_mulan_heavy_q_charge_release() -> void:
 	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 60), "low-petal heavy Q deflect triggers Cangpo Assault when the slash finishes")
 	var low_swords := (2 + MulanMoves.MARKS_ON_DEFLECT)
 	_check(is_zero_approx(_mulan().get_petals()), "low-petal heavy Q deflect spends whole petals on pursuit swords")
-	_check(await _wait_health_at_most(before - low_swords * 46, 90), "low-petal Cangpo Assault lands its giant swords")
+	_check(await _wait_health_at_most(before - deflected_slash - low_swords * pursuit_sword, 90), "low-petal Cangpo Assault lands its giant swords")
 	_check(await _wait_state(Player.State.FREE, 60), "low-petal Cangpo Assault returns to FREE")
-	_check(_monster.health == before - 55 - low_swords * 46, "low-petal heavy Q deflect deals slash then pursuit")
+	_check(_monster.health == before - deflected_slash - low_swords * pursuit_sword, "low-petal heavy Q deflect deals bonus slash then pursuit")
 	await _fresh_monster(600)
 
 func _test_mulan_heavy_q_slash_buffer() -> void:
 	_check(_mulan().get_form() == MulanMoves.Form.HEAVY, "heavy Q slash buffer tests start in heavy form")
+	var slash_damage := _move_total_damage(MulanMoves.ID_HQ_SLASH)
+	var rapid_one := _move_damage_at(MulanMoves.ID_HE_RAPID, 0)
 	await _fresh_monster(600)
 	await _settle_at(2.0)
 	var before := _monster.health
@@ -1209,9 +1291,9 @@ func _test_mulan_heavy_q_slash_buffer() -> void:
 	# Buffer E during the rush (before the slash begins): ignored.
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 40), "the rush finishes into the slash")
-	_check(await _wait_health_at_most(before - 55, 90), "the slash lands its hit")
+	_check(await _wait_health_at_most(before - slash_damage, 90), "the slash lands its hit")
 	_check(await _wait_state(Player.State.FREE, 90), "a pre-slash buffered skill is ignored and the slash runs to completion")
-	_check(_monster.health == before - 55, "the ignored pre-slash buffer deals no extra damage")
+	_check(_monster.health == before - slash_damage, "the ignored pre-slash buffer deals no extra damage")
 
 	await _fresh_monster(600)
 	await _settle_at(2.0)
@@ -1220,10 +1302,10 @@ func _test_mulan_heavy_q_slash_buffer() -> void:
 	_player.press_slot(Hero.Slot.Q)
 	_player.release_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 40), "the rush finishes into the slash for the post-hit buffer")
-	_check(await _wait_health_at_most(before - 55, 90), "the slash lands its hit before the buffer fires")
+	_check(await _wait_health_at_most(before - slash_damage, 90), "the slash lands its hit before the buffer fires")
 	_player.press_slot(Hero.Slot.E)
 	_check(await _wait_move(MulanMoves.ID_HE_RAPID, 30), "the buffered E starts after the slash hit, skipping its recovery")
-	_check(await _wait_health_at_most(before - 55 - 28, 90), "the buffered Rapid Bloom lands its first slash")
+	_check(await _wait_health_at_most(before - slash_damage - rapid_one, 90), "the buffered Rapid Bloom lands its first slash")
 	_check(await _wait_state(Player.State.FREE, 400), "the buffered Rapid Bloom completes")
 
 	# Deflect during the slash with a buffered skill: pursuit fires, then the skill.
@@ -1235,7 +1317,7 @@ func _test_mulan_heavy_q_slash_buffer() -> void:
 	_player.press_slot(Hero.Slot.Q)
 	_player.release_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_HQ_SLASH, 40), "the rush finishes into the slash for the deflect buffer")
-	_check(await _wait_health_at_most(before - 55, 90), "the slash lands its hit")
+	_check(await _wait_health_at_most(before - slash_damage, 90), "the slash lands its hit")
 	_deflected_count = 0
 	_check(_player.resolve_enemy_attack(_player.global_position), "the slash deflects during the buffered combo")
 	_player.press_slot(Hero.Slot.E)
@@ -1253,12 +1335,13 @@ func _test_mulan_long_q_and_switch_persistence() -> void:
 	var before := _monster.health
 	var marks_before := _mulan().marks
 	var expected_swords := _mulan().marks
+	var pursuit_sword := _mulan().attack_damage(MulanMoves.HEAVY_Q_PURSUIT_SWORD_PERCENT)
 	_player.press_slot(Hero.Slot.Q)
 	_check(await _wait_move(MulanMoves.ID_HQ_PURSUIT, 240), "holding heavy Q for 3.3s triggers Cangpo Assault")
 	_player.release_slot(Hero.Slot.Q)
-	_check(await _wait_health_at_most(before - expected_swords * 46, 120), "held-Q full charge lands only pursuit damage")
+	_check(await _wait_health_at_most(before - expected_swords * pursuit_sword, 120), "held-Q full charge lands only pursuit damage")
 	_check(await _wait_state(Player.State.FREE, 60), "held-Q Cangpo combo returns to FREE")
-	_check(_monster.health == before - expected_swords * 46, "held-Q full charge skips Cangpo Slash on release")
+	_check(_monster.health == before - expected_swords * pursuit_sword, "held-Q full charge skips Cangpo Slash on release")
 	_check(is_zero_approx(_mulan().get_petals()), "held-Q pursuit spends whole petals")
 	var mulan := _player.get_hero() as MulanHero
 	var resolve_before := mulan.get_resolve()
@@ -1275,6 +1358,26 @@ func _test_mulan_long_q_and_switch_persistence() -> void:
 	_check(is_equal_approx(mulan.get_petals(), petals_after), "switching preserves Mulan petals")
 	_check(mulan.get_form() == form_before, "switching preserves Mulan form")
 	_check(_player.get_node_or_null("Rig/HeroRig") is MulanRig, "switching back rebuilds the Mulan rig")
+
+
+func _move_damage_at(id: StringName, index: int) -> int:
+	return _mulan().attack_damage(MulanMoves.get_def(id).damage_percent_at(index))
+
+
+func _move_total_damage(id: StringName) -> int:
+	var total := 0
+	for percent in MulanMoves.get_def(id).damage_percents:
+		total += _mulan().attack_damage(float(percent))
+	return total
+
+
+func _percents_match(actual: Array, expected: Array) -> bool:
+	if actual.size() != expected.size():
+		return false
+	for i in actual.size():
+		if not is_equal_approx(float(actual[i]), float(expected[i])):
+			return false
+	return true
 
 
 func _reduced_enemy_damage() -> int:

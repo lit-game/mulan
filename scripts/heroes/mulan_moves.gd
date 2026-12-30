@@ -2,8 +2,9 @@ class_name MulanMoves
 extends RefCounted
 ## Single source of truth for Hua Mulan's moveset.
 ##
-## All timings, damage, hit shapes, resource rules and cooldowns live here so
-## the hero state machine, rig and HUD stay free of hardcoded numbers.
+## Timings, hit shapes, resource rules and cooldowns live here; per-move
+## damage percentages live in resources/moves/mulan/*.tres so the hero state
+## machine, rig and HUD stay free of hardcoded numbers.
 
 enum DamageType { NORMAL, FLOW, ULTIMATE }
 enum Form { LIGHT, HEAVY }
@@ -100,7 +101,8 @@ const HEAVY_Q_PURSUIT_SCATTER_RADIUS := 0.55
 const HEAVY_Q_PURSUIT_FIRST_DELAY := 0.08
 const HEAVY_Q_PURSUIT_DELAY_STEP := 0.09
 const HEAVY_Q_PURSUIT_IMPACT_DELAY := 0.18
-const HEAVY_Q_PURSUIT_DAMAGE := 46
+const HEAVY_Q_PURSUIT_SWORD_PERCENT := 3.36
+const HEAVY_Q_DEFLECT_DAMAGE_PERCENT := 5.04
 const HEAVY_Q_PURSUIT_HIT_BLEND := 0.25
 const GUARDIAN_LUNGE_DISTANCE := 1.2
 const GUARDIAN_LUNGE_TIME := 0.30
@@ -113,8 +115,7 @@ const LE_THROW_HEIGHT := 1.15
 const LE_LIFETIME := 6.0
 const LE_TICK := 0.5
 const LE_HIT_RADIUS := 0.95
-const LE_INITIAL_DAMAGE := 20
-const LE_TICK_DAMAGE := 12
+const LE_TICK_PERCENT := 0.12
 const LE_ORBIT_RADIUS := 0.95
 const LE_ORBIT_HEIGHT := 1.25
 const LE_ORBIT_BOB := 0.12
@@ -186,7 +187,7 @@ class Def:
 	var form: int = Form.LIGHT
 	var anim: StringName = &"idle_light"
 	var damage_type: int = DamageType.NORMAL
-	var damage: int = 0
+	var damage_percents: Array[float] = []
 	var hit_times: Array = []
 	var hit_range: float = 0.0
 	var hit_arc: float = 360.0
@@ -224,7 +225,8 @@ class Def:
 		d.form = asset.form
 		d.anim = asset.anim
 		d.damage_type = asset.damage_type
-		d.damage = asset.damage
+		for percent in asset.damage_percents:
+			d.damage_percents.append(float(percent))
 		var times: Array = []
 		for t in asset.hit_times:
 			times.append(float(t))
@@ -291,6 +293,14 @@ class Def:
 			return reduction
 		return 0.0
 
+	func has_damage() -> bool:
+		return not damage_percents.is_empty()
+
+	func damage_percent_at(index: int) -> float:
+		if damage_percents.is_empty():
+			return 0.0
+		return damage_percents[clampi(index, 0, damage_percents.size() - 1)]
+
 
 const MOVE_DIR := "res://resources/moves/mulan"
 const MOVE_IDS: Array[StringName] = [
@@ -348,7 +358,7 @@ static func damage_type_name(damage_type: int) -> String:
 
 static func _def(
 	id: StringName, display_name: String, form: int, anim: StringName, damage_type: int,
-	damage: int, hit_times: Array, hit_range: float, hit_arc: float, duration: float,
+	damage_percents: Array, hit_times: Array, hit_range: float, hit_arc: float, duration: float,
 	tuning: Dictionary = {}
 ) -> Def:
 	var d := Def.new()
@@ -357,7 +367,8 @@ static func _def(
 	d.form = form
 	d.anim = anim
 	d.damage_type = damage_type
-	d.damage = damage
+	for percent in damage_percents:
+		d.damage_percents.append(float(percent))
 	d.hit_times = hit_times.duplicate()
 	d.hit_range = hit_range
 	d.hit_arc = hit_arc

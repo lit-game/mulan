@@ -8,6 +8,7 @@ extends Resource
 @export var anim: StringName = &""
 @export var damage_type: int = 0
 @export var damage: int = 0
+@export var damage_percents: PackedFloat32Array = PackedFloat32Array()
 @export var damage_levels: PackedInt32Array = PackedInt32Array()
 @export var hit_times: PackedFloat32Array = PackedFloat32Array()
 @export var hit_range: float = 0.0

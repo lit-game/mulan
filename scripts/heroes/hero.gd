@@ -15,9 +15,15 @@ enum Slot { Q = 0, E = 1, R = 2, T = 3 }
 
 var player: Player
 var definition: HeroDef
+## Base attack value used by percentage-scaled hero moves.
+var basic_attack_value: float = 10.0
 var _rig: Node3D
 var _t_release_active := false
 var _t_release_charging := false
+
+
+func attack_damage(percent: float) -> int:
+	return int(round(basic_attack_value * percent))
 
 
 func hero_id() -> StringName:
